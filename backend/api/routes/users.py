@@ -4,7 +4,7 @@ from flask import Blueprint, g, jsonify, request
 from ..authz import login_required
 from ..errors import APIError
 from ..extensions import db
-from ..models import User
+from ..models import Club, Follow, Membership, MembershipRequest, User
 from ..services.auth_service import validate_name
 from ..services.media_service import delete_cloudinary_asset
 
@@ -99,6 +99,77 @@ def update_own_profile():
         delete_cloudinary_asset(old_public_id_to_delete, resource_type="image")
 
     return jsonify({"user": user.to_dict()}), 200
+
+
+@bp.get("/me/clubs")
+@login_required
+def get_my_clubs():
+    """Return the user's memberships (with role), followed clubs, and pending join requests (FR-48)."""
+    user: User = g.current_user
+
+    membership_rows = (
+        db.session.query(Membership, Club)
+        .join(Club, Club.id == Membership.club_id)
+        .filter(Membership.user_id == user.id, Club.status == "approved")
+        .order_by(Club.name.asc())
+        .all()
+    )
+    follow_rows = (
+        db.session.query(Follow, Club)
+        .join(Club, Club.id == Follow.club_id)
+        .filter(Follow.user_id == user.id, Club.status == "approved")
+        .order_by(Club.name.asc())
+        .all()
+    )
+    pending_rows = (
+        db.session.query(MembershipRequest, Club)
+        .join(Club, Club.id == MembershipRequest.club_id)
+        .filter(
+            MembershipRequest.user_id == user.id,
+            MembershipRequest.status == "pending",
+            Club.status == "approved",
+        )
+        .order_by(MembershipRequest.created_at.desc())
+        .all()
+    )
+
+    def _club_card(club: Club) -> dict:
+        return {
+            "id": club.id,
+            "name": club.name,
+            "kind": club.kind,
+            "category": club.category,
+            "logo_url": club.logo_url,
+        }
+
+    return jsonify(
+        {
+            "memberships": [
+                {
+                    "club": _club_card(club),
+                    "role": membership.role,
+                    "joined_at": membership.joined_at.strftime("%Y-%m-%dT%H:%M:%SZ") if membership.joined_at else None,
+                }
+                for membership, club in membership_rows
+            ],
+            "following": [
+                {
+                    "club": _club_card(club),
+                    "followed_at": follow.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if follow.created_at else None,
+                }
+                for follow, club in follow_rows
+            ],
+            "pending_requests": [
+                {
+                    "request_id": req.id,
+                    "status": req.status,
+                    "created_at": req.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if req.created_at else None,
+                    "club": _club_card(club),
+                }
+                for req, club in pending_rows
+            ],
+        }
+    ), 200
 
 
 @bp.get("/<int:user_id>")
