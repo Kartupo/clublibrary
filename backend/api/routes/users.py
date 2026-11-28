@@ -1,0 +1,114 @@
+"""User profile endpoints: view/edit own profile and view other users' profiles (WBS-5.1, FR-20..22)."""
+from flask import Blueprint, g, jsonify, request
+
+from ..authz import login_required
+from ..errors import APIError
+from ..extensions import db
+from ..models import User
+from ..services.auth_service import validate_name
+from ..services.media_service import delete_cloudinary_asset
+
+bp = Blueprint("users", __name__)
+
+MIN_STUDY_YEAR = 0  # 0 = prep / hazırlık
+MAX_STUDY_YEAR = 8
+
+
+def _clean_optional_text(value, *, field_name: str, max_length: int) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise APIError(f"{field_name} must be text.", 400)
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if len(cleaned) > max_length:
+        raise APIError(f"{field_name} must be at most {max_length} characters.", 400)
+    return cleaned
+
+
+def _validate_study_year(value) -> int | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise APIError("Year of study must be an integer.", 400)
+    if value < MIN_STUDY_YEAR or value > MAX_STUDY_YEAR:
+        raise APIError(f"Year of study must be between {MIN_STUDY_YEAR} and {MAX_STUDY_YEAR}.", 400)
+    return value
+
+
+def _validate_photo_url(value) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise APIError("Photo URL must be a valid http(s) URL.", 400)
+    url = value.strip()
+    if len(url) > 500 or not (url.startswith("https://") or url.startswith("http://")):
+        raise APIError("Photo URL must be a valid http(s) URL (max 500 characters).", 400)
+    return url
+
+
+@bp.get("/me")
+@login_required
+def get_own_profile():
+    return jsonify({"user": g.current_user.to_dict()}), 200
+
+
+@bp.patch("/me")
+@login_required
+def update_own_profile():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        raise APIError("Request body must be a JSON object.", 400)
+
+    user: User = g.current_user
+    old_public_id_to_delete: str | None = None
+
+    if "name" in data:
+        user.name = validate_name(data["name"])
+
+    if "department" in data:
+        user.department = _clean_optional_text(data["department"], field_name="Department", max_length=150)
+
+    if "study_year" in data:
+        user.study_year = _validate_study_year(data["study_year"])
+
+    if "interests" in data:
+        user.interests = _clean_optional_text(data["interests"], field_name="Interests", max_length=500)
+
+    # Photo removal (UC-04 A2, FR-21)
+    if data.get("remove_photo") is True or ("photo_url" in data and data["photo_url"] is None):
+        if user.photo_public_id:
+            old_public_id_to_delete = user.photo_public_id
+        user.photo_url = None
+        user.photo_public_id = None
+    elif "photo_url" in data:
+        new_url = _validate_photo_url(data["photo_url"])
+        new_public_id = _clean_optional_text(
+            data.get("photo_public_id"),
+            field_name="Photo public ID",
+            max_length=255,
+        )
+        if user.photo_public_id and user.photo_public_id != new_public_id:
+            old_public_id_to_delete = user.photo_public_id
+        user.photo_url = new_url
+        user.photo_public_id = new_public_id
+
+    db.session.commit()
+
+    # Delete obsolete file from Cloudinary only after DB update succeeds (FR-21)
+    if old_public_id_to_delete:
+        delete_cloudinary_asset(old_public_id_to_delete, resource_type="image")
+
+    return jsonify({"user": user.to_dict()}), 200
+
+
+@bp.get("/<int:user_id>")
+@login_required
+def get_user_profile(user_id: int):
+    """View another user's profile in read-only form (FR-22)."""
+    target = db.session.get(User, user_id)
+    if target is None or not target.is_verified:
+        raise APIError("User not found.", 404)
+
+    profile = target.to_public_dict()
+    profile["is_own_profile"] = target.id == g.current_user.id
+    return jsonify({"user": profile}), 200

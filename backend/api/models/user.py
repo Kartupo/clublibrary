@@ -42,5 +42,16 @@ class User(db.Model):
             "created_at": self.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if self.created_at else None,
         }
 
+    def to_public_dict(self):
+        """Read-only public profile fields shown to other logged-in users (FR-20, FR-22)."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "department": self.department,
+            "study_year": self.study_year,
+            "interests": self.interests,
+            "photo_url": self.photo_url,
+        }
+
     def __repr__(self):
         return f"<User {self.email}>"
