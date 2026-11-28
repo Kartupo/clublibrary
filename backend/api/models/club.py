@@ -7,9 +7,13 @@ class Club(db.Model):
     """A club or project team; both work the same way (T-06, T-07, T-09)."""
 
     __tablename__ = "clubs"
+    __table_args__ = (
+        # Only approved clubs must have unique case-insensitive names; pending/rejected can share names
+        db.UniqueConstraint("approved_name", name="uq_clubs_approved_name"),
+    )
 
     id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(150), unique=True, nullable=False)
+    name = db.Column(db.String(150), nullable=False)
     kind = db.Column(db.Enum("club", "project_team", name="club_kind"), nullable=False)
     category = db.Column(
         db.Enum(
@@ -24,6 +28,8 @@ class Club(db.Model):
     logo_url = db.Column(db.String(500))  # Cloudinary URL
     logo_public_id = db.Column(db.String(255))  # Cloudinary id, needed to delete the file
     contact_info = db.Column(db.String(255))
+    proof_url = db.Column(db.String(500))  # Authenticated Cloudinary file (requester & admin only)
+    proof_public_id = db.Column(db.String(255))
 
     # Approval by a Platform Administrator (T-06, T-07)
     status = db.Column(
@@ -38,6 +44,13 @@ class Club(db.Model):
     reviewed_by_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
     reviewed_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.text("CURRENT_TIMESTAMP"))
+
+    # Generated column: lowercase name while approved, NULL otherwise.
+    # Uses VIRTUAL (persisted=False) so ALTER TABLE works on TiDB Cloud and SQLite.
+    approved_name = db.Column(
+        db.String(150),
+        Computed("CASE WHEN status = _utf8mb4'approved' THEN LOWER(name) END", persisted=False),
+    )
 
     memberships = db.relationship("Membership", back_populates="club", cascade="all, delete-orphan")
 
