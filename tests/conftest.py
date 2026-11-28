@@ -21,6 +21,8 @@ def app(tmp_path):
             "SECRET_KEY": "test-secret-key-for-pytest-only-32bytes!",
             "SQLALCHEMY_DATABASE_URI": f"sqlite:///{db_file}",
             "MAIL_SUPPRESS_SEND": True,
+            "MEDIA_SUPPRESS_DELETE": True,
+            "CLOUDINARY_URL": "cloudinary://test_api_key:test_api_secret@test_cloud",
             "APP_WEB_URL": "https://clublibrary.test",
             "APP_API_URL": "https://api.clublibrary.test",
         }
@@ -28,7 +30,10 @@ def app(tmp_path):
 
     with application.app_context():
         db.create_all()
-        yield application
+
+    yield application
+
+    with application.app_context():
         db.session.remove()
         db.drop_all()
 
