@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { ApiStatus } from "@/components/api-status";
@@ -14,6 +15,12 @@ export default function Home() {
       >
         <ApiStatus />
       </Suspense>
+      <Link
+        href="/signup"
+        className="mt-2 flex h-12 items-center justify-center rounded-[10px] bg-primary px-6 text-base font-medium text-primary-foreground hover:bg-primary/80"
+      >
+        Create an account
+      </Link>
     </main>
   );
 }
