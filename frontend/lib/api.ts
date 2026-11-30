@@ -4,6 +4,10 @@
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api";
 
+// NEXT_PUBLIC_USE_MOCK=true makes lib/auth.ts answer with fake responses, so the
+// screens can be tried without running the backend (same idea as the mobile app).
+export const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === "true";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
