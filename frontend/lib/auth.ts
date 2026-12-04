@@ -1,15 +1,23 @@
-// Sign-up and e-mail verification calls for the web app (WBS-3.2).
-// Endpoints of the Flask auth API (backend/api/routes/auth.py, WBS-3.1):
+// Account calls for the web app: sign-up and e-mail verification (WBS-3.2),
+// login, logout and password reset (WBS-4.2).
+// Endpoints of the Flask auth API (backend/api/routes/auth.py, WBS-3.1, WBS-4.1):
 //   POST /auth/register            {name, email, password} -> 201 {message}
 //                                  409 if a verified account already uses the e-mail
 //   POST /auth/resend-verification {email}                 -> 200 {message}
 //   POST /auth/verify-email        {token}                 -> 200 {message}
 //                                  400 if the link is invalid or expired
+//   POST /auth/login               {email, password}       -> 200 {access_token, user}
+//                                  401 wrong e-mail or password, 403 not verified yet
+//   POST /auth/logout              (Bearer token)          -> 200 {message}
+//   POST /auth/forgot-password     {email}                 -> 200 {message} (same for unknown e-mails)
+//   POST /auth/reset-password      {token, password}       -> 200 {message}
+//                                  400 if the link or code is invalid or expired
 // Errors come back as {"error": "..."} and become an ApiError (lib/api.ts).
 //
 // Mock mode (NEXT_PUBLIC_USE_MOCK=true), for trying the screens without the backend:
 //   - an e-mail starting with "taken" is treated as an already verified account
-//   - the verification token "expired" is rejected as expired
+//   - the verification or reset token "expired" is rejected as expired
+//   - login: an e-mail starting with "new" is not verified yet; the password "wrong" fails
 
 import { ApiError, request, USE_MOCK } from "./api";
 
@@ -82,6 +90,77 @@ export async function verifyEmail(token: string): Promise<Message> {
     method: "POST",
     body: { token },
   });
+}
+
+export type User = {
+  id: number;
+  email: string;
+  name: string;
+  verified: boolean;
+  is_admin: boolean;
+  department: string | null;
+  study_year: number | null;
+  interests: string | null;
+  photo_url: string | null;
+  created_at: string | null;
+};
+
+export type LoginResult = { access_token: string; user: User };
+
+export async function login(input: { email: string; password: string }): Promise<LoginResult> {
+  if (USE_MOCK) {
+    await delay();
+    if (input.password === "wrong") {
+      throw new ApiError(401, "Invalid e-mail or password.");
+    }
+    if (input.email.startsWith("new")) {
+      throw new ApiError(403, "Please verify your e-mail address before logging in.");
+    }
+    const user: User = {
+      id: 1,
+      email: input.email,
+      name: "Test Student",
+      verified: true,
+      is_admin: false,
+      department: null,
+      study_year: null,
+      interests: null,
+      photo_url: null,
+      created_at: null,
+    };
+    return { access_token: "mock-token", user };
+  }
+  return request<LoginResult>("/auth/login", { method: "POST", body: input });
+}
+
+export async function logout(token: string): Promise<Message> {
+  if (USE_MOCK) {
+    await delay();
+    return { message: "Logged out successfully." };
+  }
+  return request<Message>("/auth/logout", { method: "POST", token });
+}
+
+export async function forgotPassword(email: string): Promise<Message> {
+  if (USE_MOCK) {
+    await delay();
+    return { message: "If an account exists for this e-mail, a password reset link has been sent." };
+  }
+  return request<Message>("/auth/forgot-password", { method: "POST", body: { email } });
+}
+
+export async function resetPassword(input: { token: string; password: string }): Promise<Message> {
+  if (USE_MOCK) {
+    await delay();
+    if (input.token.trim().toLowerCase() === "expired") {
+      throw new ApiError(
+        400,
+        "This password reset link is invalid or has expired. Please request a new one.",
+      );
+    }
+    return { message: "Password updated successfully. You can now log in." };
+  }
+  return request<Message>("/auth/reset-password", { method: "POST", body: input });
 }
 
 // Turns any error into a message the user can read (NFR-15).
