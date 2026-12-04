@@ -80,7 +80,8 @@ export function MyProfile() {
           {clubs.memberships.map(({ club, role, joined_at }) => {
             const since = yearOf(joined_at);
             return (
-              <li key={club.id} className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(59,47,38,.06),0_6px_18px_rgba(59,47,38,.06)]">
+              <li key={club.id} className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(59,47,38,.06),0_6px_18px_rgba(59,47,38,.06)] transition-shadow has-[a:hover]:shadow-[0_2px_4px_rgba(59,47,38,.08),0_12px_28px_rgba(59,47,38,.12)]">
+                <Link href={`/clubs/${club.id}`} className="block outline-none focus-visible:ring-3 focus-visible:ring-ring/40 rounded-[18px]">
                 <div className="relative h-32">
                   {club.logo_url ? (
                     // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves resized images
@@ -102,6 +103,7 @@ export function MyProfile() {
                     {since ? `, since ${since}` : ""}
                   </p>
                 </div>
+                </Link>
               </li>
             );
           })}
@@ -152,7 +154,7 @@ export function MyProfile() {
                   {following.map(({ club }) => (
                     <li key={club.id} className="flex items-center gap-3 border-t border-[#F0E8DA] py-2.5">
                       <ClubBadge club={club} size={34} />
-                      <span className="flex-1 font-semibold">{club.name}</span>
+                      <Link href={`/clubs/${club.id}`} className="flex-1 font-semibold hover:underline">{club.name}</Link>
                       <span className="text-[12.5px] text-muted-foreground">{CATEGORY[club.category].label}</span>
                     </li>
                   ))}
@@ -172,7 +174,7 @@ export function MyProfile() {
                     <ClubRing club={club} size={64} />
                   </span>
                   <div>
-                    <p className="font-bold">{club.name}</p>
+                    <Link href={`/clubs/${club.id}`} className="font-bold hover:underline">{club.name}</Link>
                     <p className="text-[13.5px] text-muted-foreground">Membership request sent. The captain will decide.</p>
                   </div>
                 </li>

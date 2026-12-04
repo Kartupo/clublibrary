@@ -55,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="sr-only">Clublibrary</span>
         </Link>
         {NAV.map(({ href, label, icon: Icon, ready: open }) => {
-          const active = pathname === href || pathname.startsWith(`${href}/`);
+          const active = open && (pathname === href || pathname.startsWith(`${href}/`));
           const look = `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] ${active ? "bg-[#EFE8DC] font-bold" : ""}`;
           return open ? (
             <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`${look} outline-none hover:bg-[#EFE8DC] focus-visible:ring-3 focus-visible:ring-ring/40`}>
