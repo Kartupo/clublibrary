@@ -41,7 +41,10 @@ export function LoginForm() {
       const result = await login({ email: normalizeEmail(email), password });
       // FR-13: keep the user logged in on this device
       saveSession({ token: result.access_token, user: result.user });
-      router.push("/");
+      // Back to the page that asked for login (?next=/profile), else the profile.
+      // Only addresses inside this site are followed.
+      const next = new URLSearchParams(window.location.search).get("next");
+      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/profile");
     } catch (err) {
       // FR-14: the backend sends one message for a wrong e-mail or a wrong password.
       // FR-12: an unverified account gets 403 and can ask for a new verification e-mail.

@@ -45,6 +45,10 @@ export function SessionStatus({ onLeave }: { onLeave: (href: string) => void }) 
         <p className="text-[17px] text-white/85">
           Logged in as <span className="font-semibold text-white">{session.user.name}</span>
         </p>
+        <div className="flex flex-wrap justify-center gap-3">
+        <Link href="/profile" className={`${btn} bg-sand text-foreground hover:bg-white`}>
+          Go to my profile
+        </Link>
         <button
           type="button"
           onClick={handleLogout}
@@ -53,6 +57,7 @@ export function SessionStatus({ onLeave }: { onLeave: (href: string) => void }) 
         >
           {loading ? "Logging out…" : "Log out"}
         </button>
+        </div>
       </div>
     );
   }
