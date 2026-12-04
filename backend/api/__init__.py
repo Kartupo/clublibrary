@@ -67,6 +67,7 @@ def create_app(test_config: dict | None = None):
     from .routes.events import bp as events_bp
     from .routes.follows import bp as follows_bp
     from .routes.health import bp as health_bp
+    from .routes.post_interactions import bp as post_interactions_bp
     from .routes.roles import bp as roles_bp
     from .routes.uploads import bp as uploads_bp
     from .routes.users import bp as users_bp
@@ -77,6 +78,7 @@ def create_app(test_config: dict | None = None):
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
     app.register_blueprint(clubs_bp, url_prefix="/api/clubs")
     app.register_blueprint(roles_bp, url_prefix="/api/clubs")
+    app.register_blueprint(post_interactions_bp, url_prefix="/api/posts")
     app.register_blueprint(events_bp, url_prefix="/api")
     app.register_blueprint(follows_bp, url_prefix="/api/clubs")
     app.register_blueprint(club_requests_bp, url_prefix="/api/club-requests")
