@@ -372,3 +372,11 @@
   .auth-card input { height: 38px; }
   .auth-card button[type="submit"] { height: 40px; }
 }
+
+/* Dot pattern from the feed cards: the band on top of a profile, and the
+   panel of a club card that has no photo. --dot sets the colour. */
+.dot-band {
+  background-image: radial-gradient(var(--dot, #2F7FA3) 1.6px, transparent 2px);
+  background-size: 12px 12px;
+  opacity: 0.5;
+}
