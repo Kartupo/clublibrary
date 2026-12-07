@@ -1,0 +1,4 @@
+# Development and test tools. Vercel installs only requirements.txt, so these
+# never reach the deployed API.
+-r requirements.txt
+pytest==9.2.0
