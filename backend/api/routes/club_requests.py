@@ -49,6 +49,7 @@ def build_proof_signed_url(club: Club, *, expires_in: int = PROOF_URL_TTL_SECOND
         return None
     return signed_proof_url(
         club.proof_public_id,
+        proof_url=club.proof_url,
         resource_type=_proof_resource_type(club.proof_url),
         expires_in=expires_in,
     )

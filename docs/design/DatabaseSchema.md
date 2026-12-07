@@ -203,7 +203,7 @@ Handing over Captaincy must demote the old Captain **before** promoting the new 
 - A post has at most 10 media items.
 - Platform Administrator accounts (`is_admin`) get no memberships, follows, RSVPs, likes, or comments.
 
-**Cloudinary.** Every stored file keeps its Cloudinary `public_id` (`users.photo_public_id`, `clubs.logo_public_id`, `clubs.proof_public_id`, `post_media.public_id`) so a replaced or deleted file can also be removed from Cloudinary. The proof of a club request is stored as a non-public (authenticated) file and opened only through a link that the server creates for the requester or a Platform Administrator; `proof_url` is never sent to other users. `proof_url` and `proof_public_id` are nullable so that seeded clubs need no file; the API requires a proof for every new request.
+**Cloudinary.** Every stored file keeps its Cloudinary `public_id` (`users.photo_public_id`, `clubs.logo_public_id`, `clubs.proof_public_id`, `post_media.public_id`) so a replaced or deleted file can also be removed from Cloudinary. The proof of a club request is stored as a non-public (authenticated) file and opened only through a link that the server creates for the requester or a Platform Administrator; `proof_url` is never sent to other users. That link is a Cloudinary private download link that stops working after 5 minutes. `proof_url` and `proof_public_id` are nullable so that seeded clubs need no file; the API requires a proof for every new request.
 
 **E-mail verification and password reset** need no table. Links carry signed, expiring `itsdangerous` tokens. A reset token also includes a short fragment of the current `password_hash`; once the password changes, the fragment no longer matches and every earlier reset link stops working.
 
