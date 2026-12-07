@@ -17,6 +17,8 @@ const UNIVERSITY_DOMAIN = "@itu.edu.tr";
 //   POST /auth/resend-verification {email}                 -> 200 {message}
 //   POST /auth/login               {email, password}       -> 200 {access_token, user}
 //                                  403 if the e-mail is not verified yet
+//   POST /auth/logout              (Bearer token)          -> 200 {message}
+//                                  ends every session of the user on the server
 //   POST /auth/forgot-password     {email}                 -> 200 {message}
 //   POST /auth/reset-password      {token, password}       -> 200 {message}
 //                                  400 if the token is invalid or expired
@@ -88,6 +90,14 @@ export async function restoreSession(): Promise<User | null> {
 }
 
 export async function logout() {
+  if (!USE_MOCK) {
+    try {
+      // FR-15: the old token stops working on the server too (request sends the current token)
+      await request<{ message: string }>("/auth/logout", { method: "POST" });
+    } catch {
+      // Even if the server cannot be reached, the user is logged out on this device
+    }
+  }
   setAccessToken(null);
   await clearSession();
 }

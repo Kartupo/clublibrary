@@ -1,4 +1,5 @@
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:5000/api";
+// Without EXPO_PUBLIC_API_URL the app uses the deployed API (see mobile/.env.example)
+const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "https://clublibrary-api.vercel.app/api";
 
 export const USE_MOCK = process.env.EXPO_PUBLIC_USE_MOCK === "true";
 
