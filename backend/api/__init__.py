@@ -64,6 +64,7 @@ def create_app(test_config: dict | None = None):
     from .routes.auth import bp as auth_bp
     from .routes.club_requests import bp as club_requests_bp
     from .routes.clubs import bp as clubs_bp
+    from .routes.discover import bp as discover_bp
     from .routes.events import bp as events_bp
     from .routes.follows import bp as follows_bp
     from .routes.health import bp as health_bp
@@ -83,5 +84,6 @@ def create_app(test_config: dict | None = None):
     app.register_blueprint(follows_bp, url_prefix="/api/clubs")
     app.register_blueprint(club_requests_bp, url_prefix="/api/club-requests")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(discover_bp, url_prefix="/api/discover")
 
     return app
