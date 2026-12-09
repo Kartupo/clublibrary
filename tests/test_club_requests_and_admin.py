@@ -1,4 +1,7 @@
 """Automated API tests for Club Requests (WBS-6.1) and Admin Approval & Captain Change (WBS-7.1)."""
+import time
+from urllib.parse import parse_qs, urlparse
+
 from api.extensions import db
 from api.models import Club, Membership, User
 from api.services.auth_service import hash_password, issue_access_token
@@ -80,7 +83,14 @@ class TestClubRequests:
 
             proof_res = client.get(f"/api/club-requests/{req_id}/proof", headers=headers)
             assert proof_res.status_code == 200
-            assert proof_res.get_json()["proof_signed_url"].startswith("https://")
+            proof_link = proof_res.get_json()["proof_signed_url"]
+            # An expiring private download link through Cloudinary's API (a signed delivery URL
+            # would ignore the expiry), valid for about 5 minutes
+            assert proof_link.startswith("https://api.cloudinary.com/v1_1/test_cloud/image/download?")
+            query = parse_qs(urlparse(proof_link).query)
+            assert query["type"] == ["authenticated"]
+            assert query["format"] == ["pdf"]
+            assert 0 < int(query["expires_at"][0]) - time.time() <= 300
             assert "test_api_secret" not in str(proof_res.get_json())
 
     def test_validation_and_duplicate_name_rules(self, client, app):
