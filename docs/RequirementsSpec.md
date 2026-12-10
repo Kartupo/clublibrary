@@ -53,6 +53,7 @@ Each requirement is linked to its Project Plan task and to the deliverables that
 | FR-20 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** show a user's profile with name, photo, department, year of study, and interests. | Must | The profile screen shows all five fields (photo replaced by initials when there is none). |
 | FR-21 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** let a logged-in user change their own name, photo (JPEG, PNG, or WebP, at most 10 MB), department, year of study, and interests, **shall** reject an empty name, and **shall** show the saved values right after saving; a replaced or removed photo **shall** also be deleted from media storage. | Must | Edited values appear on the profile immediately and after logging in again on the other client (web or mobile); after a photo is replaced, the old file no longer exists in media storage. |
 | FR-22 | T-05 | D-01, D-06, D-07 | The system **shall** let any logged-in user open another user's profile (for example from a member list or a comment) in read-only form. | Must | Selecting a member's name opens that member's profile without edit controls. |
+| FR-80 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** show on a user's profile the approved clubs and project teams the user belongs to, and **shall** let each user choose what other users see there: their clubs with their role in each (Member, Manager, or Captain; the default), their clubs without roles, or no clubs. The server **shall** apply this choice before sending a profile, so a hidden club or role never reaches another user's client. The user themselves and Platform Administrators **shall** always see every club and role. The choice **shall** affect only the profile; club pages and member lists still list their members. | Must | API tests with each of the three settings: another user receives clubs with roles, clubs without any role field, or no clubs with a "private" flag; the owner and a Platform Administrator always receive every club with its role; pending and rejected clubs never appear; an invalid setting is refused (HTTP 400). |
 | FR-23 | T-06 | D-02, D-05, D-06, D-07 | The system **shall** let a logged-in student request a new club by entering a name, a type (club or project team), a category (technology, engineering, science, arts, music, sports, culture, social, career, entrepreneurship, or other), and a description, and by attaching a **proof** that the club or project team is real, for example an approval document or a letter from its academic advisor, as one PDF, JPEG, or PNG file of at most **10 MB**. | Must | A request with all fields and a proof file is stored and appears in the requester's "My requests" list. |
 | FR-24 | T-06 | D-02, D-05, D-06, D-07 | The system **shall** reject a club request with an empty name, type, or category, without a proof file, with a proof file in another format or larger than 10 MB, or with a name that an **approved** club already uses; names of pending and rejected requests do not block a new request. | Must | Requests with a missing field, no proof, a 12 MB proof, a `.docx` proof, or the name of an approved club are rejected with a message and nothing is stored; a request with the name of a pending or rejected request is accepted. |
 | FR-25 | T-06 | D-02, D-05 | The system **shall** store a new club request with the status **Pending**, and **shall** show a pending or rejected club, and the proof of any request, only to its requester and to Platform Administrators. | Must | A pending club does not appear in Discover, search, or club pages for any other user, and its proof file cannot be opened by other users. |
@@ -133,7 +134,7 @@ Each requirement is linked to its Project Plan task and to the deliverables that
 | Project part | Project Plan task(s) | Functional requirements |
 |---|---|---|
 | Accounts: sign-up, e-mail verification, login, logout, password reset | T-03, T-04 | FR-01–FR-19 |
-| User profiles | T-05 | FR-20–FR-22 |
+| User profiles | T-05 | FR-20–FR-22, FR-80 |
 | Club requests and administration | T-06, T-07 | FR-23–FR-34 |
 | Roles and permissions | T-08 | FR-35–FR-40 |
 | Club page and membership | T-09, T-10 | FR-41–FR-48 |
@@ -215,7 +216,7 @@ Clublibrary has six types of human users and two external systems. UT-02 to UT-0
 
 ### 3.2 User Scenarios
 
-The following scenarios describe how users interact with the system across both happy paths and validation/error cases, covering all functional requirements (FR-01 through FR-79) from the system specification and providing Behavior-Driven Development (BDD) acceptance scenarios in Gherkin format (`Given` / `When` / `Then`).
+The following scenarios describe how users interact with the system across both happy paths and validation/error cases, covering all functional requirements (FR-01 through FR-80) from the system specification and providing Behavior-Driven Development (BDD) acceptance scenarios in Gherkin format (`Given` / `When` / `Then`).
 
 **SC-01 — Account Creation, Verification, First Login, and Onboarding**  
 **Persona:** P-01 — Elif Demir (UT-01 Visitor → UT-02 Student)  
@@ -311,9 +312,9 @@ Feature: Club Request Approval and Platform Administration (SC-03)
 
 **SC-04 — Role Management, Events, Posts, and Membership Lifecycle**  
 **Persona:** P-05 — Mert Aydın (UT-05 Captain), P-06 — Deniz Şahin (UT-04 Manager)  
-**Related requirements:** FR-22, FR-37, FR-38, FR-39, FR-40, FR-46, FR-47, FR-51, FR-52, FR-53, FR-63, FR-64, FR-65, FR-66
+**Related requirements:** FR-22, FR-80, FR-37, FR-38, FR-39, FR-40, FR-46, FR-47, FR-51, FR-52, FR-53, FR-63, FR-64, FR-65, FR-66
 
-- **Main flow:** Mert promotes Member Deniz to Manager and can also return a Manager to Member (FR-37); the client applications show only the actions allowed for the user's role in that club (FR-40), and the backend checks the user's current role on every request so role changes take effect immediately without logging in again (FR-39). Deniz creates an event for the club with a title, type, start and end times, location, and public visibility (FR-51), and later edits the event to member-only, which deletes the RSVPs of non-members (FR-53). Deniz also publishes a club post with text, photos, and a video while seeing the upload progress of each file (FR-63, FR-65), and later edits or deletes the post, which deletes removed media files (and for a deleted post, its likes, comments, and media) from storage (FR-66). Any logged-in user can open another user's profile in read-only form from a member list or comment (FR-22). When a Member or Manager leaves the club (FR-46)—or when a Manager/Captain removes a Member, or the Captain removes a Manager (FR-47)—the system removes the membership and deletes that user's answers to the club's upcoming member-only events. Finally, Mert hands over the Captain role to Deniz, making Deniz the Captain and Mert a Member in the same change (FR-38).
+- **Main flow:** Mert promotes Member Deniz to Manager and can also return a Manager to Member (FR-37); the client applications show only the actions allowed for the user's role in that club (FR-40), and the backend checks the user's current role on every request so role changes take effect immediately without logging in again (FR-39). Deniz creates an event for the club with a title, type, start and end times, location, and public visibility (FR-51), and later edits the event to member-only, which deletes the RSVPs of non-members (FR-53). Deniz also publishes a club post with text, photos, and a video while seeing the upload progress of each file (FR-63, FR-65), and later edits or deletes the post, which deletes removed media files (and for a deleted post, its likes, comments, and media) from storage (FR-66). Any logged-in user can open another user's profile in read-only form from a member list or comment (FR-22), where Deniz's clubs appear only as far as Deniz's club visibility setting allows (FR-80). When a Member or Manager leaves the club (FR-46)—or when a Manager/Captain removes a Member, or the Captain removes a Manager (FR-47)—the system removes the membership and deletes that user's answers to the club's upcoming member-only events. Finally, Mert hands over the Captain role to Deniz, making Deniz the Captain and Mert a Member in the same change (FR-38).
 - **Alternative and validation flows:** The Captain cannot leave the club until handing over the Captain role first (FR-46), and Managers cannot remove other Managers or the Captain (FR-47). Creating or editing an event is rejected if required fields are missing, if the end time is earlier than the start time, or if the start time has already passed (FR-52). Publishing a post is rejected if it has neither text nor media, exceeds 10 files, or contains photos over 10 MB, videos over 50 MB, or unsupported formats (FR-64).
 
 ```gherkin
@@ -379,7 +380,7 @@ Feature: Member-Only Event Privacy, RSVPs, Feeds, and Personal Calendar (SC-05)
 | SC-01 | WBS-4.1, WBS-4.2 | **US-03:** As a Student, I want to log in once and stay logged in on my device for 7 days so that I do not have to enter my password every time I open the app. | FR-12–FR-14 |
 | SC-02 | WBS-4.1, WBS-4.2 | **US-04:** As a Student, I want to log out and end my session on the server so that nobody else can use my account on a shared computer. | FR-15 |
 | SC-02 | WBS-4.1, WBS-4.2 | **US-05:** As a Student who forgot my password, I want to set a new one through a reset link or code sent to my e-mail so that I can get back into my account. | FR-16–FR-19 |
-| SC-01, SC-04 | WBS-5.1, WBS-5.2 | **US-06:** As a Student, I want to add my photo, department, year, and interests to my profile, and see other members' profiles, so that club members know who they are talking to. | FR-20–FR-22 |
+| SC-01, SC-04 | WBS-5.1, WBS-5.2 | **US-06:** As a Student, I want to add my photo, department, year, and interests to my profile, and see other members' profiles, so that club members know who they are talking to. | FR-20–FR-22, FR-80 |
 | SC-03 | WBS-6.1, WBS-6.2 | **US-07:** As a Student, I want to request a new club or project team with a proof document and see its review status so that I can officially gather people with similar interests. | FR-23–FR-26 |
 | SC-03 | WBS-7.1, WBS-7.2 | **US-08:** As a Platform Administrator, I want to review pending club requests and their proofs on the web application and approve or reject them with a reason so that only legitimate clubs appear on the platform. | FR-27–FR-29, FR-33, FR-34 |
 | SC-03 | WBS-7.1, WBS-7.2 | **US-09:** As a Platform Administrator, I want to change the Captain of a club to another existing member so that a club whose Captain has graduated or left can keep working. | FR-30–FR-32 |
@@ -552,7 +553,7 @@ flowchart LR
     UC06 --> MS
 ```
 
-**Functionality covered:** T-05, T-06, T-07 / FR-20–FR-34 / UC-04, UC-05, UC-06, UC-07  
+**Functionality covered:** T-05, T-06, T-07 / FR-20–FR-34, FR-80 / UC-04, UC-05, UC-06, UC-07  
 **Diagram notes:** Students edit their own profile and request new clubs with a proof file; the Platform Administrator reviews the requests (opening the proof from media storage) and changes Captains, only in the web application (FR-34). UC-20 checks that UC-06 and UC-07 are used only by a Platform Administrator (FR-32).
 
 #### 3.3.4 Functionality-Specific Use Case Diagram — Club page, membership, roles, and following
@@ -683,13 +684,13 @@ Each use case below describes one user goal with its main success flow, alternat
 
 #### 3.4.1 Use Case Coverage Matrix
 
-Every functional task of the Project Plan (T-03 to T-18) and every functional requirement (FR-01 to FR-79) is covered by at least one use case. T-01 (project setup), T-02 (UI/UX design), T-19 (testing), T-20 (deployment), and T-21 (documentation) are supporting tasks without user goals of their own (see the user story table in Section 3.2), so they have no use case. UC-20 is a supporting use case included by most other use cases.
+Every functional task of the Project Plan (T-03 to T-18) and every functional requirement (FR-01 to FR-80) is covered by at least one use case. T-01 (project setup), T-02 (UI/UX design), T-19 (testing), T-20 (deployment), and T-21 (documentation) are supporting tasks without user goals of their own (see the user story table in Section 3.2), so they have no use case. UC-20 is a supporting use case included by most other use cases.
 
 | Project Plan task ID | Functional requirement ID(s) | Use case ID(s) | Scenario ID(s) |
 |---|---|---|---|
 | T-03 | FR-01–FR-12 | UC-01, UC-02, UC-03 | SC-01 |
 | T-04 | FR-03, FR-05, FR-11–FR-19 | UC-01, UC-02, UC-03 | SC-01, SC-02 |
-| T-05 | FR-20–FR-22 | UC-04 | SC-01, SC-04 |
+| T-05 | FR-20–FR-22, FR-80 | UC-04 | SC-01, SC-04 |
 | T-06 | FR-23–FR-26 | UC-05 | SC-03 |
 | T-07 | FR-27–FR-34 | UC-06, UC-07 | SC-03 |
 | T-08 | FR-32, FR-35–FR-40 | UC-02, UC-06, UC-07, UC-08, UC-20 | SC-01, SC-03, SC-04 |
@@ -848,7 +849,7 @@ After step 8, only the new password works for login (FR-18), and earlier reset l
 | **Goal / Purpose** | A user keeps their own profile up to date and looks at other users' profiles, so that club members know who they are dealing with. |
 | **Actor(s)** | UT-02 — Student (primary); UT-08 — Media storage service (secondary) |
 | **Related Project Plan task(s)** | T-05 |
-| **Related functional requirement(s)** | FR-20, FR-21, FR-22 |
+| **Related functional requirement(s)** | FR-20, FR-21, FR-22, FR-80 |
 
 **Pre-condition(s):**  
 The user is logged in (UC-20).
@@ -856,7 +857,7 @@ The user is logged in (UC-20).
 **Main success flow:**
 
 1. **Actor:** Opens their own profile.
-2. **System:** Shows the name, photo (or initials when there is no photo), department, year of study, and interests.
+2. **System:** Shows the name, photo (or initials when there is no photo), department, year of study, interests, and the approved clubs the user belongs to with their role in each, followed by who else can see them (FR-80).
 3. **Actor:** Selects *Edit*, changes some of the fields, and chooses a new photo.
 4. **System:** Checks that the photo is a JPEG, PNG, or WebP file of at most 10 MB, and the application uploads it directly to media storage.
 5. **Actor:** Saves the changes.
@@ -866,10 +867,13 @@ The user is logged in (UC-20).
 
 - **A1 — View another user's profile (branches from step 1):**
   1. The user selects another user's name, for example in a member list or under a comment.
-  2. The system shows that user's profile in read-only form, without edit controls (FR-22). The use case ends.
+  2. The system shows that user's profile in read-only form, without edit controls (FR-22). Its clubs appear with roles, without roles, or as "This user keeps their clubs private.", as that user chose; a Platform Administrator always sees every club and role (FR-80). The use case ends.
 - **A2 — Remove the photo (branches from step 3):**
   1. The user removes the photo instead of choosing a new one.
   2. On saving, the system deletes the photo from media storage and shows the initials instead (FR-21).
+- **A3 — Choose who can see my clubs (branches from step 3):**
+  1. Under *Who can see my clubs*, the user turns off *Show my clubs on my profile*, or keeps it on and turns off *Show my role in each club* (that switch is unavailable while the clubs are hidden).
+  2. On saving, the system stores the choice; from then on, other users see no clubs, or the clubs without roles, on this profile. The user's own profile still shows every club and role, and club pages are unchanged (FR-80).
 
 **Exception / error flows (if applicable):**
 
