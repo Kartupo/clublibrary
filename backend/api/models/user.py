@@ -22,6 +22,15 @@ class User(db.Model):
 
     is_verified = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("0"))  # e-mail verified
     is_admin = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("0"))  # Platform Administrator
+    # What other users see of the user's clubs on their profile (T-05). The owner and
+    # Platform Administrators always see everything. One field, so roles cannot be
+    # shown while clubs are hidden.
+    club_visibility = db.Column(
+        db.Enum("clubs_and_roles", "clubs_only", "hidden", name="club_visibility"),
+        nullable=False,
+        default="clubs_and_roles",
+        server_default="clubs_and_roles",
+    )
     sessions_valid_after = db.Column(db.DateTime)  # UTC; tokens issued before this are rejected
     last_email_sent_at = db.Column(db.DateTime)  # UTC; 30-second rate limit for verification/reset e-mails
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.text("CURRENT_TIMESTAMP"))
@@ -39,6 +48,7 @@ class User(db.Model):
             "study_year": self.study_year,
             "interests": self.interests,
             "photo_url": self.photo_url,
+            "club_visibility": self.club_visibility,
             "created_at": self.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if self.created_at else None,
         }
 
