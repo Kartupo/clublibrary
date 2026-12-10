@@ -1,0 +1,128 @@
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+
+import type { Feedback } from '../hooks/useAction';
+import type { RemoteState } from '../hooks/useRemoteData';
+import { colors, effects, radius, spacing } from '../theme';
+import { Button, DecorativeIcon, type FeatherIconName } from './ui';
+
+export const cardShadowStyle = { boxShadow: effects.cardShadow } as const;
+
+// The result of an action: green on success, red on failure, read out by screen readers
+export function FeedbackText({ feedback }: { feedback: Feedback | null }) {
+  if (!feedback) return null;
+  const success = feedback.kind === 'success';
+  return (
+    <View
+      style={[styles.feedback, success ? styles.feedbackSuccess : styles.feedbackError]}
+      accessibilityLiveRegion="polite"
+      role={success ? 'status' : 'alert'}
+    >
+      <DecorativeIcon name={success ? 'check-circle' : 'alert-circle'} color={success ? colors.success : colors.error} />
+      <Text style={[styles.feedbackText, { color: success ? colors.success : colors.error }]}>{feedback.text}</Text>
+    </View>
+  );
+}
+
+type StateViewProps = {
+  state: RemoteState<unknown>;
+  onRetry: () => void;
+  loadingLabel: string;
+  // Shown for a 404 instead of the server's words, e.g. "This club does not exist."
+  missingText?: string;
+};
+
+// Loading, failed and not-found states of a screen. Renders nothing once the data is ready.
+export function StateView({ state, onRetry, loadingLabel, missingText }: StateViewProps) {
+  if (state.status === 'ready') return null;
+  if (state.status === 'loading') {
+    return (
+      <View style={styles.center} accessible accessibilityLabel={loadingLabel} accessibilityState={{ busy: true }}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+  const failed = state.reason === 'failed';
+  return (
+    <View style={styles.center}>
+      <Text style={failed ? styles.error : styles.missing} accessibilityLiveRegion="polite" role="alert">
+        {state.reason === 'not_found' && missingText ? missingText : state.message}
+      </Text>
+      {failed ? <Button title="Try again" variant="outline" icon="refresh-cw" onPress={onRetry} /> : null}
+    </View>
+  );
+}
+
+// "Nothing here yet" with one way forward (skill: empty states show a message and an action)
+export function EmptyState({
+  icon,
+  title,
+  message,
+  actionLabel,
+  onAction,
+}: {
+  icon: FeatherIconName;
+  title: string;
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.empty}>
+      <DecorativeIcon name={icon} size={32} color={colors.primary} />
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptyMessage}>{message}</Text>
+      {actionLabel && onAction ? <Button title={actionLabel} variant="outline" onPress={onAction} /> : null}
+    </View>
+  );
+}
+
+// Style guide progress bar: 6 px, sand track, teal fill, percentage on the right (FR-65)
+export function ProgressBar({ fraction, label }: { fraction: number; label: string }) {
+  const percent = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+  return (
+    <View
+      style={styles.progressRow}
+      accessible
+      accessibilityLabel={`${label} upload`}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: percent }}
+    >
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${percent}%` }]} />
+      </View>
+      <Text style={styles.progressText}>{percent}%</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  feedback: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: 12,
+    borderRadius: radius,
+    borderWidth: 1,
+  },
+  feedbackSuccess: { backgroundColor: '#EEF5F3', borderColor: '#BFD9D4' },
+  feedbackError: { backgroundColor: '#FBEDEB', borderColor: '#EFC7C2' },
+  feedbackText: { flex: 1, fontSize: 15, lineHeight: 21 },
+  center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl, paddingHorizontal: spacing.md },
+  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  missing: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.lg,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.hairline,
+    borderRadius: 18,
+  },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  emptyMessage: { fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.sand, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  progressText: { width: 40, textAlign: 'right', fontSize: 12, color: colors.muted },
+});

@@ -1,9 +1,22 @@
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type TextInputInstance,
+} from 'react-native';
 
-import { ApiError } from '../api/client';
-import { isUniversityEmail, register } from '../api/auth';
-import { Button, colors, TextField } from '../components/ui';
+import { errorMessage } from '../api/client';
+import { isUniversityEmail, passwordProblem, register } from '../api/auth';
+import AuthCard from '../components/AuthCard';
+import { Logo } from '../components/Logo';
+import { Button, TextField, TextLink } from '../components/ui';
+import WelcomeScene from '../components/WelcomeScene';
+import { useAnnouncement } from '../hooks/useAnnouncement';
+import { useSafeInsets } from '../hooks/useSafeInsets';
+import { scene, spacing } from '../theme';
 
 type Props = {
   onRegistered: (email: string) => void;
@@ -12,7 +25,13 @@ type Props = {
 
 type Errors = Partial<Record<'name' | 'email' | 'password' | 'confirm', string>>;
 
+// M-01 Sign up (FR-01 to FR-07), drawn like the web's sign up page (frontend/app/signup):
+// a frosted glass card on the moving welcome scene, matching LoginScreen.
 export default function SignUpScreen({ onRegistered, onGoToLogin }: Props) {
+  const insets = useSafeInsets();
+  const emailInput = useRef<TextInputInstance>(null);
+  const passwordInput = useRef<TextInputInstance>(null);
+  const confirmInput = useRef<TextInputInstance>(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -20,72 +39,151 @@ export default function SignUpScreen({ onRegistered, onGoToLogin }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
+  useAnnouncement(formError);
 
   function validate(): Errors {
     const next: Errors = {};
     if (!name.trim()) next.name = 'Enter your name';
     if (!isUniversityEmail(email)) next.email = 'Use your @itu.edu.tr e-mail address';
-    if (password.length < 8) next.password = 'Password must be at least 8 characters';
+    const problem = passwordProblem(password);
+    if (problem) next.password = problem;
     if (confirm !== password) next.confirm = 'Passwords do not match';
     return next;
   }
 
   async function handleSubmit() {
+    // The keyboard's "go" key can fire again while the first request is on its way
+    if (loading) return;
     const next = validate();
     setErrors(next);
     setFormError('');
     if (Object.keys(next).length > 0) return;
 
+    const cleanEmail = email.trim().toLowerCase();
     setLoading(true);
     try {
-      await register({ name: name.trim(), email: email.trim().toLowerCase(), password });
-      onRegistered(email.trim().toLowerCase());
+      await register({ name: name.trim(), email: cleanEmail, password });
+      onRegistered(cleanEmail);
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Could not reach the server. Try again.');
+      setFormError(errorMessage(err, 'Could not create account. Try again.'));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>Create account</Text>
-        <Text style={styles.subtitle}>Sign up with your university e-mail address.</Text>
+    <View style={styles.screen}>
+      <WelcomeScene />
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.md },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Logo size={30} tone="dark" />
 
-        <TextField label="Full name" value={name} onChangeText={setName} error={errors.name} autoCapitalize="words" />
-        <TextField
-          label="University e-mail"
-          value={email}
-          onChangeText={setEmail}
-          error={errors.email}
-          placeholder="name@itu.edu.tr"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-        />
-        <TextField label="Password" value={password} onChangeText={setPassword} error={errors.password} secureTextEntry />
-        <TextField
-          label="Confirm password"
-          value={confirm}
-          onChangeText={setConfirm}
-          error={errors.confirm}
-          secureTextEntry
-        />
+          <View style={styles.middle}>
+            <AuthCard>
+              <Text style={styles.title} accessibilityRole="header">
+                Create account
+              </Text>
+              <Text style={styles.subtitle}>Sign up with your university e-mail address.</Text>
 
-        {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+              <TextField
+                variant="glass"
+                label="Full name"
+                value={name}
+                onChangeText={setName}
+                error={errors.name}
+                autoCapitalize="words"
+                autoComplete="name"
+                textContentType="name"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => emailInput.current?.focus()}
+              />
+              <TextField
+                ref={emailInput}
+                variant="glass"
+                label="University e-mail"
+                value={email}
+                onChangeText={setEmail}
+                error={errors.email}
+                placeholder="name@itu.edu.tr"
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboardType="email-address"
+                autoComplete="email"
+                textContentType="username"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => passwordInput.current?.focus()}
+              />
+              <TextField
+                ref={passwordInput}
+                variant="glass"
+                label="Password"
+                value={password}
+                onChangeText={setPassword}
+                error={errors.password}
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => confirmInput.current?.focus()}
+              />
+              <TextField
+                ref={confirmInput}
+                variant="glass"
+                label="Confirm password"
+                value={confirm}
+                onChangeText={setConfirm}
+                error={errors.confirm}
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+                returnKeyType="go"
+                onSubmitEditing={handleSubmit}
+              />
 
-        <Button title="Sign up" onPress={handleSubmit} loading={loading} />
-        <Button title="Already have an account? Log in" onPress={onGoToLogin} variant="link" />
-      </ScrollView>
-    </KeyboardAvoidingView>
+              {formError ? (
+                <Text style={styles.formError} role="alert" accessibilityLiveRegion="polite">
+                  {formError}
+                </Text>
+              ) : null}
+
+              <Button title="Sign up" variant="sand" onPress={handleSubmit} loading={loading} />
+
+              <View style={styles.loginRow}>
+                <Text style={styles.loginText}>Already have an account?</Text>
+                <TextLink tone="light" title="Log in" onPress={onGoToLogin} />
+              </View>
+            </AuthCard>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
   );
 }
 
+// Light-on-glass text, like the web's .auth-card
+const textShadow = {
+  textShadowColor: 'rgba(0, 0, 0, 0.35)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 3,
+};
+
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 24, paddingTop: 72 },
-  title: { fontSize: 26, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 15, color: colors.muted, marginTop: 4, marginBottom: 24 },
-  formError: { color: colors.error, marginBottom: 12 },
+  screen: { flex: 1, backgroundColor: scene.background },
+  flex: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: spacing.md },
+  middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg },
+  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, color: scene.text },
+  subtitle: { fontSize: 15, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
+  formError: { color: scene.error, fontSize: 14, marginBottom: 12, ...textShadow },
+  loginRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.xs },
+  loginText: { fontSize: 15, color: scene.textMuted, ...textShadow },
 });

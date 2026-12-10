@@ -56,7 +56,7 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 
 - **Corner radius:** 10 px for buttons, inputs, cards, and chips. Avatars are circles. Bottom sheets round only the top corners (16 px).
 - **Spacing scale:** 4, 8, 16, 24, 32 px. Screen padding is 24 px; spacing between a field and the next is 14 px.
-- **Elevation:** flat. Cards use a 1 px `sand` border, with no shadows.
+- **Elevation:** soft, the same on the web and in the app. Cards (posts, the club, event and post pages, the profile) lift off the `background` with a faint warm shadow: `0 1px 2px rgba(59,47,38,.06), 0 6px 18px rgba(59,47,38,.06)`. A logo or avatar that overlaps a card's band uses a stronger one: `0 6px 18px rgba(59,47,38,.12)`. List rows, form fields and chips stay flat with a 1 px `sand` border. In the app these are `effects.cardShadow` and `effects.raisedShadow` (`mobile/src/theme.ts`).
 - **Touch targets:** at least 48 px tall for buttons and tab bar items.
 
 ## 4. Components
@@ -67,7 +67,7 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 | Button (link) | Transparent, `primary` text, 15 px |
 | Button (accent) | `accent` fill, used for "Going" and "Join" on cards |
 | Text field | Label above (14, medium), white fill, 1 px `sand` border, error text below in `error`; border turns `error` on invalid input |
-| Card | `surface` fill, 1 px `sand` border, 10 px radius, 12 px padding |
+| Card | `surface` fill, the soft card shadow (see Elevation), 10 px radius, 12 px padding |
 | Avatar | Circle, `primary` fill with white initials when there is no photo; 30 px in lists, 72 px on profiles |
 | Badge | 12 px text, `sand` fill with `text` color for neutral (for example "Members only"); `accent` fill with `onPrimary` text for pending, new, or warnings (for example "Same name" on administrator screens) |
 | Role chip | Member, Manager, Captain shown as small badges on member lists |
