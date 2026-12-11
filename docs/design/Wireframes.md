@@ -258,7 +258,7 @@ M-17 Request a club or team          M-18 My requests
 ## 8. Profile
 
 ```
-M-19 Profile                         M-20 Edit profile
+M-19 Profile (own)                   M-20 Edit profile
 +--------------------------------+   +--------------------------------+
 | Profile              <Edit>    |   | X  Edit profile     [ Save ]   |
 |--------------------------------|   |--------------------------------|
@@ -267,13 +267,38 @@ M-19 Profile                         M-20 Edit profile
 |        Computer Eng. . Year 3  |   | Name        [______________]   |
 |        Interests: AI, robotics |   | Department  [______________]   |
 |--------------------------------|   | Year        [ 3 v ]            |
-| <My requests>                  |   | Interests   [______________]   |
-| <Log out>                      |   +--------------------------------+
-|--------------------------------|
+| My clubs                       |   | Interests   [______________]   |
+| [ITU ACM          [Captain]]   |   |--------------------------------|
+| [Solar car team   [Member] ]   |   | Who can see my clubs           |
+| Visible to others: clubs and   |   | Show my clubs on my profile (o)|
+|   roles                        |   |   Show my role in each club (o)|
+|--------------------------------|   | This only affects your profile.|
+| <My requests>                  |   | Club pages still list their    |
+| <Log out>                      |   | members.                       |
+|--------------------------------|   +--------------------------------+
 | Home Disc. Cal. Clubs Profile  |
++--------------------------------+
+
+M-19 Profile (another user)
++--------------------------------+
+| <  Profile                     |
+|--------------------------------|
+|        (photo)                 |
+|        Ayse Yilmaz             |
+|        Industrial Eng. . Yr 2  |
+|--------------------------------|
+| Clubs                          |
+| [ITU ACM          [Manager]]   |   clubs and roles
+| [ITU ACM                   ]   |   clubs only: no role chip
+| - - - - - - - - - - - - - - -  |
+| This user keeps their clubs    |   hidden
+|   private.                     |
+| - - - - - - - - - - - - - - -  |
 +--------------------------------+
 ```
 
+- M-19: the club list shows only approved clubs. On another user's profile the server sends what that user's club visibility allows (T-05): the clubs with a role chip, the clubs without roles, or nothing, which shows "This user keeps their clubs private." A visible but empty list shows "Not a member of any club yet." The owner and Platform Administrators always see every club and role. The owner's own profile shows the current setting under the list ("Visible to others: clubs and roles / clubs only / hidden").
+- M-20: "Who can see my clubs" has two switches. "Show my role in each club" is greyed out and off while "Show my clubs on my profile" is off. Clubs off saves `hidden`, clubs on with roles off saves `clubs_only`, and both on saves `clubs_and_roles` (the default). The helper text says the setting only affects the profile, since club pages still list their members.
 - M-20: a replaced photo is also deleted from media storage (RS FR-21).
 
 ## 9. Role visibility summary (matches the permission table in the Requirements Specification, Section 2.1)

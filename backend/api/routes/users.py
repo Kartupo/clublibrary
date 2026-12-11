@@ -7,6 +7,7 @@ from ..extensions import db
 from ..models import Club, Follow, Membership, MembershipRequest, User
 from ..services.auth_service import validate_name
 from ..services.media_service import delete_cloudinary_asset
+from ..services.profile_service import club_card, club_name_order, validate_club_visibility, visible_clubs_for
 
 bp = Blueprint("users", __name__)
 
@@ -74,6 +75,10 @@ def update_own_profile():
     if "interests" in data:
         user.interests = _clean_optional_text(data["interests"], field_name="Interests", max_length=500)
 
+    # Who can see my clubs on my profile (T-05); only ever changes the logged-in user's own row
+    if "club_visibility" in data:
+        user.club_visibility = validate_club_visibility(data["club_visibility"])
+
     # Photo removal (UC-04 A2, FR-21)
     if data.get("remove_photo") is True or ("photo_url" in data and data["photo_url"] is None):
         if user.photo_public_id:
@@ -111,14 +116,14 @@ def get_my_clubs():
         db.session.query(Membership, Club)
         .join(Club, Club.id == Membership.club_id)
         .filter(Membership.user_id == user.id, Club.status == "approved")
-        .order_by(Club.name.asc())
+        .order_by(club_name_order())
         .all()
     )
     follow_rows = (
         db.session.query(Follow, Club)
         .join(Club, Club.id == Follow.club_id)
         .filter(Follow.user_id == user.id, Club.status == "approved")
-        .order_by(Club.name.asc())
+        .order_by(club_name_order())
         .all()
     )
     pending_rows = (
@@ -133,20 +138,11 @@ def get_my_clubs():
         .all()
     )
 
-    def _club_card(club: Club) -> dict:
-        return {
-            "id": club.id,
-            "name": club.name,
-            "kind": club.kind,
-            "category": club.category,
-            "logo_url": club.logo_url,
-        }
-
     return jsonify(
         {
             "memberships": [
                 {
-                    "club": _club_card(club),
+                    "club": club_card(club),
                     "role": membership.role,
                     "joined_at": membership.joined_at.strftime("%Y-%m-%dT%H:%M:%SZ") if membership.joined_at else None,
                 }
@@ -154,7 +150,7 @@ def get_my_clubs():
             ],
             "following": [
                 {
-                    "club": _club_card(club),
+                    "club": club_card(club),
                     "followed_at": follow.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if follow.created_at else None,
                 }
                 for follow, club in follow_rows
@@ -164,7 +160,7 @@ def get_my_clubs():
                     "request_id": req.id,
                     "status": req.status,
                     "created_at": req.created_at.strftime("%Y-%m-%dT%H:%M:%SZ") if req.created_at else None,
-                    "club": _club_card(club),
+                    "club": club_card(club),
                 }
                 for req, club in pending_rows
             ],
@@ -175,11 +171,16 @@ def get_my_clubs():
 @bp.get("/<int:user_id>")
 @login_required
 def get_user_profile(user_id: int):
-    """View another user's profile in read-only form (FR-22)."""
+    """View another user's profile in read-only form (FR-22).
+
+    The clubs are filtered on the server by the user's club_visibility (T-05);
+    club_visibility itself is never included here.
+    """
     target = db.session.get(User, user_id)
     if target is None or not target.is_verified:
         raise APIError("User not found.", 404)
 
     profile = target.to_public_dict()
     profile["is_own_profile"] = target.id == g.current_user.id
+    profile["clubs"], profile["clubs_hidden"] = visible_clubs_for(target, g.current_user)
     return jsonify({"user": profile}), 200

@@ -5,11 +5,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { ClubBadge, ClubRing } from "@/components/profile/club-badge";
+import { ProfileClubCard } from "@/components/profile/club-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ApiError } from "@/lib/api";
 import { errorMessage, type User } from "@/lib/auth";
-import { CATEGORY, KIND, ROLE, yearOf } from "@/lib/display";
-import { getMe, getMyClubs, type MyClubs } from "@/lib/profile";
+import { CATEGORY } from "@/lib/display";
+import { CLUB_VISIBILITY_LABEL, getMe, getMyClubs, type MyClubs } from "@/lib/profile";
 import { clearSession, saveSession } from "@/lib/session";
 import { useSession } from "@/lib/use-session";
 
@@ -77,36 +78,9 @@ export function MyProfile() {
           My clubs <span className="font-sans text-[13px] font-semibold tracking-normal text-muted-foreground">you are a member</span>
         </h2>
         <ul className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {clubs.memberships.map(({ club, role, joined_at }) => {
-            const since = yearOf(joined_at);
-            return (
-              <li key={club.id} className="overflow-hidden rounded-[18px] bg-white shadow-[0_1px_2px_rgba(59,47,38,.06),0_6px_18px_rgba(59,47,38,.06)] transition-shadow has-[a:hover]:shadow-[0_2px_4px_rgba(59,47,38,.08),0_12px_28px_rgba(59,47,38,.12)]">
-                <Link href={`/clubs/${club.id}`} className="block outline-none focus-visible:ring-3 focus-visible:ring-ring/40 rounded-[18px]">
-                <div className="relative h-32">
-                  {club.logo_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves resized images
-                    <img src={club.logo_url} alt="" className="size-full object-cover" />
-                  ) : (
-                    <div aria-hidden className="size-full" style={{ backgroundColor: `color-mix(in srgb, ${CATEGORY[club.category].color} 12%, white)` }}>
-                      <div className="dot-band size-full" style={{ ["--dot" as string]: CATEGORY[club.category].color }} />
-                    </div>
-                  )}
-                  <span className="absolute top-2.5 right-2.5 rounded-lg px-2 py-1 text-[11.5px] font-bold text-white" style={{ background: ROLE[role].color }}>
-                    {ROLE[role].label}
-                  </span>
-                </div>
-                <ClubBadge club={club} size={44} className="relative -mt-[22px] ml-4 border-[3px] border-white" />
-                <div className="px-4 pt-2 pb-4">
-                  <h3 className="font-display text-[16.5px] tracking-[-0.02em]">{club.name}</h3>
-                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                    {KIND[club.kind]}, {CATEGORY[club.category].label}
-                    {since ? `, since ${since}` : ""}
-                  </p>
-                </div>
-                </Link>
-              </li>
-            );
-          })}
+          {clubs.memberships.map(({ club, role, joined_at }) => (
+            <ProfileClubCard key={club.id} club={club} role={role} joinedAt={joined_at} />
+          ))}
           <li className="grid min-h-[200px] place-items-center rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-6 text-center text-sm font-semibold text-muted-foreground">
             <div>
               <Plus className="mx-auto mb-1 size-7 text-primary" strokeWidth={1.6} aria-hidden />
@@ -115,6 +89,11 @@ export function MyProfile() {
             </div>
           </li>
         </ul>
+        {CLUB_VISIBILITY_LABEL[user.club_visibility] ? (
+          <p className="mt-3 text-[13px] text-muted-foreground">
+            Visible to others: {CLUB_VISIBILITY_LABEL[user.club_visibility]}
+          </p>
+        ) : null}
       </section>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">

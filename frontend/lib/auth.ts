@@ -102,8 +102,12 @@ export type User = {
   study_year: number | null;
   interests: string | null;
   photo_url: string | null;
+  // Who can see the user's clubs on their profile (T-05); only ever sent to the user themselves
+  club_visibility: ClubVisibility;
   created_at: string | null;
 };
+
+export type ClubVisibility = "clubs_and_roles" | "clubs_only" | "hidden";
 
 export type LoginResult = { access_token: string; user: User };
 
@@ -126,6 +130,7 @@ export async function login(input: { email: string; password: string }): Promise
       study_year: null,
       interests: null,
       photo_url: null,
+      club_visibility: "clubs_and_roles",
       created_at: null,
     };
     return { access_token: "mock-token", user };

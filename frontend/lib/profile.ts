@@ -2,16 +2,20 @@
 // Endpoints of the Flask users API (backend/api/routes/users.py, WBS-5.1):
 //   GET   /users/me                (Bearer) -> 200 {user}            own profile, all fields
 //   PATCH /users/me                (Bearer) {name?, department?, study_year?, interests?,
-//                                            photo_url?, photo_public_id?, remove_photo?}
+//                                            photo_url?, photo_public_id?, remove_photo?, club_visibility?}
 //                                           -> 200 {user}            400 with a message if a field is wrong
 //   GET   /users/me/clubs          (Bearer) -> 200 {memberships, following, pending_requests}
-//   GET   /users/<id>              (Bearer) -> 200 {user}            public fields only (FR-22), 404 if not found
+//   GET   /users/<id>              (Bearer) -> 200 {user}            public fields only (FR-22), 404 if not found;
+//                                           user.clubs / user.clubs_hidden are already filtered by the
+//                                           owner's club_visibility on the server (T-05)
 //   POST  /uploads/sign            (Bearer) {purpose: "profile_photo"}
 //                                           -> 200 signed Cloudinary upload values, 503 if uploads are not set up
 // A 401 means the session ended (logged out elsewhere, or the 7-day token expired).
 
 import { ApiError, request, USE_MOCK } from "./api";
-import type { User } from "./auth";
+import type { ClubVisibility, User } from "./auth";
+
+export type { ClubVisibility };
 
 export const NAME_MAX = 100;
 export const DEPARTMENT_MAX = 150;
@@ -38,8 +42,14 @@ export type MyClubs = {
   pending_requests: { request_id: number; status: string; created_at: string | null; club: ClubCard }[];
 };
 
+// A club on someone's profile; `role` is missing when the owner shows clubs only
+export type ProfileClub = ClubCard & { role?: MembershipRole };
+
 export type PublicUser = Pick<User, "id" | "name" | "department" | "study_year" | "interests" | "photo_url"> & {
   is_own_profile: boolean;
+  // null with clubs_hidden = true when the owner keeps their clubs private
+  clubs: ProfileClub[] | null;
+  clubs_hidden: boolean;
 };
 
 export type ProfileChanges = {
@@ -50,7 +60,22 @@ export type ProfileChanges = {
   photo_url?: string;
   photo_public_id?: string | null;
   remove_photo?: boolean;
+  club_visibility?: ClubVisibility;
 };
+
+// The "Visible to others" line on your own profile
+export const CLUB_VISIBILITY_LABEL: Record<ClubVisibility, string> = {
+  clubs_and_roles: "clubs and roles",
+  clubs_only: "clubs only",
+  hidden: "hidden",
+};
+
+// The two switches of the edit form map to one setting, so roles can never be
+// shown while the clubs are hidden.
+export function clubVisibilityFrom(showClubs: boolean, showRoles: boolean): ClubVisibility {
+  if (!showClubs) return "hidden";
+  return showRoles ? "clubs_and_roles" : "clubs_only";
+}
 
 // ---- mock data (NEXT_PUBLIC_USE_MOCK=true) ----
 const delay = (ms = 350) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -64,6 +89,7 @@ let mockUser: User = {
   study_year: 3,
   interests: "Robotics, Photography, Volleyball",
   photo_url: null,
+  club_visibility: "clubs_and_roles",
   created_at: null,
 };
 const mockClubs: MyClubs = {
@@ -110,11 +136,22 @@ export async function getMyClubs(token: string): Promise<MyClubs> {
 export async function getUser(token: string, id: number): Promise<PublicUser> {
   if (USE_MOCK) {
     await delay();
-    if (id === mockUser.id) return { ...mockUser, is_own_profile: true };
+    if (id === mockUser.id) {
+      const clubs = mockClubs.memberships.map(({ club, role }) => ({ ...club, role }));
+      return { ...mockUser, is_own_profile: true, clubs, clubs_hidden: false };
+    }
     if (id > 50) throw new ApiError(404, "User not found.");
-    return { id, name: "Another Student", department: "Industrial Engineering", study_year: 2, interests: "Music, Hiking", photo_url: null, is_own_profile: false };
+    // Mock ids show the three settings: 2 clubs and roles, 3 clubs only, 4 hidden
+    const clubs: PublicUser["clubs"] =
+      id === 4 ? null
+        : id === 3 ? [{ id: 3, name: "Tennis", kind: "club", category: "sports", logo_url: null }]
+          : [{ id: 3, name: "Tennis", kind: "club", category: "sports", logo_url: null, role: "manager" }];
+    return { id, name: "Another Student", department: "Industrial Engineering", study_year: 2, interests: "Music, Hiking", photo_url: null, is_own_profile: false, clubs, clubs_hidden: clubs === null };
   }
-  return (await request<{ user: PublicUser }>(`/users/${id}`, { token })).user;
+  const user = (await request<{ user: PublicUser }>(`/users/${id}`, { token })).user;
+  // A missing or odd clubs field (e.g. an API without T-05 yet) counts as private, as on mobile
+  const clubs = Array.isArray(user.clubs) ? user.clubs : null;
+  return { ...user, clubs, clubs_hidden: clubs === null || user.clubs_hidden === true };
 }
 
 type UploadSignature = {

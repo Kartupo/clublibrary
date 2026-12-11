@@ -7,11 +7,13 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api";
 import { errorMessage, type User } from "@/lib/auth";
 import { interestList, studyYearLabel } from "@/lib/display";
 import {
+  clubVisibilityFrom,
   DEPARTMENT_MAX,
   getMe,
   INTERESTS_MAX,
@@ -44,6 +46,8 @@ export function EditProfileForm() {
   const [interests, setInterests] = useState("");
   const [newPhoto, setNewPhoto] = useState<{ file: File; preview: string } | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
+  const [showClubs, setShowClubs] = useState(true);
+  const [showRoles, setShowRoles] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -57,6 +61,9 @@ export function EditProfileForm() {
         setDepartment(me.department ?? "");
         setStudyYear(me.study_year === null ? "" : String(me.study_year));
         setInterests(me.interests ?? "");
+        setShowClubs(me.club_visibility !== "hidden");
+        // With clubs hidden the roles switch is off and greyed out; it comes back on with the clubs
+        setShowRoles(me.club_visibility !== "clubs_only");
       })
       .catch((err) => {
         if (err instanceof ApiError && err.status === 401) clearSession();
@@ -117,6 +124,8 @@ export function EditProfileForm() {
     const cleanInterests = interestList(interests).join(", ") || null;
     if (cleanInterests !== user.interests) changes.interests = cleanInterests;
     if (removePhoto && user.photo_url) changes.remove_photo = true;
+    const clubVisibility = clubVisibilityFrom(showClubs, showRoles);
+    if (clubVisibility !== user.club_visibility) changes.club_visibility = clubVisibility;
 
     setSaving(true);
     try {
@@ -249,6 +258,21 @@ export function EditProfileForm() {
             </ul>
           ) : null}
         </div>
+
+        <fieldset className="flex flex-col gap-4 border-t border-[#F0E8DA] pt-5" aria-describedby="club-visibility-help">
+          <legend className="float-left mb-1 w-full text-[17px] font-bold">Who can see my clubs</legend>
+          <label className="flex cursor-pointer items-center justify-between gap-4 text-[15px] font-semibold">
+            Show my clubs on my profile
+            <Switch checked={showClubs} onCheckedChange={setShowClubs} />
+          </label>
+          <label className={`flex items-center justify-between gap-4 pl-5 text-[15px] font-semibold ${showClubs ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground"}`}>
+            Show my role in each club
+            <Switch checked={showClubs && showRoles} onCheckedChange={setShowRoles} disabled={!showClubs} />
+          </label>
+          <p id="club-visibility-help" className="text-[13px] text-muted-foreground">
+            This only affects your profile. Club pages still list their members.
+          </p>
+        </fieldset>
 
         {formError ? (
           <p role="alert" className="rounded-[10px] bg-[#FBE9E7] px-3.5 py-2.5 text-sm text-destructive">

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ProfileClubCard } from "@/components/profile/club-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/auth";
@@ -47,5 +48,31 @@ export function UserProfile({ id }: { id: number }) {
 
   if (state.status === "loading") return <p className="py-20 text-center text-muted-foreground">Loading profile…</p>;
   if (state.status === "error") return <p className="py-20 text-center text-muted-foreground">{state.message}</p>;
-  return <ProfileHeader person={state.user} />;
+
+  const { user } = state;
+  return (
+    <div className="flex flex-col gap-9">
+      <ProfileHeader person={user} />
+
+      {/* The server already left out what the owner hides (T-05): no clubs, or no roles */}
+      <section aria-labelledby="user-clubs">
+        <h2 id="user-clubs" className="font-display text-xl tracking-[-0.02em]">Clubs</h2>
+        {user.clubs_hidden || user.clubs === null ? (
+          <p className="mt-3 rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-6 text-center text-sm font-semibold text-muted-foreground">
+            This user keeps their clubs private.
+          </p>
+        ) : user.clubs.length === 0 ? (
+          <p className="mt-3 rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-6 text-center text-sm font-semibold text-muted-foreground">
+            Not a member of any club yet.
+          </p>
+        ) : (
+          <ul className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {user.clubs.map((club) => (
+              <ProfileClubCard key={club.id} club={club} role={club.role} />
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
 }
