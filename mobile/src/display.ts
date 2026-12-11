@@ -146,17 +146,26 @@ export function eventDateBadge(
   return { day: f.day.format(start), month: f.month.format(start) };
 }
 
+// "2026": past events can be from an earlier year, so their rows show it
+export function eventYear(startsAt: string | null | undefined, timeZone?: string): string | null {
+  const start = parseUtcDate(startsAt);
+  return start ? formattersFor(timeZone).year.format(start) : null;
+}
+
 // "Tue 15 Dec, 18:00", with an end time "Tue 15 Dec, 18:00–20:00". The day and month are in
 // the text so screen readers, which skip the date badge, still read the full date.
+// withYear: "Tue 10 Mar 2026, 12:00", for past events that can be from an earlier year.
 export function formatEventSchedule(
   startsAt: string | null | undefined,
   endsAt?: string | null,
   timeZone?: string,
+  withYear = false,
 ): string | null {
   const start = parseUtcDate(startsAt);
   if (!start) return null;
   const f = formattersFor(timeZone);
-  const dayOf = (date: Date) => `${f.day.format(date)} ${f.month.format(date)}`;
+  const dayOf = (date: Date) =>
+    `${f.day.format(date)} ${f.month.format(date)}${withYear ? ` ${f.year.format(date)}` : ''}`;
   const startLabel = `${f.weekday.format(start)} ${dayOf(start)}, ${f.clock.format(start)}`;
   const end = parseUtcDate(endsAt);
   if (!end) return startLabel;

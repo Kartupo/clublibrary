@@ -25,3 +25,39 @@ describe('EventRow teaser', () => {
     expect(screen.queryByText('Join the club to see details.')).toBeNull();
   });
 });
+
+const PAST: EventRowData = {
+  id: 4,
+  title: 'Rover field test',
+  event_type: 'workshop',
+  starts_at: '2025-03-10T09:00:00Z',
+  ends_at: '2025-03-10T12:00:00Z',
+  location: 'Ayazağa campus',
+  visibility: 'public',
+  is_teaser: false,
+};
+
+describe('EventRow for an ended event', () => {
+  it('adds the year to the schedule and still opens the event', async () => {
+    const onPress = jest.fn();
+    await render(<EventRow event={PAST} onPress={onPress} ended />);
+
+    // 09:00 UTC is 12:00 in Istanbul
+    expect(screen.getByText('Workshop · Mon 10 Mar 2025, 12:00–15:00')).toBeOnTheScreen();
+    expect(screen.getByText('Ayazağa campus')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Rover field test/ })).toBeOnTheScreen();
+  });
+
+  it('adds the year to the start of a teaser, without an end time (FR-55)', async () => {
+    await render(<EventRow event={{ ...TEASER, starts_at: '2025-12-17T16:00:00Z' }} onPress={jest.fn()} ended />);
+
+    expect(screen.getByText('Meeting · Wed 17 Dec 2025, 19:00')).toBeOnTheScreen();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('leaves the year out of an upcoming event', async () => {
+    await render(<EventRow event={PAST} onPress={jest.fn()} />);
+
+    expect(screen.getByText('Workshop · Mon 10 Mar, 12:00–15:00')).toBeOnTheScreen();
+  });
+});

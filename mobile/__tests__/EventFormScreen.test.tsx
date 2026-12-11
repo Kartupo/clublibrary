@@ -25,6 +25,7 @@ function clubWithRole(role: ClubDetail['my_role']): ClubDetail {
     has_pending_membership_request: false,
     members: [],
     upcoming_events: [],
+    past_events: [],
   };
 }
 

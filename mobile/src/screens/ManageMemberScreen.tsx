@@ -14,7 +14,7 @@ import { RoleBadge } from '../components/Badges';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { FeedbackText, StateView } from '../components/Feedback';
 import ScreenHeader from '../components/ScreenHeader';
-import { Button, TextLink } from '../components/ui';
+import { Button } from '../components/ui';
 import { ROLE } from '../display';
 import { useAction } from '../hooks/useAction';
 import { useRemoteData } from '../hooks/useRemoteData';
@@ -105,9 +105,10 @@ export default function ManageMemberScreen({ clubId, userId, viewerId, onBack, o
                   <Text style={styles.muted}>Current role</Text>
                   <RoleBadge role={member.role} />
                 </View>
-                <TextLink title="View profile" onPress={() => onOpenProfile(member.user_id)} />
               </View>
             </View>
+
+            <Button title="View profile" icon="user" variant="outline" onPress={() => onOpenProfile(member.user_id)} />
 
             <FeedbackText feedback={action.feedback} />
 

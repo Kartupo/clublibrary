@@ -17,7 +17,7 @@ export type ClubMember = {
   joined_at: string | null;
 };
 
-// Upcoming event on the club page. Non-members get only a teaser of a member-only
+// Upcoming or past event on the club page. Non-members get only a teaser of a member-only
 // event: title, type and start (FR-55), with is_teaser true and no other fields.
 export type ClubPageEvent = {
   id: number;
@@ -47,6 +47,8 @@ export type ClubDetail = {
   has_pending_membership_request: boolean;
   members: ClubMember[];
   upcoming_events: ClubPageEvent[];
+  // Newest first, same teaser rule; an older API leaves it out, so fetchClub fills in []
+  past_events: ClubPageEvent[];
 };
 
 export type JoinRequest = {
@@ -107,7 +109,7 @@ export async function fetchClub(clubId: number): Promise<ClubDetail> {
   if (typeof club?.name !== 'string' || !Array.isArray(club.members) || !Array.isArray(club.upcoming_events)) {
     unexpected();
   }
-  return club as ClubDetail;
+  return { ...club, past_events: Array.isArray(club.past_events) ? club.past_events : [] } as ClubDetail;
 }
 
 export type ClubChanges = {

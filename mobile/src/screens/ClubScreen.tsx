@@ -86,7 +86,7 @@ function personLine(member: { department: string | null; study_year: number | nu
 }
 
 // A club's page (M-14, FR-41): who it is, the actions the viewer's role allows (FR-40),
-// and its posts (FR-71), upcoming events (teasers for non-members, FR-55) and members with
+// and its posts (FR-71), upcoming and past events (teasers for non-members, FR-55) and members with
 // their roles; the Captain and Managers also see and decide join requests (M-15, FR-45).
 export default function ClubScreen({
   clubId,
@@ -116,6 +116,8 @@ export default function ClubScreen({
   const action = useAction(onSessionEnded);
   const [tab, setTab] = useState<ClubTab>(initialTab);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Past events stay folded into one row until the viewer opens them
+  const [showPast, setShowPast] = useState(false);
   const [feed, setFeed] = useState<PostsState>(EMPTY_POSTS);
   // A post deleted on its own page leaves the club's list at once, wherever it was in it
   usePostDeleted((postId) => setFeed((current) => ({ ...current, posts: current.posts.filter((post) => post.id !== postId) })));
@@ -405,6 +407,27 @@ export default function ClubScreen({
                     onAction={manager ? onNewEvent : undefined}
                   />
                 ) : null}
+                {club.past_events.length > 0 ? (
+                  <Pressable
+                    role="button"
+                    aria-expanded={showPast}
+                    accessibilityLabel={`Past events, ${club.past_events.length}`}
+                    accessibilityHint={showPast ? 'Hides past events' : 'Shows past events'}
+                    onPress={() => setShowPast((open) => !open)}
+                    style={({ pressed }) => [styles.pastToggle, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.pastTitle}>Past events</Text>
+                    <View style={styles.pastCount}>
+                      <Text style={styles.meta}>{club.past_events.length}</Text>
+                      <DecorativeIcon name={showPast ? 'chevron-down' : 'chevron-right'} color={colors.muted} />
+                    </View>
+                  </Pressable>
+                ) : null}
+                {showPast
+                  ? club.past_events.map((event) => (
+                      <EventRow key={event.id} event={event} onPress={onOpenEvent} viewerCanJoin={role !== 'admin'} ended />
+                    ))
+                  : null}
               </View>
             ) : null}
 
@@ -518,6 +541,20 @@ const styles = StyleSheet.create({
   tabText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   tabTextSelected: { color: colors.text, fontWeight: fontWeight.heavy },
   panel: { gap: spacing.sm },
+  pastToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    minHeight: 52,
+    borderRadius: radii.row,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
+  },
+  pastTitle: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  pastCount: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   center: { alignItems: 'center', gap: spacing.sm },
   sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, marginTop: spacing.xs },
   requests: { gap: spacing.sm, marginBottom: spacing.sm },

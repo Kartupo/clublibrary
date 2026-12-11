@@ -258,7 +258,7 @@ export function ClubPage({ id }: { id: number }) {
                 <p className="relative mt-1 text-sm text-muted-foreground">Club posts will appear here. Until then, check the upcoming events.</p>
               </div>
             ) : (
-              <ClubEvents events={club.upcoming_events} />
+              <ClubEvents events={club.upcoming_events} past={club.past_events ?? []} />
             )}
           </div>
         </div>
