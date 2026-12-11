@@ -6,8 +6,8 @@ import type { MyClubs } from '../src/api/users';
 import ClubsScreen from '../src/screens/ClubsScreen';
 
 // My clubs (M-13, WBS-10.2, FR-48): the clubs the user is in with their role, the clubs they
-// follow and the join requests still waiting. The banner's round buttons request a club (M-17)
-// and open the requests sent (M-18).
+// follow and the join requests still waiting. The banner's round button opens the requests sent
+// (M-18), where a new club is requested (M-17).
 
 const AI = { id: 1, name: 'İTÜ Yapay Zeka Kulübü', kind: 'club', category: 'technology', logo_url: null } as const;
 const ROBOTICS = { id: 2, name: 'ITU Robotics Team', kind: 'project_team', category: 'engineering', logo_url: null } as const;
@@ -55,7 +55,6 @@ function makeCallbacks() {
   return {
     onSessionEnded: jest.fn(),
     onOpenClub: jest.fn(),
-    onRequestClub: jest.fn(),
     onOpenMyRequests: jest.fn(),
     onDiscover: jest.fn(),
   };
@@ -114,8 +113,8 @@ describe('ClubsScreen (M-13, FR-48)', () => {
     expect(onOpenClub).toHaveBeenLastCalledWith(MUSIC.id);
   });
 
-  it('puts "Request a club" and "My requests" in the banner as round buttons, which say what they do', async () => {
-    const { onRequestClub, onOpenMyRequests } = await renderClubs();
+  it('puts "My requests" in the banner as a round button, which says a new club is requested there', async () => {
+    const { onOpenMyRequests } = await renderClubs();
 
     // The banner's title, then the lists: no section at the foot of the page any more
     expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual([
@@ -124,13 +123,14 @@ describe('ClubsScreen (M-13, FR-48)', () => {
       'Following',
       'Waiting for approval',
     ]);
-    const request = screen.getByRole('button', { name: 'Request a club' });
-    expect(request).toHaveProp('accessibilityHint', 'Ask for a new club or project team');
+    // Requesting a club starts from My requests (M-18), so the banner has no button of its own for it
+    expect(screen.queryByRole('button', { name: 'Request a club' })).toBeNull();
     const myRequests = screen.getByRole('button', { name: 'My requests' });
-    expect(myRequests).toHaveProp('accessibilityHint', 'The club requests you sent and what was decided');
+    expect(myRequests).toHaveProp(
+      'accessibilityHint',
+      'Your club requests and what was decided. You can request a new club there.',
+    );
 
-    await fireEvent.press(request);
-    expect(onRequestClub).toHaveBeenCalledTimes(1);
     await fireEvent.press(myRequests);
     expect(onOpenMyRequests).toHaveBeenCalledTimes(1);
   });
@@ -143,7 +143,7 @@ describe('ClubsScreen (M-13, FR-48)', () => {
     expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['Clubs', 'Following']);
   });
 
-  it('shows "No clubs yet" with a way to Discover, and keeps "Request a club" in the banner', async () => {
+  it('shows "No clubs yet" with a way to Discover, and keeps "My requests" in the banner', async () => {
     clubsAnswer = () => jsonResponse(200, NO_CLUBS);
     const callbacks = makeCallbacks();
     await render(clubsScreen(callbacks));
@@ -151,13 +151,13 @@ describe('ClubsScreen (M-13, FR-48)', () => {
     expect(await screen.findByText('No clubs yet')).toBeOnTheScreen();
     expect(screen.getByText('Join or follow clubs and project teams to see them here.')).toBeOnTheScreen();
     expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['Clubs']);
-    expect(screen.getByRole('button', { name: 'Request a club' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'My requests' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Discover clubs' }));
     expect(callbacks.onDiscover).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps "Request a club" usable while the lists load', async () => {
+  it('keeps "My requests" usable while the lists load', async () => {
     let answer!: (response: Response) => void;
     fetchMock.mockImplementationOnce(
       () =>
@@ -169,8 +169,8 @@ describe('ClubsScreen (M-13, FR-48)', () => {
     await render(clubsScreen(callbacks));
 
     expect(screen.getByLabelText('Loading your clubs')).toBeBusy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Request a club' }));
-    expect(callbacks.onRequestClub).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'My requests' }));
+    expect(callbacks.onOpenMyRequests).toHaveBeenCalledTimes(1);
 
     await act(async () => answer(jsonResponse(200, MY_CLUBS)));
     expect(await screen.findByText(AI.name)).toBeOnTheScreen();
@@ -216,7 +216,7 @@ describe('ClubsScreen (M-13, FR-48)', () => {
 });
 
 describe('ClubsScreen for a Platform Administrator', () => {
-  it('has no request buttons in the banner: the server refuses club requests from administrators (FR-40)', async () => {
+  it('has no My requests button in the banner: the server refuses club requests from administrators (FR-40)', async () => {
     await render(<ClubsScreen {...makeCallbacks()} isAdmin />);
     await screen.findByText(AI.name);
 

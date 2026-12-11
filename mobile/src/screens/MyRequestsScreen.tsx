@@ -25,7 +25,8 @@ const STATUS: Record<ClubRequest['status'], { label: string; tone: 'accent' | 's
 };
 
 // My requests (M-18, FR-26): every club request of the user with its status and, for a
-// rejected one, the administrator's reason.
+// rejected one, the administrator's reason. A new club is requested from here (M-17), with the
+// button pinned under the list.
 export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub, justSent }: Props) {
   const insets = useSafeInsets();
   const { state, refreshing, refresh, retry } = useRemoteData('my-club-requests', fetchMyClubRequests, onSessionEnded);
@@ -34,7 +35,8 @@ export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub
     <View style={styles.screen}>
       <ScreenHeader title="My requests" onBack={onBack} />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
+        style={styles.list}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.lg }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
@@ -47,12 +49,11 @@ export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub
         <StateView state={state} onRetry={retry} loadingLabel="Loading your requests" />
         {state.status === 'ready' && state.refreshError ? <Text style={styles.error}>{state.refreshError}</Text> : null}
         {state.status === 'ready' && state.data.length === 0 ? (
+          // No button of its own: the one pinned below does it
           <EmptyState
             icon="file-text"
             title="No club requests yet"
-            message="Ask to start a new club or project team. An administrator reviews each request."
-            actionLabel="Request a club"
-            onAction={onRequestClub}
+            message="Ask to start a new club or project team with the button below."
           />
         ) : null}
         {state.status === 'ready'
@@ -88,16 +89,21 @@ export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub
               );
             })
           : null}
-        {state.status === 'ready' && state.data.length > 0 ? (
-          <Button title="Request another club" variant="outline" icon="plus" onPress={onRequestClub} />
-        ) : null}
       </ScrollView>
+      {/* Stays in reach however long the list is, and while it loads or fails to */}
+      <View style={[styles.bar, { paddingBottom: insets.bottom + 12 }]}>
+        <View style={styles.barInner}>
+          <Button title="Request a new club" icon="plus" onPress={onRequestClub} />
+          <Text style={styles.barNote}>An administrator reviews each request</Text>
+        </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
   sent: {
     padding: 12,
@@ -114,4 +120,15 @@ const styles = StyleSheet.create({
   name: { flex: 1, fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   meta: { fontSize: fontSize.label, color: colors.muted },
   reason: { fontSize: fontSize.subtitle, color: colors.text, marginTop: 4 },
+  bar: {
+    paddingTop: 12,
+    paddingHorizontal: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
+    backgroundColor: colors.surface,
+    boxShadow: '0px -4px 14px rgba(59, 47, 38, 0.06)',
+  },
+  barInner: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', gap: 6 },
+  // Grey on white: 5.1:1 (NFR-13)
+  barNote: { fontSize: fontSize.caption, color: colors.muted, textAlign: 'center' },
 });

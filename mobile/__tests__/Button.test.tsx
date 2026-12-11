@@ -60,6 +60,17 @@ describe('Button', () => {
     expect(announced).toHaveLength(1);
     expect(announced[0]).toHaveTextContent('Log out');
   });
+
+  it('draws the icon of a filled button too, hidden from screen readers, but none on a link', async () => {
+    await render(<Button title="Request a new club" onPress={jest.fn()} icon="plus" />);
+    const filled = screen.getByRole('button', { name: 'Request a new club' });
+    expect(within(filled).getAllByText(/./, { includeHiddenElements: true })).toHaveLength(2);
+    expect(within(filled).getAllByText(/./)).toHaveLength(1);
+
+    await render(<Button title="Skip" onPress={jest.fn()} variant="link" icon="plus" />);
+    const link = screen.getByRole('button', { name: 'Skip' });
+    expect(within(link).getAllByText(/./, { includeHiddenElements: true })).toHaveLength(1);
+  });
 });
 
 describe('TextField', () => {

@@ -41,7 +41,7 @@ type ButtonProps = {
   // sand: the main button on the dark scene before login, as on the web's form card
   variant?: 'primary' | 'link' | 'outline' | 'danger' | 'sand';
   disabled?: boolean;
-  // Icon before the title (outline and danger buttons only)
+  // Icon before the title (not on links)
   icon?: FeatherIconName;
 };
 
@@ -91,6 +91,11 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
           <View style={styles.borderedContent}>
             {icon ? <DecorativeIcon name={icon} color={contentColor} /> : null}
             <Text style={[styles.borderedText, { color: contentColor }]}>{title}</Text>
+          </View>
+        ) : icon && !isLink ? (
+          <View style={styles.borderedContent}>
+            <DecorativeIcon name={icon} color={contentColor} />
+            <Text style={isSand ? styles.sandText : styles.primaryText}>{title}</Text>
           </View>
         ) : (
           <Text style={isLink ? styles.linkText : isSand ? styles.sandText : styles.primaryText}>{title}</Text>

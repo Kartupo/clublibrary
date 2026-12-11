@@ -16,10 +16,9 @@ import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '.
 type Props = {
   onSessionEnded: (message: string) => void;
   onOpenClub: (clubId: number) => void;
-  onRequestClub: () => void;
   onOpenMyRequests: () => void;
   onDiscover: () => void;
-  // A Platform Administrator cannot request clubs (FR-40): the request buttons are hidden
+  // A Platform Administrator cannot request clubs (FR-40): the My requests button is hidden
   isAdmin?: boolean;
   // Changes when the tab comes back into view, so joins and follows made elsewhere show
   refreshKey?: number;
@@ -27,12 +26,11 @@ type Props = {
 };
 
 // My clubs (M-13, WBS-10.2, FR-48): clubs the user is in with their role, clubs they
-// follow, and join requests still waiting. The banner holds the ways to request a new club
-// and to follow those requests (M-17, M-18), as round buttons.
+// follow, and join requests still waiting. The banner's round button opens My requests (M-18),
+// where a new club is requested too (M-17).
 export default function ClubsScreen({
   onSessionEnded,
   onOpenClub,
-  onRequestClub,
   onOpenMyRequests,
   onDiscover,
   isAdmin = false,
@@ -61,15 +59,12 @@ export default function ClubsScreen({
       subtitle="Clubs and teams you are in"
       right={
         isAdmin ? undefined : (
-          <>
-            <HeaderButton
-              label="My requests"
-              hint="The club requests you sent and what was decided"
-              icon="file-text"
-              onPress={onOpenMyRequests}
-            />
-            <HeaderButton label="Request a club" hint="Ask for a new club or project team" icon="plus" onPress={onRequestClub} />
-          </>
+          <HeaderButton
+            label="My requests"
+            hint="Your club requests and what was decided. You can request a new club there."
+            icon="file-text"
+            onPress={onOpenMyRequests}
+          />
         )
       }
     />

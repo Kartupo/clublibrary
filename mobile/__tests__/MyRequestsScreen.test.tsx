@@ -98,23 +98,35 @@ describe('MyRequestsScreen (M-18, FR-26)', () => {
     await screen.findByText('İTÜ Drone Takımı');
   });
 
-  it('offers to request another club under the list', async () => {
+  it('pins "Request a new club" under the list, with what happens to a request', async () => {
     const callbacks = makeCallbacks();
     await render(<MyRequestsScreen {...callbacks} />);
     await screen.findByText('İTÜ Drone Takımı');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Request another club' }));
+    expect(screen.getByText('An administrator reviews each request')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Request a new club' }));
     expect(callbacks.onRequestClub).toHaveBeenCalledTimes(1);
   });
 
-  it('shows "No club requests yet" with a way to request one', async () => {
+  it('keeps "Request a new club" usable while the requests load', async () => {
+    fetchMock.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    const callbacks = makeCallbacks();
+    await render(<MyRequestsScreen {...callbacks} />);
+
+    expect(screen.getByLabelText('Loading your requests')).toBeBusy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Request a new club' }));
+    expect(callbacks.onRequestClub).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows "No club requests yet" and points at the one button that requests a club', async () => {
     answer = () => jsonResponse(200, { requests: [] });
     const callbacks = makeCallbacks();
     await render(<MyRequestsScreen {...callbacks} />);
 
     expect(await screen.findByText('No club requests yet')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Request another club' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Request a club' }));
+    expect(screen.getByText('Ask to start a new club or project team with the button below.')).toBeOnTheScreen();
+    expect(screen.getAllByRole('button', { name: /request/i })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Request a new club' }));
     expect(callbacks.onRequestClub).toHaveBeenCalledTimes(1);
   });
 
