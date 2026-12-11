@@ -1,4 +1,5 @@
-import { request, USE_MOCK } from './client';
+import { categoryColors } from '../theme';
+import { ApiError, request, USE_MOCK } from './client';
 
 export type DiscoverTab = 'clubs' | 'events' | 'posts';
 
@@ -46,11 +47,13 @@ export type FilterOption<T extends string> = {
 };
 
 // Matches the shared category palette and labels in frontend/lib/display.ts and StyleGuide.md
-const TECH_COLOR = '#2F7FA3';
-const SPORTS_COLOR = '#2F8F6B';
-const ARTS_COLOR = '#B4552D';
-const CAREER_COLOR = '#9A7B3F';
-const OTHER_COLOR = '#1F5F5B';
+const {
+  tech: TECH_COLOR,
+  sports: SPORTS_COLOR,
+  arts: ARTS_COLOR,
+  career: CAREER_COLOR,
+  other: OTHER_COLOR,
+} = categoryColors;
 
 export const DISCOVER_TAB_OPTIONS: ReadonlyArray<FilterOption<DiscoverTab>> = [
   { value: 'clubs', label: 'Clubs' },
@@ -83,6 +86,52 @@ export const EVENT_TYPE_OPTIONS: ReadonlyArray<FilterOption<EventType>> = [
   { value: 'meeting', label: 'Meeting' },
   { value: 'workshop', label: 'Workshop' },
 ];
+
+// The part of the Discover filters kept on the device between visits: the tab and the
+// dropdown choices. The typed search word is not kept.
+export type SavedDiscoverFilters = Pick<DiscoverFilterState, 'tab' | 'category' | 'kind' | 'eventType'>;
+
+export function serializeDiscoverFilters(filters: DiscoverFilterState): string {
+  const saved: SavedDiscoverFilters = {
+    tab: filters.tab,
+    category: filters.category,
+    kind: filters.kind,
+    eventType: filters.eventType,
+  };
+  return JSON.stringify(saved);
+}
+
+function oneOf<T extends string>(options: ReadonlyArray<FilterOption<T>>, value: unknown): T | null {
+  return options.find((option) => option.value === value)?.value ?? null;
+}
+
+// Reads what serializeDiscoverFilters stored. Unknown values (from an older app version or
+// a damaged store) fall back to "All" instead of sending a filter the server rejects.
+export function parseSavedDiscoverFilters(raw: string | null): SavedDiscoverFilters | null {
+  if (!raw) return null;
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof data !== 'object' || data === null) return null;
+  const record = data as Record<string, unknown>;
+  return {
+    tab: oneOf(DISCOVER_TAB_OPTIONS, record.tab) ?? INITIAL_DISCOVER_FILTERS.tab,
+    category: oneOf(CLUB_CATEGORY_OPTIONS, record.category),
+    kind: oneOf(CLUB_KIND_OPTIONS, record.kind),
+    eventType: oneOf(EVENT_TYPE_OPTIONS, record.eventType),
+  };
+}
+
+// How many dropdown choices narrow the current tab (the search word is not one of them)
+export function countDropdownFilters(filters: DiscoverFilterState): number {
+  let count = filters.category !== null ? 1 : 0;
+  if (filters.tab === 'clubs' && filters.kind !== null) count += 1;
+  if (filters.tab === 'events' && filters.eventType !== null) count += 1;
+  return count;
+}
 
 export type DiscoverClub = {
   id: number;
@@ -358,6 +407,27 @@ function paginate<T>(items: T[], page = 1, perPage = 20): { slice: T[]; meta: Pa
   };
 }
 
+const UNEXPECTED_ANSWER = 'The server sent an unexpected answer. Try again.';
+
+function readPaginationMeta(data: Partial<PaginationMeta> | null | undefined): PaginationMeta | null {
+  if (
+    typeof data?.total !== 'number' ||
+    typeof data?.page !== 'number' ||
+    typeof data?.per_page !== 'number' ||
+    typeof data?.total_pages !== 'number' ||
+    typeof data?.has_next !== 'boolean'
+  ) {
+    return null;
+  }
+  return {
+    total: data.total,
+    page: data.page,
+    per_page: data.per_page,
+    total_pages: data.total_pages,
+    has_next: data.has_next,
+  };
+}
+
 export async function fetchDiscoverClubs(params: DiscoverClubsParams = {}): Promise<DiscoverClubsResponse> {
   if (USE_MOCK) {
     await delay();
@@ -379,7 +449,12 @@ export async function fetchDiscoverClubs(params: DiscoverClubsParams = {}): Prom
     page: params.page,
     per_page: params.per_page,
   });
-  return request<DiscoverClubsResponse>(`/discover/clubs${query}`);
+  const data = await request<Partial<DiscoverClubsResponse>>(`/discover/clubs${query}`);
+  const meta = readPaginationMeta(data);
+  if (!Array.isArray(data?.clubs) || !meta) {
+    throw new ApiError(502, UNEXPECTED_ANSWER);
+  }
+  return { ...meta, clubs: data.clubs };
 }
 
 export async function fetchDiscoverEvents(params: DiscoverEventsParams = {}): Promise<DiscoverEventsResponse> {
@@ -403,7 +478,12 @@ export async function fetchDiscoverEvents(params: DiscoverEventsParams = {}): Pr
     page: params.page,
     per_page: params.per_page,
   });
-  return request<DiscoverEventsResponse>(`/discover/events${query}`);
+  const data = await request<Partial<DiscoverEventsResponse>>(`/discover/events${query}`);
+  const meta = readPaginationMeta(data);
+  if (!Array.isArray(data?.events) || !meta) {
+    throw new ApiError(502, UNEXPECTED_ANSWER);
+  }
+  return { ...meta, events: data.events };
 }
 
 export async function fetchDiscoverPosts(params: DiscoverPostsParams = {}): Promise<DiscoverPostsResponse> {
@@ -421,5 +501,93 @@ export async function fetchDiscoverPosts(params: DiscoverPostsParams = {}): Prom
     page: params.page,
     per_page: params.per_page,
   });
-  return request<DiscoverPostsResponse>(`/discover/posts${query}`);
+  const data = await request<Partial<DiscoverPostsResponse>>(`/discover/posts${query}`);
+  const meta = readPaginationMeta(data);
+  if (!Array.isArray(data?.posts) || !meta) {
+    throw new ApiError(502, UNEXPECTED_ANSWER);
+  }
+  return { ...meta, posts: data.posts };
+}
+
+export type FollowMutationResult = {
+  club_id: number;
+  is_following: boolean;
+};
+
+export async function followClub(clubId: number): Promise<FollowMutationResult> {
+  if (USE_MOCK) {
+    await delay(180);
+    const target = MOCK_CLUBS.find((c) => c.id === clubId);
+    if (target && !target.is_following) {
+      target.is_following = true;
+      target.follower_count += 1;
+    }
+    return { club_id: clubId, is_following: true };
+  }
+  const data = await request<Partial<FollowMutationResult>>(`/clubs/${clubId}/follow`, { method: 'POST' });
+  if (typeof data?.is_following !== 'boolean') throw new ApiError(502, UNEXPECTED_ANSWER);
+  return { club_id: typeof data.club_id === 'number' ? data.club_id : clubId, is_following: data.is_following };
+}
+
+export async function unfollowClub(clubId: number): Promise<FollowMutationResult> {
+  if (USE_MOCK) {
+    await delay(180);
+    const target = MOCK_CLUBS.find((c) => c.id === clubId);
+    if (target && target.is_following) {
+      target.is_following = false;
+      target.follower_count = Math.max(0, target.follower_count - 1);
+    }
+    return { club_id: clubId, is_following: false };
+  }
+  const data = await request<Partial<FollowMutationResult>>(`/clubs/${clubId}/follow`, { method: 'DELETE' });
+  if (typeof data?.is_following !== 'boolean') throw new ApiError(502, UNEXPECTED_ANSWER);
+  return { club_id: typeof data.club_id === 'number' ? data.club_id : clubId, is_following: data.is_following };
+}
+
+export type LikeMutationResult = {
+  post_id: number;
+  liked: boolean;
+  like_count: number;
+};
+
+export async function likePost(postId: number): Promise<LikeMutationResult> {
+  if (USE_MOCK) {
+    await delay(180);
+    const target = MOCK_POSTS.find((p) => p.id === postId);
+    if (target && !target.liked) {
+      target.liked = true;
+      target.like_count += 1;
+    }
+    return { post_id: postId, liked: true, like_count: target?.like_count ?? 1 };
+  }
+  const data = await request<Partial<LikeMutationResult>>(`/posts/${postId}/like`, { method: 'POST' });
+  if (typeof data?.liked !== 'boolean' || typeof data?.like_count !== 'number') {
+    throw new ApiError(502, UNEXPECTED_ANSWER);
+  }
+  return {
+    post_id: typeof data.post_id === 'number' ? data.post_id : postId,
+    liked: data.liked,
+    like_count: data.like_count,
+  };
+}
+
+export async function unlikePost(postId: number): Promise<LikeMutationResult> {
+  if (USE_MOCK) {
+    await delay(180);
+    const target = MOCK_POSTS.find((p) => p.id === postId);
+    if (target && target.liked) {
+      target.liked = false;
+      target.like_count = Math.max(0, target.like_count - 1);
+    }
+    return { post_id: postId, liked: false, like_count: target?.like_count ?? 0 };
+  }
+  const data = await request<Partial<LikeMutationResult>>(`/posts/${postId}/like`, { method: 'DELETE' });
+  if (typeof data?.liked !== 'boolean' || typeof data?.like_count !== 'number') {
+    throw new ApiError(502, UNEXPECTED_ANSWER);
+  }
+  return {
+    post_id: typeof data.post_id === 'number' ? data.post_id : postId,
+    liked: data.liked,
+    like_count: data.like_count,
+  };
 }

@@ -1,0 +1,514 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
+
+import type { ClubDetail, ClubMember, ClubPageEvent, JoinRequest } from '../src/api/clubs';
+import type { MembershipRole } from '../src/api/discover';
+import type { Post } from '../src/api/posts';
+import ClubScreen, { type ClubTab } from '../src/screens/ClubScreen';
+
+// A club's page (M-14, FR-41): the actions the viewer's role allows (FR-40), its posts (FR-71),
+// upcoming events with teasers of member-only events for non-members (FR-55), and members;
+// the Captain and Managers also decide join requests (M-15, FR-45).
+
+const ROBOTICS = { id: 2, name: 'ITU Robotics Team', logo_url: null, kind: 'project_team', category: 'engineering' } as const;
+
+function member(user_id: number, name: string, role: ClubMember['role']): ClubMember {
+  return { user_id, name, role, photo_url: null, department: 'Computer Engineering', study_year: 3, joined_at: '2026-10-15T10:00:00Z' };
+}
+
+const CAPTAIN = member(1, 'Mert Kaya', 'captain');
+const MANAGER = member(5, 'Zeynep Arslan', 'manager');
+const AYSE = member(9, 'Ayşe Demir', 'member');
+const ELIF = member(7, 'Elif Yılmaz', 'member');
+
+const PUBLIC_EVENT: ClubPageEvent = {
+  id: 21,
+  club_id: 2,
+  title: 'ROS 2 Workshop',
+  event_type: 'workshop',
+  starts_at: '2026-12-15T15:00:00Z',
+  ends_at: '2026-12-15T17:00:00Z',
+  location: 'EEB 2104',
+  visibility: 'public',
+  is_teaser: false,
+  description: null,
+};
+
+// What a non-member gets of a member-only event: title, type and start only (FR-55)
+const TEASER: ClubPageEvent = {
+  id: 22,
+  club_id: 2,
+  title: 'Team strategy meeting',
+  event_type: 'meeting',
+  starts_at: '2026-12-17T16:00:00Z',
+  visibility: 'members',
+  is_teaser: true,
+};
+
+const JOIN_REQUEST: JoinRequest = {
+  id: 61,
+  user_id: 12,
+  status: 'pending',
+  created_at: '2026-12-08T10:00:00Z',
+  user: { id: 12, name: 'Can Öztürk', photo_url: null, department: 'Physics', study_year: 1 },
+};
+
+function club(role: MembershipRole, overrides: Partial<ClubDetail> = {}): ClubDetail {
+  return {
+    ...ROBOTICS,
+    description: 'Autonomous mobile robots and international competitions.',
+    contact_info: 'robotics@itu.edu.tr',
+    member_count: 4,
+    my_role: role,
+    is_following: false,
+    has_pending_membership_request: false,
+    members: [CAPTAIN, MANAGER, AYSE, ELIF],
+    upcoming_events: [PUBLIC_EVENT, TEASER],
+    ...overrides,
+  };
+}
+
+function makePost(id: number, body: string): Post {
+  return {
+    id,
+    club_id: 2,
+    author_id: 1,
+    body,
+    media: [],
+    like_count: 2,
+    comment_count: 1,
+    liked: false,
+    created_at: '2026-12-06T12:00:00Z',
+    updated_at: '2026-12-06T12:00:00Z',
+    club: ROBOTICS,
+  };
+}
+
+const POST = makePost(70, 'Rover passed its outdoor test!');
+
+function postsPage(page: number, posts: Post[], hasNext = false) {
+  return { posts, total: posts.length, page, per_page: 20, total_pages: page, has_next: hasNext };
+}
+
+function jsonResponse(status: number, body: unknown): Response {
+  return { ok: status >= 200 && status < 300, status, statusText: '', json: async () => body } as Response;
+}
+
+const fetchMock = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>();
+
+const requestKey = (input: RequestInfo | URL, init?: RequestInit) =>
+  `${init?.method ?? 'GET'} ${String(input).replace(process.env.EXPO_PUBLIC_API_URL ?? '', '')}`;
+
+function requests() {
+  return fetchMock.mock.calls.map(([input, init]) => requestKey(input, init));
+}
+
+const POSTS_1 = 'GET /clubs/2/posts?page=1&per_page=20';
+
+type Handler = () => Response;
+let routes: Record<string, Handler>;
+
+beforeEach(() => {
+  routes = {
+    [POSTS_1]: () => jsonResponse(200, postsPage(1, [POST])),
+    'GET /clubs/2/membership-requests': () => jsonResponse(200, { requests: [JOIN_REQUEST] }),
+  };
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async (input, init) => {
+    const handler = routes[requestKey(input, init)];
+    if (!handler) throw new Error(`Unexpected request in test: ${requestKey(input, init)}`);
+    return handler();
+  });
+  globalThis.fetch = fetchMock;
+});
+
+function makeCallbacks() {
+  return {
+    onBack: jest.fn(),
+    onSessionEnded: jest.fn(),
+    onOpenEvent: jest.fn(),
+    onOpenPost: jest.fn(),
+    onOpenUser: jest.fn(),
+    onManageMember: jest.fn(),
+    onEditClub: jest.fn(),
+    onNewEvent: jest.fn(),
+    onNewPost: jest.fn(),
+  };
+}
+
+async function renderClub(
+  role: MembershipRole,
+  options: { viewerId?: number; initialTab?: ClubTab; club?: Partial<ClubDetail> } = {},
+) {
+  routes['GET /clubs/2'] = () => jsonResponse(200, { club: club(role, options.club) });
+  const callbacks = makeCallbacks();
+  await render(<ClubScreen clubId={2} viewerId={options.viewerId ?? ELIF.user_id} initialTab={options.initialTab} {...callbacks} />);
+  await screen.findByText('Autonomous mobile robots and international competitions.');
+  return callbacks;
+}
+
+function confirmButton(name: string) {
+  const buttons = screen.getAllByRole('button', { name });
+  return buttons[buttons.length - 1];
+}
+
+function panel(name: 'Posts' | 'Events' | 'Members'): TestInstance {
+  const [found] = screen.container.queryAll((node) => node.props.role === 'tabpanel' && node.props['aria-label'] === name);
+  if (!found) throw new Error(`The ${name} panel is not shown`);
+  return found;
+}
+
+describe('ClubScreen for a Student who is not a member (M-14, FR-41)', () => {
+  it('shows who the club is, with Request to join and Follow only', async () => {
+    const { onBack } = await renderClub('student');
+
+    expect(screen.getAllByRole('header', { name: 'ITU Robotics Team' })).toHaveLength(2);
+    expect(screen.getByText('Project team · Engineering · 4 members')).toBeOnTheScreen();
+    expect(screen.getByText('robotics@itu.edu.tr')).toBeOnTheScreen();
+    expect(screen.queryByText('Your role')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
+    // Join requests are only loaded for the Captain and Managers
+    await waitFor(() => expect(requests()).toEqual(['GET /clubs/2', POSTS_1]));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a join request and then says it was sent (FR-43)', async () => {
+    routes['POST /clubs/2/membership-requests'] = () => jsonResponse(201, { message: 'Request sent.' });
+    await renderClub('student');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Request to join' }));
+
+    expect(await screen.findByText('Request sent. The Captain or a Manager will decide.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Request sent' })).toBeDisabled();
+    expect(requests()).toContain('POST /clubs/2/membership-requests');
+  });
+
+  it('shows a request that is already waiting as sent', async () => {
+    await renderClub('student', { club: { has_pending_membership_request: true } });
+
+    expect(screen.getByRole('button', { name: 'Request sent' })).toBeDisabled();
+  });
+
+  it("shows the server's reason when the join request is refused", async () => {
+    routes['POST /clubs/2/membership-requests'] = () =>
+      jsonResponse(409, { error: 'You already have a pending request for this club.' });
+    await renderClub('student');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Request to join' }));
+
+    expect(await screen.findByText('You already have a pending request for this club.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled();
+  });
+
+  it('follows and unfollows the club (FR-49)', async () => {
+    routes['POST /clubs/2/follow'] = () => jsonResponse(201, { club_id: 2, is_following: true });
+    routes['DELETE /clubs/2/follow'] = () => jsonResponse(200, { club_id: 2, is_following: false });
+    await renderClub('student');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Follow' }));
+    expect(
+      await screen.findByText('You follow ITU Robotics Team. Its posts and public events now show in your feed and calendar.'),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
+    expect(await screen.findByText('You no longer follow ITU Robotics Team.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
+  });
+
+  it('shows the teaser of a member-only event without its place, and it cannot be opened (FR-55)', async () => {
+    const { onOpenEvent } = await renderClub('student');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (2)' }));
+    expect(screen.getByRole('tab', { name: 'Events (2)' })).toBeSelected();
+
+    const events = panel('Events');
+    expect(within(events).getByText('Team strategy meeting')).toBeOnTheScreen();
+    // 16:00 UTC is 19:00 in Istanbul; a teaser has no end time
+    expect(within(events).getByText('Meeting · Thu 17 Dec, 19:00')).toBeOnTheScreen();
+    expect(within(events).getByText('Members only')).toBeOnTheScreen();
+    expect(within(events).getByText('Join the club to see details.')).toBeOnTheScreen();
+    expect(within(events).queryByRole('button', { name: /Team strategy meeting/ })).toBeNull();
+
+    // The public event shows its place and opens
+    expect(within(events).getByText('EEB 2104')).toBeOnTheScreen();
+    await fireEvent.press(within(events).getByRole('button', { name: /ROS 2 Workshop/ }));
+    expect(onOpenEvent).toHaveBeenCalledWith(PUBLIC_EVENT.id);
+    expect(screen.queryByRole('button', { name: 'New event' })).toBeNull();
+  });
+
+  it("lists the club's posts and opens one (FR-71)", async () => {
+    const { onOpenPost } = await renderClub('student');
+
+    const posts = panel('Posts');
+    expect(await within(posts).findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    await fireEvent.press(within(posts).getByRole('button', { name: 'Open post: Rover passed its outdoor test!' }));
+    expect(onOpenPost).toHaveBeenCalledWith(POST.id);
+  });
+
+  it('says the club has not posted yet, without a way to post', async () => {
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, []));
+    await renderClub('student');
+
+    expect(await screen.findByText('This club has not posted anything yet.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Write the first post' })).toBeNull();
+  });
+
+  it('opens the profile of any member from the member list', async () => {
+    const { onOpenUser, onManageMember } = await renderClub('student');
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Members (4)' }));
+    expect(screen.queryByRole('header', { name: /^Join requests/ })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ayşe Demir, member' }));
+
+    expect(onOpenUser).toHaveBeenCalledWith(AYSE.user_id);
+    expect(onManageMember).not.toHaveBeenCalled();
+  });
+});
+
+describe('ClubScreen for members (FR-40, FR-46)', () => {
+  it('shows a Member their role and Leave club, which asks first and then reloads the page', async () => {
+    routes['POST /clubs/2/leave'] = () => {
+      routes['GET /clubs/2'] = () => jsonResponse(200, { club: club('student') });
+      return jsonResponse(200, { message: 'You left the club.' });
+    };
+    await renderClub('member');
+    expect(screen.getByText('Your role')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave club' }));
+    expect(screen.getByRole('header', { name: 'Leave ITU Robotics Team?' })).toBeOnTheScreen();
+    expect(requests()).not.toContain('POST /clubs/2/leave');
+    await fireEvent.press(confirmButton('Leave club'));
+
+    expect(await screen.findByText('You left ITU Robotics Team.')).toBeOnTheScreen();
+    expect(await screen.findByRole('button', { name: 'Request to join' })).toBeOnTheScreen();
+    expect(requests().filter((key) => key === 'GET /clubs/2')).toHaveLength(2);
+  });
+
+  it("stays in the club and shows the server's reason when leaving fails", async () => {
+    routes['POST /clubs/2/leave'] = () => jsonResponse(400, { error: 'You are not a member of this club.' });
+    await renderClub('manager', { viewerId: MANAGER.user_id });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave club' }));
+    await fireEvent.press(confirmButton('Leave club'));
+
+    expect(await screen.findByText('You are not a member of this club.')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: 'Leave ITU Robotics Team?' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Leave club' })).toBeOnTheScreen();
+  });
+
+  it('gives the Captain Edit club, New post and New event, and explains how to leave', async () => {
+    const callbacks = await renderClub('captain', { viewerId: CAPTAIN.user_id });
+
+    expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
+    expect(screen.getByText('To leave the club, hand over the Captain role to another member first.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit club' }));
+    expect(callbacks.onEditClub).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+    expect(callbacks.onNewPost).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (2)' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'New event' }));
+    expect(callbacks.onNewEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('invites a Manager to write the first post of a club without posts', async () => {
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, []));
+    const { onNewPost } = await renderClub('manager', { viewerId: MANAGER.user_id });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Write the first post' }));
+    expect(onNewPost).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a Platform Administrator the club without any member actions (FR-40)', async () => {
+    await renderClub('admin');
+
+    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
+    expect(screen.queryByText('Your role')).toBeNull();
+    expect(requests()).not.toContain('GET /clubs/2/membership-requests');
+  });
+});
+
+describe('ClubScreen join requests and member list for the Captain and Managers (M-15, FR-45)', () => {
+  it('counts the requests waiting on the Members tab and approves one, then reloads the club', async () => {
+    routes['POST /clubs/2/membership-requests/61/approve'] = () => jsonResponse(200, { message: 'Approved.' });
+    await renderClub('captain', { viewerId: CAPTAIN.user_id });
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Members (4) · 1 waiting' }));
+    const members = panel('Members');
+    expect(within(members).getByRole('header', { name: 'Join requests (1)' })).toBeOnTheScreen();
+    expect(within(members).getByText('Can Öztürk')).toBeOnTheScreen();
+    expect(within(members).getByText('Physics, 1st year')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(await screen.findByText('Can Öztürk is now a member.')).toBeOnTheScreen();
+    await waitFor(() => expect(requests().filter((key) => key === 'GET /clubs/2')).toHaveLength(2));
+    expect(requests()).toContain('POST /clubs/2/membership-requests/61/approve');
+  });
+
+  it('rejects a request and takes it off the list', async () => {
+    routes['POST /clubs/2/membership-requests/61/reject'] = () => jsonResponse(200, { message: 'Rejected.' });
+    await renderClub('manager', { viewerId: MANAGER.user_id, initialTab: 'members' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reject' }));
+
+    expect(await screen.findByText('Request from Can Öztürk rejected.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Join requests (0)' })).toBeOnTheScreen();
+    expect(screen.getByText('No requests waiting.')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Members (4)' })).toBeSelected();
+    // A rejection changes no member, so the club is not loaded again
+    expect(requests().filter((key) => key === 'GET /clubs/2')).toHaveLength(1);
+  });
+
+  it('keeps the request and says why when the decision fails', async () => {
+    routes['POST /clubs/2/membership-requests/61/approve'] = () =>
+      jsonResponse(409, { error: 'This request has already been decided.' });
+    await renderClub('captain', { viewerId: CAPTAIN.user_id, initialTab: 'members' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(await screen.findByText('This request has already been decided.')).toBeOnTheScreen();
+    expect(screen.getByText('Can Öztürk')).toBeOnTheScreen();
+  });
+
+  it('lets the Captain manage every other member, and opens their own profile for their own row (FR-37)', async () => {
+    const { onManageMember, onOpenUser } = await renderClub('captain', { viewerId: CAPTAIN.user_id, initialTab: 'members' });
+
+    expect(screen.getByText('Mert Kaya (you)')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ayşe Demir, member' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Zeynep Arslan, manager' }));
+    expect(onManageMember.mock.calls).toEqual([[AYSE.user_id], [MANAGER.user_id]]);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Mert Kaya, captain' }));
+    expect(onOpenUser).toHaveBeenCalledWith(CAPTAIN.user_id);
+  });
+
+  it('lets a Manager manage Members only; the Captain and other Managers open their profile (FR-47)', async () => {
+    const { onManageMember, onOpenUser } = await renderClub('manager', {
+      viewerId: MANAGER.user_id,
+      initialTab: 'members',
+      club: { members: [CAPTAIN, MANAGER, member(6, 'Deniz Şahin', 'manager'), AYSE] },
+    });
+
+    // Screen readers say what pressing the row does
+    expect(screen.getByRole('button', { name: 'Ayşe Demir, member' }).props.accessibilityHint).toBe('Opens the member actions');
+    expect(screen.getByRole('button', { name: 'Mert Kaya, captain' }).props.accessibilityHint).toBe('Opens the profile');
+    await fireEvent.press(screen.getByRole('button', { name: 'Ayşe Demir, member' }));
+    expect(onManageMember).toHaveBeenCalledWith(AYSE.user_id);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Mert Kaya, captain' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Deniz Şahin, manager' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Zeynep Arslan, manager' }));
+    expect(onOpenUser.mock.calls).toEqual([[CAPTAIN.user_id], [6], [MANAGER.user_id]]);
+    expect(onManageMember).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ClubScreen loading and errors', () => {
+  it('says the club does not exist for a 404', async () => {
+    routes['GET /clubs/2'] = () => jsonResponse(404, { error: 'Club not found.' });
+    await render(<ClubScreen clubId={2} viewerId={7} {...makeCallbacks()} />);
+
+    expect(await screen.findByText('This club does not exist.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(requests()).toEqual(['GET /clubs/2']);
+  });
+
+  it('shows a failed posts page with Try again, which loads it again', async () => {
+    routes[POSTS_1] = () => jsonResponse(500, { error: 'Posts are not available right now.' });
+    await renderClub('member');
+
+    expect(await screen.findByText('Posts are not available right now.')).toBeOnTheScreen();
+
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, [POST]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(requests().filter((key) => key === POSTS_1)).toHaveLength(2);
+  });
+
+  it('asks for page 1 again when the quiet reload of the posts fails on coming back', async () => {
+    routes['GET /clubs/2'] = () => jsonResponse(200, { club: club('member') });
+    const callbacks = makeCallbacks();
+    const view = await render(<ClubScreen clubId={2} viewerId={ELIF.user_id} refreshKey={0} {...callbacks} />);
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+
+    // Back on the page: page 1 reloads and fails
+    routes[POSTS_1] = () => jsonResponse(500, { error: 'Posts are not available right now.' });
+    await view.rerender(<ClubScreen clubId={2} viewerId={ELIF.user_id} refreshKey={1} {...callbacks} />);
+    expect(await screen.findByText('Posts are not available right now.')).toBeOnTheScreen();
+
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, [POST]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText('Posts are not available right now.')).toBeNull());
+    expect(requests().filter((key) => key === POSTS_1)).toHaveLength(3);
+    expect(requests().some((key) => key.includes('?page=2'))).toBe(false);
+  });
+
+  it('loads the posts only when the Posts tab is shown', async () => {
+    await renderClub('member', { initialTab: 'events' });
+    expect(requests()).toEqual(['GET /clubs/2']);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(requests()).toEqual(['GET /clubs/2', POSTS_1]);
+  });
+
+  it('loads the next page of posts near the end of the page and shows a post that moved pages once (FR-73)', async () => {
+    const second = makePost(69, 'Our new sponsor');
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, [POST], true));
+    routes['GET /clubs/2/posts?page=2&per_page=20'] = () => jsonResponse(200, postsPage(2, [POST, second]));
+    await renderClub('member');
+    await screen.findByText('Rover passed its outdoor test!');
+    const [page] = screen.container.queryAll((node) => node.type === 'RCTScrollView');
+
+    // Far from the end: nothing more is loaded
+    await fireEvent.scroll(page, {
+      nativeEvent: { contentOffset: { x: 0, y: 0 }, layoutMeasurement: { width: 400, height: 800 }, contentSize: { width: 400, height: 3000 } },
+    });
+    expect(requests()).not.toContain('GET /clubs/2/posts?page=2&per_page=20');
+
+    await fireEvent.scroll(page, {
+      nativeEvent: { contentOffset: { x: 0, y: 1900 }, layoutMeasurement: { width: 400, height: 800 }, contentSize: { width: 400, height: 3000 } },
+    });
+
+    expect(await screen.findByText('Our new sponsor')).toBeOnTheScreen();
+    expect(screen.getAllByText('Rover passed its outdoor test!')).toHaveLength(1);
+  });
+
+  it('ends the session when the club answers 401 (FR-15)', async () => {
+    routes['GET /clubs/2'] = () => jsonResponse(401, { error: 'Your session has ended. Please log in again.' });
+    const callbacks = makeCallbacks();
+    await render(<ClubScreen clubId={2} viewerId={7} {...callbacks} />);
+
+    await waitFor(() =>
+      expect(callbacks.onSessionEnded).toHaveBeenCalledWith('Your session has ended. Please log in again.'),
+    );
+  });
+});
+
+describe('ClubScreen for a Platform Administrator (FR-40)', () => {
+  it('shows like counts without Like buttons, and a teaser that does not invite them to join', async () => {
+    await renderClub('admin');
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^(Like|Unlike)/ })).toBeNull();
+    expect(screen.getByRole('text', { name: /^\d+ likes?$/ })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (2)' }));
+    const events = panel('Events');
+    expect(within(events).getByText('Only members see the details.')).toBeOnTheScreen();
+    expect(within(events).queryByText('Join the club to see details.')).toBeNull();
+  });
+});

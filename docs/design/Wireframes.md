@@ -20,8 +20,7 @@ flowchart LR
     CP --> ED[Event detail and RSVP]
     CP --> MEM[Members]
     CA --> ED
-    CL --> REQ[Request a club]
-    P --> MYREQ[My requests]
+    CL --> MYREQ[My requests] --> REQ[Request a club]
 ```
 
 ## 2. Screen list and coverage
@@ -44,8 +43,8 @@ flowchart LR
 | M-14 | Club page | Clubs, Discover | T-09, T-10, T-11, T-12 | Planned |
 | M-15 | Members and join requests | Club page | T-10 | Planned |
 | M-16 | Manage roles (Captain) | Members | T-08 | Planned |
-| M-17 | Request a club or team | Clubs | T-06 | Planned |
-| M-18 | My requests | Profile | T-06 | Planned |
+| M-17 | Request a club or team | Clubs (from My requests) | T-06 | Planned |
+| M-18 | My requests | Clubs | T-06 | Planned |
 | M-19 | Profile (own and others) | Profile | T-05 | Planned |
 | M-20 | Edit profile | Profile | T-05 | Planned |
 | W-01 | Club requests (administrator) | web only | T-07 | Planned |
@@ -242,12 +241,12 @@ M-17 Request a club or team          M-18 My requests
 | Category    [ Technology v ]   |   | Salsa Club        REJECTED     |
 | Description [______________]   |   |   Reason: the proof does not   |
 | Proof       [ Choose file ]    |   |   show that the club exists    |
-| PDF, JPEG or PNG, max 10 MB,   |   +--------------------------------+
-| e.g. an approval document or   |
-| a letter from your advisor.    |
-| [ Send request ]               |
-| An administrator reviews it.   |
-| You become Captain once it is  |
+| PDF, JPEG or PNG, max 10 MB,   |   |                                |
+| e.g. an approval document or   |   |================================|
+| a letter from your advisor.    |   | [ + Request a new club ]       |
+| [ Send request ]               |   | An administrator reviews each  |
+| An administrator reviews it.   |   | request (pinned to the bottom) |
+| You become Captain once it is  |   +--------------------------------+
 | approved.                      |
 +--------------------------------+
 ```

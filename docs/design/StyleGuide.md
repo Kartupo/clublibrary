@@ -42,6 +42,8 @@ System font on both platforms (San Francisco on iOS, Roboto on Android, system s
 | Label | 14 | Medium | Field labels, button text on links |
 | Caption | 12 | Regular | Timestamps, counters (`muted`) |
 
+The app names every size it uses in `fontSize` (`mobile/src/theme.ts`): `caption` 12, `small` 13, `label` 14, `subtitle` 15, `body` 16, `lead` 18 (section and card titles), `heading` 20, `headline` 24 (screen titles), `title` 26, `display` 30 (tab header title). Weights come from `fontWeight` (`medium` 500 to `heavy` 800). Nothing a person must read is smaller than 12 px.
+
 Copy style: all interface text in English, sentence case, verb-first button labels ("Send reset link"), no exclamation marks in system messages.
 
 **Dates and times** (the same on web and mobile, always in the device's time zone):
@@ -54,9 +56,19 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 
 ## 3. Shape, spacing and elevation
 
-- **Corner radius:** 10 px for buttons, inputs, cards, and chips. Avatars are circles. Bottom sheets round only the top corners (16 px).
+- **Corner radius:** one scale for the web and the app (`radii` in `mobile/src/theme.ts`):
+
+  | Token | Radius | Used for |
+  |---|---|---|
+  | `chip` | 8 px | Badges, chips, small labels |
+  | `md` | 10 px | Text fields, primary buttons, message boxes |
+  | `control` | 12 px | Outline buttons, photos inside a card, date boxes, small tiles |
+  | `row` | 14 px | List rows and grouped lists |
+  | `card` | 18 px | Cards, dialogs and sheets |
+  | `large` | 24 px | Big tiles and logos |
+  | `pill` | fully round | Avatars, dots, round icon buttons, capsule buttons |
 - **Spacing scale:** 4, 8, 16, 24, 32 px. Screen padding is 24 px; spacing between a field and the next is 14 px.
-- **Elevation:** flat. Cards use a 1 px `sand` border, with no shadows.
+- **Elevation:** soft, the same on the web and in the app. Cards (posts, the club, event and post pages, the profile) lift off the `background` with a faint warm shadow: `0 1px 2px rgba(59,47,38,.06), 0 6px 18px rgba(59,47,38,.06)`. A logo or avatar that overlaps a card's band uses a stronger one: `0 6px 18px rgba(59,47,38,.12)`. List rows, form fields and chips stay flat with a 1 px `sand` border. In the app these are `effects.cardShadow` and `effects.raisedShadow` (`mobile/src/theme.ts`).
 - **Touch targets:** at least 48 px tall for buttons and tab bar items.
 
 ## 4. Components
@@ -67,13 +79,14 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 | Button (link) | Transparent, `primary` text, 15 px |
 | Button (accent) | `accent` fill, used for "Going" and "Join" on cards |
 | Text field | Label above (14, medium), white fill, 1 px `sand` border, error text below in `error`; border turns `error` on invalid input |
-| Card | `surface` fill, 1 px `sand` border, 10 px radius, 12 px padding |
+| Card | `surface` fill, the soft card shadow (see Elevation), 18 px radius (`card`), 12 px padding |
 | Avatar | Circle, `primary` fill with white initials when there is no photo; 30 px in lists, 72 px on profiles |
 | Badge | 12 px text, `sand` fill with `text` color for neutral (for example "Members only"); `accent` fill with `onPrimary` text for pending, new, or warnings (for example "Same name" on administrator screens) |
 | Role chip | Member, Manager, Captain shown as small badges on member lists |
 | Banner / error | `error` text under the form, no colored box |
 | Empty state | Centered icon in `sea`, one-line title, one-line explanation, one action |
-| Loading | `ActivityIndicator` in `primary`; buttons show the spinner in place of their label |
+| Loading | First load of a feed, list or page (app): a skeleton, i.e. `wash` shapes drawn like the cards that will appear, then the content fades in. Later pages and forms: `ActivityIndicator` in `primary`; buttons show the spinner in place of their label |
+| Motion (app) | Buttons and tappable cards shrink to 97 % while held; content fades in over 200 ms. All of it is off when the system's Reduce Motion is on |
 | Button (disabled) | `sand` fill, `muted` text, no press effect. Used for "RSVP closed" after an event starts and for "Resend e-mail" during its 30-second wait (the label shows the remaining seconds) |
 | Progress bar | 6 px high, `sand` track, `primary` fill, percentage in Caption on the right; one bar per photo or video while it uploads |
 | File field | Label above, `[ Choose file ]` link button, the chosen file name in Body, and the allowed formats and maximum size below in Caption (`muted`). Used for the club request proof and post media |
