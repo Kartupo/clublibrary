@@ -119,6 +119,11 @@ class TestClubProfile:
         assert "description" not in teaser
         assert "ends_at" not in teaser
 
+        # Past events come separately, newest first
+        past_stu = club_stu["past_events"]
+        assert [e["title"] for e in past_stu] == ["Past Workshop"]
+        assert past_stu[0]["is_teaser"] is False
+
         # Admin also sees member-only event ONLY as teaser (FR-39)
         res_adm = client.get(f"/api/clubs/{club_id}", headers=admin_h)
         assert res_adm.status_code == 200

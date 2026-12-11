@@ -215,7 +215,8 @@ export default function EventScreen({
 
             {manager ? (
               <View style={[styles.section, styles.manage]}>
-                <Button title="Edit event" variant="outline" icon="edit-2" onPress={onEdit} />
+                {/* A started event cannot be edited: the form and the API both refuse a past start */}
+                {!started ? <Button title="Edit event" variant="outline" icon="edit-2" onPress={onEdit} /> : null}
                 <Button title="Delete event" variant="danger" icon="trash-2" onPress={() => setConfirmDelete(true)} />
               </View>
             ) : null}

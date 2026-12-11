@@ -1,6 +1,6 @@
 // Club page calls for the web app (WBS-9.2, WBS-10.2, WBS-11.2).
 // Endpoints of the Flask clubs API (backend/api/routes/clubs.py, follows.py, roles.py):
-//   GET    /clubs/<id>                                   -> 200 {club}  profile, members, upcoming events,
+//   GET    /clubs/<id>                                   -> 200 {club}  profile, members, upcoming and past events,
 //                                                           my_role, is_following, has_pending_membership_request
 //   PATCH  /clubs/<id>   {description?, contact_info?}    -> 200 {club}  Captain and Managers (FR-42)
 //   POST   /clubs/<id>/follow                            -> 201/200     students only (FR-49)
@@ -58,6 +58,7 @@ export type ClubDetail = {
   has_pending_membership_request: boolean;
   members: ClubMember[];
   upcoming_events: ClubEvent[];
+  past_events?: ClubEvent[]; // newest first; missing on older API versions
 };
 
 export type JoinRequest = {

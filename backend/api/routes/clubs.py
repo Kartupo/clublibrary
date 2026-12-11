@@ -168,9 +168,16 @@ def get_club_profile(club_id: int):
     is_member = my_role in ("member", "manager", "captain")
 
     members = _serialize_member_rows(club.id)
+    now = utcnow()
     upcoming_events = (
-        Event.query.filter(Event.club_id == club.id, Event.starts_at >= utcnow())
+        Event.query.filter(Event.club_id == club.id, Event.starts_at >= now)
         .order_by(Event.starts_at.asc())
+        .all()
+    )
+    # Past events, newest first, with the same teaser rule as upcoming ones (FR-55)
+    past_events = (
+        Event.query.filter(Event.club_id == club.id, Event.starts_at < now)
+        .order_by(Event.starts_at.desc())
         .all()
     )
 
@@ -201,6 +208,10 @@ def get_club_profile(club_id: int):
             "upcoming_events": [
                 _serialize_event_for_club_page(event, is_member=is_member)
                 for event in upcoming_events
+            ],
+            "past_events": [
+                _serialize_event_for_club_page(event, is_member=is_member)
+                for event in past_events
             ],
         }
     )

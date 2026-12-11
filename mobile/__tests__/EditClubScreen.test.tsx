@@ -30,6 +30,7 @@ function club(role: MembershipRole, overrides: Partial<ClubDetail> = {}): ClubDe
     has_pending_membership_request: false,
     members: [],
     upcoming_events: [],
+    past_events: [],
     ...overrides,
   };
 }

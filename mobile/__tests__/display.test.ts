@@ -1,6 +1,7 @@
 import {
   clubInitials,
   eventDateBadge,
+  eventYear,
   formatEventSchedule,
   formatPostDate,
   initials,
@@ -218,6 +219,31 @@ describe('formatEventSchedule and eventDateBadge', () => {
     expect(formatEventSchedule('2026-11-12T20:00:00Z', '2026-11-12T22:00:00Z', 'America/New_York')).toBe(
       'Thu 12 Nov, 15:00–17:00',
     );
+  });
+});
+
+// The year on a past event row of the club page
+describe('eventYear', () => {
+  it('gives the four-digit year of the start', () => {
+    expect(eventYear('2026-03-10T09:00:00Z')).toBe('2026');
+    expect(eventYear('2025-11-20T15:00:00Z')).toBe('2025');
+  });
+
+  it('reads the year in Istanbul time by default, and in the given time zone', () => {
+    // 22:30 UTC on 31 December is already 01:30 on 1 January in Istanbul
+    expect(eventYear('2025-12-31T22:30:00Z')).toBe('2026');
+    expect(eventYear('2025-12-31T22:30:00Z', 'America/New_York')).toBe('2025');
+  });
+
+  it('reads a start without a zone as UTC, like the other date helpers', () => {
+    expect(eventYear('2025-12-31T22:30:00')).toBe('2026');
+  });
+
+  it('gives null for a missing or broken start', () => {
+    expect(eventYear(null)).toBeNull();
+    expect(eventYear(undefined)).toBeNull();
+    expect(eventYear('')).toBeNull();
+    expect(eventYear('not-a-date')).toBeNull();
   });
 });
 

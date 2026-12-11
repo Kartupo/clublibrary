@@ -18,6 +18,7 @@ import {
   uploadClubLogo,
   uploadClubProof,
   type ClubDetail,
+  type ClubPageEvent,
   type ClubRequest,
   type JoinRequest,
   type MemberRole,
@@ -47,7 +48,25 @@ const CLUB: ClubDetail = {
     { user_id: 12, name: 'Can Demir', photo_url: null, department: null, study_year: null, role: 'member', joined_at: '2026-11-01T10:00:00Z' },
   ],
   upcoming_events: [],
+  past_events: [],
 };
+
+const PAST_EVENTS: ClubPageEvent[] = [
+  {
+    id: 80,
+    club_id: 5,
+    title: 'Rover field test',
+    event_type: 'meeting',
+    starts_at: '2026-03-10T09:00:00Z',
+    ends_at: '2026-03-10T12:00:00Z',
+    location: 'Ayazağa campus',
+    visibility: 'public',
+    is_teaser: false,
+    description: null,
+  },
+  // A non-member's teaser of a past member-only event: title, type and start only (FR-55)
+  { id: 79, club_id: 5, title: 'Budget meeting', event_type: 'meeting', starts_at: '2025-11-20T15:00:00Z', visibility: 'members', is_teaser: true },
+];
 
 const JOIN_REQUEST: JoinRequest = {
   id: 31,
@@ -118,6 +137,31 @@ describe('fetchClub (FR-41)', () => {
 
     expect(sentRequest()).toMatchObject({ method: 'GET', path: '/clubs/5', body: undefined });
     expect(sentRequest().headers).toMatchObject({ Authorization: 'Bearer saved-token' });
+  });
+
+  it('passes the past events of the club on, newest first as sent', async () => {
+    const club = { ...CLUB, past_events: PAST_EVENTS };
+    fetchMock.mockResolvedValue(jsonResponse(200, { club }));
+
+    const result = await fetchClub(5);
+
+    expect(result.past_events).toEqual(PAST_EVENTS);
+    expect(result).toEqual(club);
+  });
+
+  it.each<[string, unknown]>([
+    ['leaves past_events out', undefined],
+    ['sends past_events as null', null],
+    ['sends past_events that are not a list', { id: 80 }],
+  ])('fills in no past events when an older API %s', async (_case, pastEvents) => {
+    const { past_events: _omitted, ...withoutPast } = CLUB;
+    const body = pastEvents === undefined ? withoutPast : { ...withoutPast, past_events: pastEvents };
+    fetchMock.mockResolvedValue(jsonResponse(200, { club: body }));
+
+    const result = await fetchClub(5);
+
+    expect(result.past_events).toEqual([]);
+    expect(result).toEqual({ ...CLUB, past_events: [] });
   });
 
   it.each<[string, unknown]>([

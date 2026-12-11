@@ -45,6 +45,30 @@ const TEASER: ClubPageEvent = {
   is_teaser: true,
 };
 
+// Past events, newest first: a public one this year and a member-only teaser from last year
+const PAST_EVENT: ClubPageEvent = {
+  id: 18,
+  club_id: 2,
+  title: 'Rover field test',
+  event_type: 'social',
+  starts_at: '2026-03-10T09:00:00Z',
+  ends_at: '2026-03-10T12:00:00Z',
+  location: 'Ayazağa campus',
+  visibility: 'public',
+  is_teaser: false,
+  description: null,
+};
+
+const PAST_TEASER: ClubPageEvent = {
+  id: 11,
+  club_id: 2,
+  title: 'Budget meeting',
+  event_type: 'meeting',
+  starts_at: '2025-11-20T15:00:00Z',
+  visibility: 'members',
+  is_teaser: true,
+};
+
 const JOIN_REQUEST: JoinRequest = {
   id: 61,
   user_id: 12,
@@ -64,6 +88,7 @@ function club(role: MembershipRole, overrides: Partial<ClubDetail> = {}): ClubDe
     has_pending_membership_request: false,
     members: [CAPTAIN, MANAGER, AYSE, ELIF],
     upcoming_events: [PUBLIC_EVENT, TEASER],
+    past_events: [],
     ...overrides,
   };
 }
@@ -338,6 +363,85 @@ describe('ClubScreen for members (FR-40, FR-46)', () => {
     expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
     expect(screen.queryByText('Your role')).toBeNull();
     expect(requests()).not.toContain('GET /clubs/2/membership-requests');
+  });
+});
+
+describe('ClubScreen past events on the Events tab', () => {
+  const PAST_TOGGLE = 'Past events, 2';
+
+  it('keeps past events folded below the upcoming ones until the viewer opens them, and folds them again', async () => {
+    const { onOpenEvent } = await renderClub('member', { club: { past_events: [PAST_EVENT, PAST_TEASER] } });
+
+    // The tab still counts upcoming events only
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (2)' }));
+    const events = panel('Events');
+    expect(within(events).getByText('ROS 2 Workshop')).toBeOnTheScreen();
+
+    const toggle = within(events).getByRole('button', { name: PAST_TOGGLE });
+    expect(toggle).toBeCollapsed();
+    expect(toggle.props.accessibilityHint).toBe('Shows past events');
+    expect(within(events).queryByText('Rover field test')).toBeNull();
+    expect(within(events).queryByText('Budget meeting')).toBeNull();
+
+    await fireEvent.press(toggle);
+
+    const opened = within(panel('Events')).getByRole('button', { name: PAST_TOGGLE });
+    expect(opened).toBeExpanded();
+    expect(opened.props.accessibilityHint).toBe('Hides past events');
+    // Past rows carry the year, since they can be from an earlier one (09:00 UTC is 12:00 in Istanbul)
+    expect(within(panel('Events')).getByText('Rover field test')).toBeOnTheScreen();
+    expect(within(panel('Events')).getByText('Social · Tue 10 Mar 2026, 12:00–15:00')).toBeOnTheScreen();
+    expect(within(panel('Events')).getByText('Budget meeting')).toBeOnTheScreen();
+    expect(within(panel('Events')).getByText('Meeting · Thu 20 Nov 2025, 18:00')).toBeOnTheScreen();
+    // Upcoming rows keep their schedule without a year
+    expect(within(panel('Events')).getByText('Workshop · Tue 15 Dec, 18:00–20:00')).toBeOnTheScreen();
+
+    await fireEvent.press(within(panel('Events')).getByRole('button', { name: /Rover field test/ }));
+    expect(onOpenEvent).toHaveBeenCalledWith(PAST_EVENT.id);
+
+    await fireEvent.press(within(panel('Events')).getByRole('button', { name: PAST_TOGGLE }));
+
+    expect(within(panel('Events')).getByRole('button', { name: PAST_TOGGLE })).toBeCollapsed();
+    expect(within(panel('Events')).queryByText('Rover field test')).toBeNull();
+    expect(within(panel('Events')).queryByText('Budget meeting')).toBeNull();
+    expect(within(panel('Events')).getByText('ROS 2 Workshop')).toBeOnTheScreen();
+  });
+
+  it('shows a non-member only the teaser of a past member-only event, which cannot be opened (FR-55)', async () => {
+    await renderClub('student', { club: { past_events: [PAST_EVENT, PAST_TEASER] } });
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (2)' }));
+    await fireEvent.press(within(panel('Events')).getByRole('button', { name: PAST_TOGGLE }));
+
+    const events = panel('Events');
+    expect(within(events).getByText('Budget meeting')).toBeOnTheScreen();
+    expect(within(events).queryByRole('button', { name: /Budget meeting/ })).toBeNull();
+    // Only the upcoming teaser invites to join; the past one is over
+    expect(within(events).getAllByText('Join the club to see details.')).toHaveLength(1);
+    expect(within(events).getByRole('button', { name: /Rover field test/ })).toBeOnTheScreen();
+  });
+
+  it('shows the past events of a club with no upcoming ones under the empty state', async () => {
+    await renderClub('member', { club: { upcoming_events: [], past_events: [PAST_EVENT] } });
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events (0)' }));
+    const events = panel('Events');
+    expect(within(events).getByText('No upcoming events')).toBeOnTheScreen();
+
+    await fireEvent.press(within(events).getByRole('button', { name: 'Past events, 1' }));
+    expect(within(panel('Events')).getByText('Rover field test')).toBeOnTheScreen();
+  });
+
+  it.each<[string, Partial<ClubDetail>]>([
+    ['with upcoming events', {}],
+    ['without any events', { upcoming_events: [] }],
+  ])('has no Past events button when the club has none, %s', async (_case, overrides) => {
+    await renderClub('member', { club: { ...overrides, past_events: [] } });
+
+    await fireEvent.press(screen.getByRole('tab', { name: /^Events \(\d+\)$/ }));
+
+    expect(within(panel('Events')).queryByRole('button', { name: /^Past events/ })).toBeNull();
+    expect(within(panel('Events')).queryByText('Past events')).toBeNull();
   });
 });
 

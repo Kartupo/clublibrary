@@ -30,6 +30,9 @@ type Props = {
   // false for a Platform Administrator, who cannot join clubs (FR-40): the teaser says why
   // the details are hidden instead of inviting them to join
   viewerCanJoin?: boolean;
+  // A past event on the club page: page-colour fill and grey title instead of fading the
+  // row, so the text keeps its contrast (NFR-13); the date carries the year
+  ended?: boolean;
 };
 
 // One upcoming event: date badge, title, type, time and place. A member-only event seen by
@@ -37,9 +40,9 @@ type Props = {
 // Memoised, so a long calendar does not redraw every row when one thing on the screen changes.
 export default memo(EventRow);
 
-function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Props) {
+function EventRow({ event, clubName, going, onPress, viewerCanJoin = true, ended = false }: Props) {
   const badge = eventDateBadge(event.starts_at);
-  const schedule = formatEventSchedule(event.starts_at, event.is_teaser ? null : event.ends_at);
+  const schedule = formatEventSchedule(event.starts_at, event.is_teaser ? null : event.ends_at, undefined, ended);
   const membersOnly = event.visibility === 'members';
   const teaser = Boolean(event.is_teaser);
   const press = usePressScale();
@@ -51,7 +54,7 @@ function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Pro
         <Text style={[styles.month, going && styles.dateGoingText]}>{badge?.month ?? ''}</Text>
       </View>
       <View style={styles.body}>
-        <Text style={styles.title} numberOfLines={2}>
+        <Text style={[styles.title, ended && styles.endedTitle]} numberOfLines={2}>
           {event.title}
         </Text>
         {clubName ? (
@@ -75,7 +78,7 @@ function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Pro
           {membersOnly ? <Badge label="Members only" /> : null}
           {going ? <Badge label="Going" tone="accent" /> : null}
         </View>
-        {teaser ? (
+        {teaser && !ended ? (
           <Text style={styles.teaserNote}>
             {viewerCanJoin ? 'Join the club to see details.' : 'Only members see the details.'}
           </Text>
@@ -93,14 +96,14 @@ function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Pro
           accessibilityHint="Opens the event"
           onPress={() => onPress(event.id)}
           {...press.handlers}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.row, ended && styles.ended, pressed && styles.pressed]}
         >
           {content}
         </Pressable>
       </Animated.View>
     );
   }
-  return <View style={[styles.row, teaser && styles.teaser]}>{content}</View>;
+  return <View style={[styles.row, (teaser || ended) && styles.teaser]}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -117,6 +120,8 @@ const styles = StyleSheet.create({
   },
   // Style guide "Teaser card": background fill instead of white
   teaser: { backgroundColor: colors.background },
+  ended: { backgroundColor: colors.background },
+  endedTitle: { color: colors.muted },
   // Pressed rows turn the page colour, where grey text still reaches 4.5:1 (NFR-13); on wash it fell to 4.2:1
   pressed: { backgroundColor: colors.background },
   date: {

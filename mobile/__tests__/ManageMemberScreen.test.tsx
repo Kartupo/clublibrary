@@ -31,6 +31,7 @@ function club(viewerRole: MembershipRole, members: ClubMember[] = [CAPTAIN, MANA
     has_pending_membership_request: false,
     members,
     upcoming_events: [],
+    past_events: [],
   };
 }
 
@@ -92,7 +93,7 @@ describe('ManageMemberScreen for the Captain (M-16, FR-37, FR-38)', () => {
     expect(screen.getByRole('header', { name: 'Manage Ayşe Demir' })).toBeOnTheScreen();
     expect(screen.getByText('Member')).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('link', { name: 'View profile' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'View profile' }));
     expect(onOpenProfile).toHaveBeenCalledWith(AYSE.user_id);
   });
 
