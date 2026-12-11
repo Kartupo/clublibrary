@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { useAccessibilitySetting } from '../hooks/useAccessibilitySetting';
-import { effects, scene, spacing } from '../theme';
+import { effects, fontSize, fontWeight, radii, scene, spacing } from '../theme';
 
 const RADIUS = 22;
 const NATIVE_DRIVER = Platform.OS !== 'web';
@@ -110,12 +110,12 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '10deg' }],
     paddingHorizontal: 9,
     paddingVertical: 5,
-    borderRadius: 9,
+    borderRadius: radii.chip,
     overflow: 'hidden',
     backgroundColor: effects.dotColor,
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
+    color: scene.text,
+    fontSize: fontSize.caption,
+    fontWeight: fontWeight.heavy,
     letterSpacing: 0.44,
     boxShadow: '0px 5px 12px rgba(0, 0, 0, 0.18)',
   },

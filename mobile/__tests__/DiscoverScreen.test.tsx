@@ -118,6 +118,10 @@ async function renderDiscover(overrides?: Partial<{ onSessionEnded: jest.Mock; o
   return { onSessionEnded, onOpenClub };
 }
 
+// The Like button of a post by ITU Robotics Team, as the Home feed's PostCard names it (with the count after)
+const LIKE = /^Like post by ITU Robotics Team\./;
+const UNLIKE = /^Unlike post by ITU Robotics Team\./;
+
 describe('DiscoverScreen (M-09, WBS-18.2, FR-75..79)', () => {
   it('loads approved clubs, filters by search and category, and toggles Follow inline', async () => {
     fetchMock
@@ -204,9 +208,9 @@ describe('DiscoverScreen (M-09, WBS-18.2, FR-75..79)', () => {
     expect(screen.getByText('64')).toBeOnTheScreen();
 
     // Like post inline
-    await fireEvent.press(screen.getByRole('button', { name: 'Like post by ITU Robotics Team' }));
+    await fireEvent.press(screen.getByRole('button', { name: LIKE }));
     expect(await screen.findByText('65')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: UNLIKE })).toBeOnTheScreen();
   });
 
   it('shows a resettable empty state when filters match nothing, and ends session on 401', async () => {
@@ -440,13 +444,13 @@ describe('DiscoverScreen touch targets and states (NFR-13)', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
     await screen.findByText('Open day photos');
 
-    const like = screen.getByRole('button', { name: 'Like post by ITU Robotics Team' });
+    const like = screen.getByRole('button', { name: LIKE });
     expectTouchTarget(like);
     expect(like).not.toBeSelected();
     expect(like).toBeEnabled();
     expect(within(like).getByText('64')).toHaveStyle({ color: colors.text });
 
-    const unlike = screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team' });
+    const unlike = screen.getByRole('button', { name: UNLIKE });
     expectTouchTarget(unlike);
     expect(unlike).toBeSelected();
     expect(within(unlike).getByText('12')).toBeOnTheScreen();
@@ -460,15 +464,12 @@ describe('DiscoverScreen touch targets and states (NFR-13)', () => {
     await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
     await screen.findByText('Rover passed its outdoor test!');
 
-    const unlike = screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team' });
-    const accentFills = unlike.queryAll(
-      (node) => node.type === 'View' && styleOf(node).backgroundColor === colors.accent,
-    );
-    expect(accentFills).toHaveLength(1);
+    const unlike = screen.getByRole('button', { name: UNLIKE });
+    // The pill itself is the accent fill (the Home feed's PostCard)
+    expect(styleOf(unlike).backgroundColor).toBe(colors.accent);
     // The count is white, and it is drawn inside the accent pill
     const count = within(unlike).getByText('64');
     expect(count).toHaveStyle({ color: colors.onPrimary });
-    expect(within(accentFills[0]).getByText('64')).toBe(count);
     // Nothing in the button is written in the accent colour: neither the count nor the heart icon
     expect(unlike.queryAll((node) => styleOf(node).color === colors.accent)).toHaveLength(0);
     const texts = within(unlike).getAllByText(/./, { includeHiddenElements: true });
@@ -482,25 +483,25 @@ describe('DiscoverScreen touch targets and states (NFR-13)', () => {
     await screen.findByText('İTÜ Yapay Zeka Kulübü');
     await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
     await screen.findByText('Rover passed its outdoor test!');
-    const accentFillsIn = (button: TestInstance) =>
-      button.queryAll((node) => node.type === 'View' && styleOf(node).backgroundColor === colors.accent);
-    expect(accentFillsIn(screen.getByRole('button', { name: 'Like post by ITU Robotics Team' }))).toHaveLength(0);
+    // The pill itself is the accent fill (the Home feed's PostCard)
+    const isAccentFill = (button: TestInstance) => styleOf(button).backgroundColor === colors.accent;
+    expect(isAccentFill(screen.getByRole('button', { name: LIKE }))).toBe(false);
 
     fetchMock.mockResolvedValueOnce(jsonResponse(201, { post_id: 201, liked: true, like_count: 65 }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Like post by ITU Robotics Team' }));
+    await fireEvent.press(screen.getByRole('button', { name: LIKE }));
 
-    const unlike = await screen.findByRole('button', { name: 'Unlike post by ITU Robotics Team' });
+    const unlike = await screen.findByRole('button', { name: UNLIKE });
     expect(unlike).toBeSelected();
     expectTouchTarget(unlike);
-    expect(accentFillsIn(unlike)).toHaveLength(1);
+    expect(isAccentFill(unlike)).toBe(true);
     expect(within(unlike).getByText('65')).toHaveStyle({ color: colors.onPrimary });
 
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { post_id: 201, liked: false, like_count: 64 }));
     await fireEvent.press(unlike);
 
-    const like = await screen.findByRole('button', { name: 'Like post by ITU Robotics Team' });
+    const like = await screen.findByRole('button', { name: LIKE });
     expect(like).not.toBeSelected();
-    expect(accentFillsIn(like)).toHaveLength(0);
+    expect(isAccentFill(like)).toBe(false);
     expect(within(like).getByText('64')).toHaveStyle({ color: colors.text });
   });
 });

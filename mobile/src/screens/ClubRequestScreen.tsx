@@ -22,7 +22,7 @@ import { useAction } from '../hooks/useAction';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { pickDocument } from '../pickers';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
 
 type Props = {
   onSent: () => void;
@@ -186,11 +186,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.xs },
-  intro: { fontSize: 15, lineHeight: 22, color: colors.muted, marginBottom: spacing.sm },
+  intro: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, marginBottom: spacing.sm },
   multiline: { minHeight: 120, paddingTop: 12 },
   file: { gap: 4, marginBottom: spacing.md, alignItems: 'flex-start' },
-  label: { fontSize: 14, fontWeight: '500', color: colors.text },
-  fileName: { fontSize: 16, color: colors.text },
-  hint: { fontSize: 12, color: colors.muted },
-  error: { fontSize: 13, color: colors.error },
+  label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
+  fileName: { fontSize: fontSize.body, color: colors.text },
+  hint: { fontSize: fontSize.caption, color: colors.muted },
+  error: { fontSize: fontSize.small, color: colors.error },
 });

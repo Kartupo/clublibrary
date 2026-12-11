@@ -9,7 +9,7 @@ import { Button, TextField, TextLink } from '../components/ui';
 import WelcomeScene from '../components/WelcomeScene';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { scene, spacing } from '../theme';
+import { fontSize, fontWeight, scene, spacing } from '../theme';
 
 type Props = {
   onHaveToken: () => void;
@@ -136,11 +136,11 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: spacing.md },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, color: scene.text },
-  subtitle: { fontSize: 15, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
-  formError: { color: scene.error, fontSize: 14, marginBottom: 12, ...textShadow },
-  sentMessage: { color: scene.success, fontSize: 16, lineHeight: 22, marginBottom: 12, ...textShadow },
-  sentHint: { color: scene.textMuted, fontSize: 15, lineHeight: 22, marginBottom: 20, ...textShadow },
+  title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: scene.text },
+  subtitle: { fontSize: fontSize.subtitle, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
+  formError: { color: scene.error, fontSize: fontSize.label, marginBottom: 12, ...textShadow },
+  sentMessage: { color: scene.success, fontSize: fontSize.body, lineHeight: 22, marginBottom: 12, ...textShadow },
+  sentHint: { color: scene.textMuted, fontSize: fontSize.subtitle, lineHeight: 22, marginBottom: 20, ...textShadow },
   // Each link is 48 px tall to touch, so the links need no gap between them
   links: { alignItems: 'flex-start', marginTop: spacing.xs },
 });

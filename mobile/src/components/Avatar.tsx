@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, StyleSheet, Text, View, type ImageStyle, type StyleProp } from 'react-native';
 
 import { initials } from '../display';
-import { colors, effects } from '../theme';
+import { colors, effects, fontWeight } from '../theme';
 
 type Props = {
   name: string;
@@ -50,5 +50,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     backgroundImage: effects.avatarGradient,
   },
-  initials: { color: colors.onPrimary, fontWeight: '700' },
+  initials: { color: colors.onPrimary, fontWeight: fontWeight.bold },
 });

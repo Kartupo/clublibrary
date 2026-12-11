@@ -5,12 +5,16 @@ import { ApiError } from '../api/client';
 import { fetchFeed, type Post } from '../api/posts';
 import { fetchMyClubs } from '../api/users';
 import { EmptyState } from '../components/Feedback';
+import { Logo } from '../components/Logo';
+import { FadeIn } from '../components/Motion';
 import PostCard from '../components/PostCard';
+import { PostCardSkeleton, Skeleton } from '../components/Skeleton';
+import TabHeader, { HeaderButton, TabPage } from '../components/TabHeader';
 import { Button } from '../components/ui';
 import { usePagedList } from '../hooks/usePagedList';
 import { SESSION_ENDED } from '../hooks/useRemoteData';
 import { usePostDeleted } from '../postEvents';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, spacing } from '../theme';
 
 type Props = {
   onSessionEnded: (message: string) => void;
@@ -105,64 +109,72 @@ export default function HomeFeedScreen({
     </View>
   ) : null;
 
-  return (
-    <FlatList
-      style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + bottomInset }]}
-      scrollIndicatorInsets={{ bottom: bottomInset }}
-      data={feed.items}
-      keyExtractor={(post) => String(post.id)}
-      renderItem={({ item }) => (
-        <PostCard post={item} onOpen={onOpenPost} onOpenClub={onOpenClub} onSessionEnded={onSessionEnded} onLikeChange={updateLike} canLike={!isAdmin} />
-      )}
-      ItemSeparatorComponent={Separator}
-      onEndReached={feed.loadNext}
-      onEndReachedThreshold={0.6}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.primary} colors={[colors.primary]} />
-      }
-      ListHeaderComponent={
-        <>
-          {canPost ? (
-            <View style={styles.header}>
-              <Button title="New post" variant="outline" icon="edit-3" onPress={onNewPost} />
-            </View>
-          ) : null}
-          {errorOnTop ? errorView : null}
-        </>
-      }
-      ListEmptyComponent={
-        firstLoad ? (
-          <View style={styles.center} accessible accessibilityLabel="Loading your feed" accessibilityState={{ busy: true }}>
-            <ActivityIndicator color={colors.primary} />
-          </View>
-        ) : empty ? (
-          <EmptyState
-            icon="home"
-            title="Your feed is empty"
-            message={
-              isAdmin
-                ? 'Posts of the clubs you follow show up here, newest first.'
-                : 'Join or follow clubs and project teams to see their posts here, newest first.'
-            }
-            actionLabel="Discover clubs"
-            onAction={onDiscover}
-          />
-        ) : undefined
-      }
-      ListFooterComponent={
-        feed.error ? (
-          errorOnTop ? undefined : (errorView ?? undefined)
-        ) : feed.loading && feed.loaded && !refreshing ? (
-          // Also shown while page 1 reloads quietly, so it does not say "more"
-          <View style={styles.footer} accessible accessibilityLabel="Loading posts" accessibilityState={{ busy: true }}>
-            <ActivityIndicator color={colors.primary} />
-          </View>
-        ) : feed.loaded && !feed.hasNext && feed.items.length > 0 ? (
-          <Text style={styles.end}>You are all caught up.</Text>
-        ) : undefined
-      }
+  // The tab's banner: the logo, and for the Captain and Managers of a club a "New post" button
+  // drawn as a plus and a pencil on terracotta (FR-63); screen readers still hear "New post"
+  const header = (
+    <TabHeader
+      title="Home"
+      titleNode={<Logo size={30} tone="dark" />}
+      subtitle="Posts from your clubs"
+      right={canPost ? <HeaderButton label="New post" icon={['plus', 'edit-3']} tone="accent" onPress={onNewPost} /> : undefined}
     />
+  );
+
+  return (
+    <TabPage header={header}>
+      <FlatList
+        style={styles.screen}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.lg + bottomInset }]}
+        scrollIndicatorInsets={{ bottom: bottomInset }}
+        data={feed.items}
+        keyExtractor={(post) => String(post.id)}
+        // Each post fades in when it first appears: after the skeleton, and when more load
+        renderItem={({ item }) => (
+          <FadeIn>
+            <PostCard post={item} onOpen={onOpenPost} onOpenClub={onOpenClub} onSessionEnded={onSessionEnded} onLikeChange={updateLike} canLike={!isAdmin} />
+          </FadeIn>
+        )}
+        ItemSeparatorComponent={Separator}
+        onEndReached={feed.loadNext}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+        }
+        ListHeaderComponent={errorOnTop && errorView ? errorView : undefined}
+        ListEmptyComponent={
+          firstLoad ? (
+            <Skeleton label="Loading your feed">
+              <PostCardSkeleton />
+              <PostCardSkeleton />
+            </Skeleton>
+          ) : empty ? (
+            <EmptyState
+              icon="home"
+              title="Your feed is empty"
+              message={
+                isAdmin
+                  ? 'Posts of the clubs you follow show up here, newest first.'
+                  : 'Join or follow clubs and project teams to see their posts here, newest first.'
+              }
+              actionLabel="Discover clubs"
+              onAction={onDiscover}
+            />
+          ) : undefined
+        }
+        ListFooterComponent={
+          feed.error ? (
+            errorOnTop ? undefined : (errorView ?? undefined)
+          ) : feed.loading && feed.loaded && !refreshing ? (
+            // Also shown while page 1 reloads quietly, so it does not say "more"
+            <View style={styles.footer} accessible accessibilityLabel="Loading posts" accessibilityState={{ busy: true }}>
+              <ActivityIndicator color={colors.primary} />
+            </View>
+          ) : feed.loaded && !feed.hasNext && feed.items.length > 0 ? (
+            <Text style={styles.end}>You are all caught up.</Text>
+          ) : undefined
+        }
+      />
+    </TabPage>
   );
 }
 
@@ -173,10 +185,9 @@ function Separator() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md },
-  header: { marginBottom: spacing.md },
   separator: { height: spacing.md },
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   footer: { paddingVertical: spacing.lg },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
-  end: { fontSize: 14, color: colors.muted, textAlign: 'center', paddingVertical: spacing.lg },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  end: { fontSize: fontSize.label, color: colors.muted, textAlign: 'center', paddingVertical: spacing.lg },
 });

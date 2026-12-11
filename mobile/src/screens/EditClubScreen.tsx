@@ -22,7 +22,7 @@ import { useAction } from '../hooks/useAction';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { pickImage } from '../pickers';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   clubId: number;
@@ -184,11 +184,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
-  name: { fontSize: 20, fontWeight: '800', color: colors.text },
+  name: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
   logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginVertical: spacing.sm },
-  logo: { width: 88, height: 88, borderRadius: 24, backgroundColor: colors.wash },
+  logo: { width: 88, height: 88, borderRadius: radii.large, backgroundColor: colors.wash },
   logoActions: { flex: 1, alignItems: 'flex-start' },
-  hint: { fontSize: 12, color: colors.muted },
+  hint: { fontSize: fontSize.caption, color: colors.muted },
   multiline: { minHeight: 140, paddingTop: 12 },
-  error: { fontSize: 14, color: colors.error },
+  error: { fontSize: fontSize.label, color: colors.error },
 });

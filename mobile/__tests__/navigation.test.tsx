@@ -35,6 +35,7 @@ const PROFILE: UserProfile = {
   study_year: 3,
   interests: 'AI, robotics',
   photo_url: null,
+  club_visibility: 'clubs_and_roles',
   created_at: '2026-10-15T10:00:00Z',
 };
 const NO_CLUBS: MyClubs = { memberships: [], following: [], pending_requests: [] };
@@ -471,6 +472,8 @@ describe('editing profile and viewing user profiles (WBS-5.2, FR-21, FR-22)', ()
         interests: 'Music',
         photo_url: null,
         is_own_profile: false,
+        clubs: [],
+        clubs_hidden: false,
       },
     });
     routes['GET /users/7'] = ok({
@@ -482,6 +485,8 @@ describe('editing profile and viewing user profiles (WBS-5.2, FR-21, FR-22)', ()
         interests: 'AI',
         photo_url: null,
         is_own_profile: true,
+        clubs: [],
+        clubs_hidden: false,
       },
     });
     routes['GET /users/me'] = ok({ user: PROFILE });

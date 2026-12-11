@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
-import { fetchMyClubs, fetchMyProfile, type ClubCard, type MyClubs, type UserProfile } from '../api/users';
+import {
+  CLUB_VISIBILITY_LABEL,
+  fetchMyClubs,
+  fetchMyProfile,
+  type ClubVisibility,
+  type MyClubs,
+  type UserProfile,
+} from '../api/users';
 import { ClubBadge, ClubRing } from '../components/ClubBadge';
-import DotBand from '../components/DotBand';
+import { FadeIn } from '../components/Motion';
+import { ProfileClubCard } from '../components/ProfileClubCard';
 import { ProfileCardSkeleton, ProfileHeaderCard } from '../components/ProfileHeaderCard';
 import { Button, DecorativeIcon } from '../components/ui';
-import { CATEGORY, KIND, ROLE, yearOf, type MembershipRole } from '../display';
-import { colors, contentMaxWidth, effects, iconSize, spacing } from '../theme';
+import { CATEGORY } from '../display';
+import { colors, contentMaxWidth, effects, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
 
 type Props = {
   onLogout: () => Promise<void>;
@@ -139,7 +147,7 @@ export default function ProfileScreen({
           <Button title="Try again" variant="outline" icon="refresh-cw" onPress={handleRetry} />
         </View>
       ) : (
-        <>
+        <FadeIn style={styles.fadeGroup}>
           {state.refreshError ? (
             <Text style={styles.error} accessibilityLiveRegion="polite">
               {state.refreshError}
@@ -161,6 +169,7 @@ export default function ProfileScreen({
 
           <MyClubsSection
             memberships={state.clubs.memberships}
+            clubVisibility={state.profile.club_visibility}
             onOpenClub={onOpenClub}
             onExploreClubs={onExploreClubs}
           />
@@ -175,7 +184,7 @@ export default function ProfileScreen({
           {state.clubs.pending_requests.length > 0 ? (
             <WaitingSection requests={state.clubs.pending_requests} onOpenClub={onOpenClub} />
           ) : null}
-        </>
+        </FadeIn>
       )}
 
       {/* Log out sits apart from the other actions so it is not pressed by mistake */}
@@ -188,14 +197,18 @@ export default function ProfileScreen({
 
 function MyClubsSection({
   memberships,
+  clubVisibility,
   onOpenClub,
   onExploreClubs,
 }: {
   memberships: MyClubs['memberships'];
+  clubVisibility: ClubVisibility;
   onOpenClub?: (clubId: number) => void;
   onExploreClubs?: () => void;
 }) {
   const exploreLabel = memberships.length === 0 ? 'You are not in a club yet.' : 'Find a club to join';
+  // What other students see of these clubs (T-05); an unknown value shows no line rather than a guess
+  const visibilityLabel = CLUB_VISIBILITY_LABEL[clubVisibility] as string | undefined;
 
   return (
     <View style={styles.section}>
@@ -207,7 +220,7 @@ function MyClubsSection({
       </View>
 
       {memberships.map(({ club, role, joined_at }) => (
-        <MembershipCard key={club.id} club={club} role={role} joinedAt={joined_at} onOpenClub={onOpenClub} />
+        <ProfileClubCard key={club.id} club={club} role={role} joinedAt={joined_at} onOpenClub={onOpenClub} />
       ))}
 
       <Pressable
@@ -221,58 +234,9 @@ function MyClubsSection({
         <Text style={styles.exploreTitle}>{exploreLabel}</Text>
         <Text style={styles.exploreSub}>{onExploreClubs ? 'Explore clubs in Discover' : 'Explore clubs is coming soon'}</Text>
       </Pressable>
+
+      {visibilityLabel ? <Text style={styles.visibilityNote}>{`Visible to others: ${visibilityLabel}`}</Text> : null}
     </View>
-  );
-}
-
-function MembershipCard({
-  club,
-  role,
-  joinedAt,
-  onOpenClub,
-}: {
-  club: ClubCard;
-  role: MembershipRole;
-  joinedAt: string | null;
-  onOpenClub?: (clubId: number) => void;
-}) {
-  const [brokenLogo, setBrokenLogo] = useState<string | null>(null);
-  const since = yearOf(joinedAt);
-  const category = CATEGORY[club.category] ?? CATEGORY.other;
-  const roleInfo = ROLE[role];
-  const meta = `${KIND[club.kind]}, ${category.label}${since ? `, since ${since}` : ''}`;
-
-  return (
-    <Pressable
-      accessibilityRole={onOpenClub ? 'button' : undefined}
-      accessibilityLabel={onOpenClub ? `${club.name}, ${roleInfo.label}` : undefined}
-      disabled={!onOpenClub}
-      onPress={() => onOpenClub?.(club.id)}
-      style={({ pressed }) => [styles.clubCard, pressed && onOpenClub && styles.pressed]}
-    >
-      <View style={[styles.clubBanner, { backgroundColor: `${category.color}1F` }]}>
-        {club.logo_url && club.logo_url !== brokenLogo ? (
-          <Image
-            source={{ uri: club.logo_url }}
-            style={styles.clubBannerImage}
-            resizeMode="cover"
-            onError={() => setBrokenLogo(club.logo_url)}
-            accessible={false}
-            aria-hidden
-          />
-        ) : (
-          <DotBand height={104} color={category.color} />
-        )}
-        <Text style={[styles.roleBadge, { backgroundColor: roleInfo.color }]}>{roleInfo.label}</Text>
-      </View>
-
-      <ClubBadge club={club} size={44} style={styles.clubCardBadge} />
-
-      <View style={styles.clubCardBody}>
-        <Text style={styles.clubName}>{club.name}</Text>
-        <Text style={styles.clubMeta}>{meta}</Text>
-      </View>
-    </Pressable>
   );
 }
 
@@ -392,43 +356,17 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.lg,
   },
+  // Fades the profile in as one block after its skeleton, keeping the gap of `content`
+  fadeGroup: { gap: spacing.lg },
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 10 },
-  sectionTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.4, color: colors.text },
-  sectionHint: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  clubCard: {
-    overflow: 'hidden',
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    boxShadow: effects.cardShadow,
-  },
-  clubBanner: { height: 104, position: 'relative' },
-  clubBannerImage: { width: '100%', height: '100%' },
-  roleBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 8,
-    overflow: 'hidden',
-    color: colors.onPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  clubCardBadge: {
-    marginTop: -22,
-    marginLeft: 16,
-    borderWidth: 3,
-    borderColor: colors.surface,
-  },
-  clubCardBody: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16 },
-  clubName: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, color: colors.text },
-  clubMeta: { marginTop: 2, fontSize: 13, color: colors.muted },
+  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
+  sectionHint: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.muted },
+  visibilityNote: { fontSize: fontSize.small, color: colors.muted },
   dashedCard: {
-    borderRadius: 18,
+    borderRadius: radii.card,
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: colors.hairline,
@@ -440,10 +378,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 4,
   },
-  exploreTitle: { marginTop: 2, fontSize: 14, fontWeight: '700', color: colors.muted, textAlign: 'center' },
-  exploreSub: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+  exploreTitle: { marginTop: 2, fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.muted, textAlign: 'center' },
+  exploreSub: { fontSize: fontSize.small, color: colors.muted, textAlign: 'center' },
   followingCard: {
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     padding: 18,
     boxShadow: effects.cardShadow,
@@ -452,12 +390,12 @@ const styles = StyleSheet.create({
   ringStack: { flexDirection: 'row', alignItems: 'center' },
   ringOverlap: { marginLeft: -14 },
   followingSummary: { flex: 1, minWidth: 140 },
-  cardHeading: { fontSize: 17, fontWeight: '700', color: colors.text },
-  mutedBody: { marginTop: 2, fontSize: 13.5, lineHeight: 19, color: colors.muted },
+  cardHeading: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text },
+  mutedBody: { marginTop: 2, fontSize: fontSize.small, lineHeight: 19, color: colors.muted },
   toggleButton: {
     minHeight: 48,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: radii.control,
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
@@ -465,7 +403,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   togglePressed: { backgroundColor: colors.wash },
-  toggleText: { fontSize: 14, fontWeight: '700', color: colors.text },
+  toggleText: { fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.text },
   followingList: { marginTop: 14 },
   followingRow: {
     flexDirection: 'row',
@@ -475,14 +413,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
-  followingClubName: { flex: 1, fontSize: 15, fontWeight: '600', color: colors.text },
-  followingCategory: { fontSize: 12.5, color: colors.muted },
-  waitingHeading: { fontSize: 15, fontWeight: '700', color: colors.muted, marginBottom: 12 },
+  followingClubName: { flex: 1, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
+  followingCategory: { fontSize: fontSize.small, color: colors.muted },
+  waitingHeading: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.muted, marginBottom: 12 },
   waitingList: { gap: 14 },
   waitingRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   dimmedRing: { opacity: 0.6 },
   waitingText: { flex: 1 },
-  waitingClubName: { fontSize: 15, fontWeight: '700', color: colors.text },
+  waitingClubName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
   pressed: { opacity: 0.78 },
   accountSection: {
     marginTop: spacing.xs,

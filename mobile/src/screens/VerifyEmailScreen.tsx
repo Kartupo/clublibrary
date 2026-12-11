@@ -9,7 +9,7 @@ import { Button, TextLink } from '../components/ui';
 import WelcomeScene from '../components/WelcomeScene';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { scene, spacing } from '../theme';
+import { fontSize, fontWeight, scene, spacing } from '../theme';
 
 const RESEND_COOLDOWN_SECONDS = 30; // FR-11
 
@@ -128,11 +128,11 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: scene.background },
   content: { flexGrow: 1, paddingHorizontal: spacing.md },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, color: scene.text, marginBottom: 8 },
-  body: { fontSize: 15, lineHeight: 22, color: scene.textMuted, marginBottom: 20, ...textShadow },
-  email: { color: scene.text, fontWeight: '600' },
-  success: { color: scene.success, fontSize: 15, lineHeight: 21, marginBottom: 12, ...textShadow },
-  error: { color: scene.error, fontSize: 14, marginBottom: 12, ...textShadow },
+  title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: scene.text, marginBottom: 8 },
+  body: { fontSize: fontSize.subtitle, lineHeight: 22, color: scene.textMuted, marginBottom: 20, ...textShadow },
+  email: { color: scene.text, fontWeight: fontWeight.semibold },
+  success: { color: scene.success, fontSize: fontSize.subtitle, lineHeight: 21, marginBottom: 12, ...textShadow },
+  error: { color: scene.error, fontSize: fontSize.label, marginBottom: 12, ...textShadow },
   // Each link is 48 px tall to touch, so the links need no gap between them
   links: { alignItems: 'flex-start', marginTop: spacing.xs },
 });

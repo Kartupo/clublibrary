@@ -3,6 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import TabHeader, { HeaderButton, TabPage } from '../src/components/TabHeader';
+import { colors } from '../src/theme';
 
 // The teal header of the tabs, the club page and other people's profiles
 
@@ -94,6 +95,29 @@ describe('HeaderButton', () => {
   it('shows visible text when it has a title', async () => {
     await render(<HeaderButton title="Today" label="Go to today" onPress={jest.fn()} />);
     expect(within(screen.getByRole('button', { name: 'Go to today' })).getByText('Today')).toBeOnTheScreen();
+  });
+
+  it('draws several symbols side by side in a pill, named only by its label (Home\'s New post)', async () => {
+    const onPress = jest.fn();
+    await render(<HeaderButton icon={['plus', 'edit-3']} label="New post" onPress={onPress} />);
+    const button = screen.getByRole('button', { name: 'New post' });
+
+    // Two symbols are drawn, but screen readers hear only the label
+    expect(within(button).getAllByText(/./, { includeHiddenElements: true })).toHaveLength(2);
+    expect(within(button).queryAllByText(/./)).toHaveLength(0);
+    expect(styleOf(button).paddingHorizontal).toBeGreaterThan(0);
+
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills an accent button with terracotta and draws its symbols white: accent is never a text colour', async () => {
+    await render(<HeaderButton icon={['plus', 'edit-3']} label="New post" tone="accent" onPress={jest.fn()} />);
+    const button = screen.getByRole('button', { name: 'New post' });
+
+    expect(styleOf(button).backgroundColor).toBe(colors.accent);
+    const symbols = within(button).getAllByText(/./, { includeHiddenElements: true });
+    symbols.forEach((symbol) => expect(symbol).toHaveStyle({ color: colors.onPrimary }));
   });
 });
 

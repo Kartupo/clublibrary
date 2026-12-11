@@ -1,9 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { EventType } from '../api/discover';
 import { eventDateBadge, EVENT_TYPE, formatEventSchedule } from '../display';
-import { colors, spacing } from '../theme';
+import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import { Badge } from './Badges';
+import { usePressScale } from './Motion';
 import { DecorativeIcon } from './ui';
 
 export type EventRowData = {
@@ -23,7 +25,8 @@ type Props = {
   clubName?: string;
   // FR-61: the user answered going
   going?: boolean;
-  onPress?: () => void;
+  // Gets the event's id, so a list can pass one handler to every row
+  onPress?: (eventId: number) => void;
   // false for a Platform Administrator, who cannot join clubs (FR-40): the teaser says why
   // the details are hidden instead of inviting them to join
   viewerCanJoin?: boolean;
@@ -31,11 +34,15 @@ type Props = {
 
 // One upcoming event: date badge, title, type, time and place. A member-only event seen by
 // a non-member is only a teaser: title, type and start, with no place or details (FR-55).
-export default function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Props) {
+// Memoised, so a long calendar does not redraw every row when one thing on the screen changes.
+export default memo(EventRow);
+
+function EventRow({ event, clubName, going, onPress, viewerCanJoin = true }: Props) {
   const badge = eventDateBadge(event.starts_at);
   const schedule = formatEventSchedule(event.starts_at, event.is_teaser ? null : event.ends_at);
   const membersOnly = event.visibility === 'members';
   const teaser = Boolean(event.is_teaser);
+  const press = usePressScale();
 
   const content = (
     <>
@@ -80,14 +87,17 @@ export default function EventRow({ event, clubName, going, onPress, viewerCanJoi
 
   if (onPress && !teaser) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityHint="Opens the event"
-        onPress={onPress}
-        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-      >
-        {content}
-      </Pressable>
+      <Animated.View style={press.style}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint="Opens the event"
+          onPress={() => onPress(event.id)}
+          {...press.handlers}
+          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+        >
+          {content}
+        </Pressable>
+      </Animated.View>
     );
   }
   return <View style={[styles.row, teaser && styles.teaser]}>{content}</View>;
@@ -99,7 +109,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 12,
-    borderRadius: 14,
+    borderRadius: radii.row,
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
@@ -112,18 +122,18 @@ const styles = StyleSheet.create({
   date: {
     width: 52,
     paddingVertical: 6,
-    borderRadius: 12,
+    borderRadius: radii.control,
     alignItems: 'center',
     backgroundColor: colors.wash,
   },
   dateGoing: { backgroundColor: colors.accent },
   dateGoingText: { color: colors.onPrimary },
-  day: { fontSize: 20, fontWeight: '800', color: colors.text },
-  month: { fontSize: 12, fontWeight: '700', color: colors.text, textTransform: 'uppercase' },
+  day: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
+  month: { fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.text, textTransform: 'uppercase' },
   body: { flex: 1, gap: 2 },
-  title: { fontSize: 16, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 14, color: colors.muted },
+  title: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  meta: { fontSize: fontSize.label, color: colors.muted },
   place: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   badges: { flexDirection: 'row', gap: spacing.xs, marginTop: 4 },
-  teaserNote: { fontSize: 14, color: colors.muted, marginTop: 2 },
+  teaserNote: { fontSize: fontSize.label, color: colors.muted, marginTop: 2 },
 });

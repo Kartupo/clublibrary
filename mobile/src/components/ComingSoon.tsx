@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, contentMaxWidth, fontSize, iconSize, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
 import { DecorativeIcon, type FeatherIconName } from './ui';
 
 type Props = {
@@ -47,19 +47,19 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: colors.hairline,
-    borderRadius: 18,
+    borderRadius: radii.card,
   },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  message: { fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center' },
+  title: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text, textAlign: 'center' },
+  message: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, textAlign: 'center' },
   soon: {
     marginTop: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: 6,
+    borderRadius: radii.chip,
     overflow: 'hidden',
     backgroundColor: colors.wash,
     color: colors.text,
     fontSize: fontSize.caption,
-    fontWeight: '600',
+    fontWeight: fontWeight.semibold,
   },
 });

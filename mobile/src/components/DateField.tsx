@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { dayKey, formatDayHeading, keyToDate, spokenDay } from '../display';
-import { colors, radius, spacing } from '../theme';
+import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import MonthCalendar from './MonthCalendar';
 import { Button, DecorativeIcon } from './ui';
 
@@ -71,7 +71,7 @@ export default function DateField({ label, value, onChange, minKey, error }: Pro
 
 const styles = StyleSheet.create({
   field: { marginBottom: 14, gap: 6 },
-  label: { fontSize: 14, fontWeight: '500', color: colors.text },
+  label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
   input: {
     minHeight: 48,
     flexDirection: 'row',
@@ -80,13 +80,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius,
+    borderRadius: radii.md,
     backgroundColor: colors.surface,
   },
   inputError: { borderColor: colors.error },
-  value: { fontSize: 16, color: colors.text },
-  placeholder: { fontSize: 16, color: colors.muted },
-  error: { color: colors.error, fontSize: 13 },
+  value: { fontSize: fontSize.body, color: colors.text },
+  placeholder: { fontSize: fontSize.body, color: colors.muted },
+  error: { color: colors.error, fontSize: fontSize.small },
   pressed: { opacity: 0.75 },
   backdrop: { flex: 1, justifyContent: 'center', padding: spacing.md, backgroundColor: 'rgba(15, 42, 40, 0.55)' },
   sheet: {
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: spacing.sm,
     padding: spacing.md,
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
   },
 });

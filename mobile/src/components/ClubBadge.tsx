@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View, type ImageStyle, type StyleProp, type Vi
 
 import type { ClubCard } from '../api/users';
 import { CATEGORY, clubInitials } from '../display';
-import { colors, effects } from '../theme';
+import { colors, effects, fontWeight } from '../theme';
 
 type BadgeProps = {
   club: ClubCard;
@@ -81,7 +81,7 @@ export function ClubRing({ club, size, style }: { club: ClubCard; size: number; 
 const styles = StyleSheet.create({
   logo: { backgroundColor: colors.surface },
   fallback: { alignItems: 'center', justifyContent: 'center' },
-  initials: { color: colors.onPrimary, fontWeight: '700' },
+  initials: { color: colors.onPrimary, fontWeight: fontWeight.bold },
   ring: {
     alignItems: 'center',
     justifyContent: 'center',

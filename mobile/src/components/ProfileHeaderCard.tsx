@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { interestList, studyYearLabel } from '../display';
-import { colors, effects, spacing } from '../theme';
+import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 import Avatar from './Avatar';
 import DotBand from './DotBand';
+import { Bone, Skeleton } from './Skeleton';
 
 export type ProfilePerson = {
   name: string;
@@ -66,7 +67,8 @@ export function ProfileHeaderCard({ person, action, stats }: Props) {
   );
 }
 
-// Placeholder card shown while a profile loads so layout does not jump on arrival
+// Placeholder card shown while a profile loads so layout does not jump on arrival. Its shapes
+// pulse like the other skeletons (components/Skeleton).
 export function ProfileCardSkeleton({
   label = 'Loading your profile',
   showStats = true,
@@ -75,19 +77,21 @@ export function ProfileCardSkeleton({
   showStats?: boolean;
 }) {
   return (
-    <View style={styles.card} accessible accessibilityLabel={label} accessibilityState={{ busy: true }}>
-      <DotBand height={92} />
-      <View style={[styles.avatar, styles.skeletonAvatar]} />
-      <View style={[styles.skeletonLine, styles.skeletonName]} />
-      <View style={[styles.skeletonLine, styles.skeletonDetails]} />
-      {showStats ? (
-        <View style={styles.stats}>
-          <View style={[styles.skeletonLine, styles.skeletonStat]} />
-          <View style={[styles.skeletonLine, styles.skeletonStat]} />
-          <View style={[styles.skeletonLine, styles.skeletonStat]} />
-        </View>
-      ) : null}
-    </View>
+    <Skeleton label={label}>
+      <View style={styles.card}>
+        <DotBand height={92} />
+        <Bone width={AVATAR_SIZE} height={AVATAR_SIZE} radius={radii.pill} style={styles.avatar} />
+        <Bone width="60%" height={28} style={styles.skeletonName} />
+        <Bone width="45%" height={16} style={styles.skeletonDetails} />
+        {showStats ? (
+          <View style={styles.stats}>
+            <Bone width={56} height={36} />
+            <Bone width={56} height={36} />
+            <Bone width={56} height={36} />
+          </View>
+        ) : null}
+      </View>
+    </Skeleton>
   );
 }
 
@@ -97,7 +101,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingTop: 40,
     paddingBottom: spacing.lg,
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     boxShadow: effects.cardShadow,
   },
@@ -116,37 +120,29 @@ const styles = StyleSheet.create({
   },
   name: {
     marginTop: spacing.md,
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: fontSize.title,
+    fontWeight: fontWeight.heavy,
     letterSpacing: -0.6,
     color: colors.text,
   },
-  details: { marginTop: spacing.xs, fontSize: 15, color: colors.muted },
+  details: { marginTop: spacing.xs, fontSize: fontSize.subtitle, color: colors.muted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 12 },
   chip: {
     paddingHorizontal: 12,
     paddingVertical: spacing.xs,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.hairline,
     overflow: 'hidden',
     backgroundColor: colors.surface,
     color: colors.text,
-    fontSize: 13,
+    fontSize: fontSize.small,
     lineHeight: 20,
-    fontWeight: '600',
+    fontWeight: fontWeight.semibold,
   },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, marginTop: 20 },
-  statValue: { fontSize: 20, fontWeight: '800', color: colors.text },
-  statLabel: { fontSize: 13, color: colors.muted },
-  skeletonAvatar: {
-    width: AVATAR_SIZE,
-    height: AVATAR_SIZE,
-    borderRadius: AVATAR_SIZE / 2,
-    backgroundColor: colors.wash,
-  },
-  skeletonLine: { borderRadius: 6, backgroundColor: colors.wash },
-  skeletonName: { width: '60%', height: 28, marginTop: spacing.md },
-  skeletonDetails: { width: '45%', height: 16, marginTop: spacing.sm },
-  skeletonStat: { width: 56, height: 36 },
+  statValue: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
+  statLabel: { fontSize: fontSize.small, color: colors.muted },
+  skeletonName: { marginTop: spacing.md },
+  skeletonDetails: { marginTop: spacing.sm },
 });

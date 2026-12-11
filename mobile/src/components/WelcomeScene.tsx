@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 
 import { useAccessibilitySetting } from '../hooks/useAccessibilitySetting';
-import { colors, scene } from '../theme';
+import { colors, fontWeight, radii, scene } from '../theme';
 
 // The moving picture behind the screens before login, like the web's welcome scene
 // (frontend/components/hero-scene.tsx): a slowly turning circle of the palette colours
@@ -29,9 +29,9 @@ type Poster = {
   sticker?: { label: string; color: string };
 };
 
-const TECH = { label: 'TECH', color: '#2F7FA3' };
-const ARTS = { label: 'ARTS', color: '#B4552D' };
-const CAREER = { label: 'CAREER', color: '#8A6A2F' };
+const TECH = { label: 'TECH', color: scene.stickerTech };
+const ARTS = { label: 'ARTS', color: scene.stickerArts };
+const CAREER = { label: 'CAREER', color: scene.stickerCareer };
 
 // The same club photos as the web (frontend/public/events), placed around the edges of
 // a phone screen: the form card covers the middle and the posters pass behind it
@@ -184,13 +184,13 @@ const styles = StyleSheet.create({
   poster: { position: 'absolute', opacity: 0.7 },
   posterFrame: {
     padding: FRAME_PADDING,
-    borderRadius: 12,
+    borderRadius: radii.control,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.16)',
     boxShadow: '0px 12px 30px rgba(0, 0, 0, 0.35)',
   },
-  posterPhoto: { borderRadius: 9 },
+  posterPhoto: { borderRadius: radii.chip },
   // The tilted category label of the feed cards
   posterSticker: {
     position: 'absolute',
@@ -199,11 +199,11 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '10deg' }],
     paddingHorizontal: 6,
     paddingVertical: 3,
-    borderRadius: 6,
+    borderRadius: radii.chip,
     overflow: 'hidden',
-    color: '#FFFFFF',
+    color: scene.text,
     fontSize: 9,
-    fontWeight: '800',
+    fontWeight: fontWeight.heavy,
     letterSpacing: 0.4,
   },
 });

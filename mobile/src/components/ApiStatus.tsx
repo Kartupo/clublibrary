@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { getHealth, USE_MOCK } from '../api/client';
-import { colors, scene } from '../theme';
+import { colors, fontSize, radii, scene } from '../theme';
 
 type Status = 'checking' | 'online' | 'offline' | 'mock';
 
@@ -48,7 +48,7 @@ export default function ApiStatus({ tone = 'light' }: { tone?: 'light' | 'dark' 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  dot: { width: 8, height: 8, borderRadius: 4, marginRight: 8 },
-  text: { fontSize: 13, color: colors.muted },
+  dot: { width: 8, height: 8, borderRadius: radii.pill, marginRight: 8 },
+  text: { fontSize: fontSize.small, color: colors.muted },
   textDark: { color: scene.textMuted },
 });

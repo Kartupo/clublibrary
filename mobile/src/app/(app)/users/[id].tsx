@@ -17,6 +17,7 @@ export default function UserProfileRoute() {
       onOwnProfile={() => router.replace('/profile')}
       onSessionEnded={endSession}
       onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      onOpenClub={(clubId) => router.push(`/clubs/${clubId}`)}
     />
   );
 }

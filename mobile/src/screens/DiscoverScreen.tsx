@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import {
@@ -9,11 +9,9 @@ import {
   followClub,
   hasActiveDiscoverFilters,
   INITIAL_DISCOVER_FILTERS,
-  likePost,
   parseSavedDiscoverFilters,
   serializeDiscoverFilters,
   unfollowClub,
-  unlikePost,
   type ClubCategory,
   type ClubKind,
   type DiscoverClub,
@@ -31,6 +29,9 @@ import DiscoverFilters, {
   DiscoverFilterPanel,
   DiscoverTabBar,
 } from '../components/DiscoverFilters';
+import { FadeIn, usePressScale } from '../components/Motion';
+import PostCard from '../components/PostCard';
+import { ClubCardSkeleton, EventCardSkeleton, PostCardSkeleton, Skeleton } from '../components/Skeleton';
 import TabHeader from '../components/TabHeader';
 import { Button, DecorativeIcon } from '../components/ui';
 import {
@@ -38,12 +39,11 @@ import {
   EVENT_TYPE,
   eventDateBadge,
   formatEventSchedule,
-  formatPostDate,
   KIND,
   ROLE,
   type MembershipRole,
 } from '../display';
-import { categoryColors, colors, contentMaxWidth, effects, iconSize, spacing } from '../theme';
+import { categoryColors, colors, contentMaxWidth, effects, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
 
 type Props = {
   onSessionEnded: (message: string) => void;
@@ -89,6 +89,8 @@ type DiscoverRow =
   | { key: string; kind: 'post'; item: DiscoverPost };
 
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
+// Opening a post is optional on this screen; PostCard always wants a handler
+const doNothing = () => {};
 const GOING_COLOR = categoryColors.sports;
 
 function isMemberRole(role: DiscoverClub['my_role']): role is MembershipRole {
@@ -175,7 +177,6 @@ export default function DiscoverScreen({
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busyClubIds, setBusyClubIds] = useState<Record<number, boolean>>({});
-  const [busyPostIds, setBusyPostIds] = useState<Record<number, boolean>>({});
 
   const mounted = useRef(true);
   const latestRequest = useRef(0);
@@ -419,40 +420,26 @@ export default function DiscoverScreen({
     }
   }
 
-  async function handleToggleLike(post: DiscoverPost) {
-    if (busyPostIds[post.id]) return;
-    setBusyPostIds((current) => ({ ...current, [post.id]: true }));
-    try {
-      const res = post.liked ? await unlikePost(post.id) : await likePost(post.id);
-      if (!mounted.current) return;
-      setState((prev) => {
-        if (prev.status !== 'ready' || prev.tab !== 'posts') return prev;
-        return {
-          ...prev,
-          noticeError: undefined,
-          items: prev.items.map((item) =>
-            item.id === post.id ? { ...item, liked: res.liked, like_count: res.like_count } : item,
-          ),
-        };
-      });
-    } catch (err) {
-      if (!mounted.current) return;
-      if (err instanceof ApiError && err.status === 401) {
-        onSessionEnded(err.message || SESSION_ENDED);
-        return;
-      }
-      const message = readableError(err, 'Could not update like. Try again.');
-      setState((prev) => (prev.status === 'ready' ? { ...prev, noticeError: message } : prev));
-    } finally {
-      if (mounted.current) {
-        setBusyPostIds((current) => {
-          const next = { ...current };
-          delete next[post.id];
-          return next;
-        });
-      }
-    }
-  }
+  // One Follow handler for every club card, the same across renders, so the memoised cards
+  // only redraw when their own item or busy state changes. It calls the latest version.
+  const latestToggleFollow = useRef(handleToggleFollow);
+  useLayoutEffect(() => {
+    latestToggleFollow.current = handleToggleFollow;
+  });
+  const toggleFollow = useCallback((club: DiscoverClub) => void latestToggleFollow.current(club), []);
+
+  // Posts are drawn by the Home feed's PostCard, which likes a post itself (useLike); the
+  // server's answer is kept in the list so a card that scrolls away and back shows it
+  const updatePostLike = useCallback((postId: number, liked: boolean, likeCount: number) => {
+    setState((prev) =>
+      prev.status === 'ready' && prev.tab === 'posts'
+        ? {
+            ...prev,
+            items: prev.items.map((item) => (item.id === postId ? { ...item, liked, like_count: likeCount } : item)),
+          }
+        : prev,
+    );
+  }, []);
 
   const rows: DiscoverRow[] =
     state.status !== 'ready'
@@ -484,14 +471,18 @@ export default function DiscoverScreen({
 
   const emptyOrStatus =
     state.status === 'loading' ? (
-      <View
-        style={styles.statusBox}
-        accessible
-        accessibilityLabel="Loading Discover results"
-        accessibilityState={{ busy: true }}
-      >
-        <ActivityIndicator color={colors.primary} />
-      </View>
+      // Three cards of the chosen tab's kind
+      <Skeleton label="Loading Discover results" style={styles.skeleton}>
+        {[0, 1, 2].map((index) =>
+          filters.tab === 'clubs' ? (
+            <ClubCardSkeleton key={index} />
+          ) : filters.tab === 'events' ? (
+            <EventCardSkeleton key={index} />
+          ) : (
+            <PostCardSkeleton key={index} />
+          ),
+        )}
+      </Skeleton>
     ) : state.status === 'error' ? (
       <View style={styles.statusBox}>
         <Text style={styles.errorText} role="alert" accessibilityLiveRegion="polite">
@@ -544,31 +535,30 @@ export default function DiscoverScreen({
             colors={[colors.primary]}
           />
         }
-        renderItem={({ item: row }) => {
-          if (row.kind === 'club') {
-            return (
+        // Each card fades in when it first appears: after the skeleton, and when more load
+        renderItem={({ item: row }) => (
+          <FadeIn>
+            {row.kind === 'club' ? (
               <DiscoverClubCard
                 club={row.item}
                 busy={Boolean(busyClubIds[row.item.id])}
-                onToggleFollow={() => void handleToggleFollow(row.item)}
+                onToggleFollow={toggleFollow}
                 onOpenClub={onOpenClub}
               />
-            );
-          }
-          if (row.kind === 'event') {
-            return <DiscoverEventCard event={row.item} onOpenEvent={onOpenEvent} onOpenClub={onOpenClub} />;
-          }
-          return (
-            <DiscoverPostCard
-              post={row.item}
-              busy={Boolean(busyPostIds[row.item.id])}
-              canLike={!isAdmin}
-              onToggleLike={() => void handleToggleLike(row.item)}
-              onOpenPost={onOpenPost}
-              onOpenClub={onOpenClub}
-            />
-          );
-        }}
+            ) : row.kind === 'event' ? (
+              <DiscoverEventCard event={row.item} onOpenEvent={onOpenEvent} onOpenClub={onOpenClub} />
+            ) : (
+              <PostCard
+                post={row.item}
+                onOpen={onOpenPost ?? doNothing}
+                onOpenClub={onOpenClub}
+                onSessionEnded={onSessionEnded}
+                onLikeChange={updatePostLike}
+                canLike={!isAdmin}
+              />
+            )}
+          </FadeIn>
+        )}
       />
     </View>
   );
@@ -614,7 +604,10 @@ function EmptyResults({ tab, hasFilters, onReset }: { tab: DiscoverTab; hasFilte
   );
 }
 
-function DiscoverClubCard({
+// The cards are memoised: Discover re-renders on every keystroke, page and follow, and a card
+// only needs to redraw when its own item or busy state changes. Each card shrinks a little
+// while its main area is held; its Follow, Like and host-club buttons keep their own feedback.
+const DiscoverClubCard = memo(function DiscoverClubCard({
   club,
   busy,
   onToggleFollow,
@@ -622,7 +615,7 @@ function DiscoverClubCard({
 }: {
   club: DiscoverClub;
   busy: boolean;
-  onToggleFollow: () => void;
+  onToggleFollow: (club: DiscoverClub) => void;
   onOpenClub?: (clubId: number) => void;
 }) {
   const category = CATEGORY[club.category] ?? CATEGORY.other;
@@ -630,14 +623,16 @@ function DiscoverClubCard({
   const counts = `${club.member_count} ${club.member_count === 1 ? 'member' : 'members'} · ${club.follower_count} ${
     club.follower_count === 1 ? 'follower' : 'followers'
   }`;
+  const press = usePressScale();
 
   return (
-    <View style={styles.card}>
+    <Animated.View style={[styles.card, press.style]}>
       <Pressable
         accessibilityRole={onOpenClub ? 'button' : undefined}
         accessibilityLabel={onOpenClub ? club.name : undefined}
         disabled={!onOpenClub}
         onPress={() => onOpenClub?.(club.id)}
+        {...press.handlers}
         style={({ pressed }) => [styles.clubMain, pressed && onOpenClub && styles.pressed]}
       >
         <View style={styles.clubTopRow}>
@@ -673,7 +668,7 @@ function DiscoverClubCard({
             accessibilityLabel={club.is_following ? `Unfollow ${club.name}` : `Follow ${club.name}`}
             accessibilityState={{ selected: club.is_following, disabled: busy, busy }}
             disabled={busy}
-            onPress={onToggleFollow}
+            onPress={() => onToggleFollow(club)}
             style={({ pressed }) => [styles.touchTarget, pressed && styles.pressed, busy && styles.disabled]}
           >
             <View style={[styles.followPill, club.is_following ? styles.followingPill : styles.followActionPill]}>
@@ -684,11 +679,11 @@ function DiscoverClubCard({
           </Pressable>
         ) : null}
       </View>
-    </View>
+    </Animated.View>
   );
-}
+});
 
-function DiscoverEventCard({
+const DiscoverEventCard = memo(function DiscoverEventCard({
   event,
   onOpenEvent,
   onOpenClub,
@@ -702,14 +697,16 @@ function DiscoverEventCard({
   const typeLabel = EVENT_TYPE[event.event_type] ?? event.event_type;
   const category = CATEGORY[event.club.category] ?? CATEGORY.other;
   const going = event.my_rsvp === 'going';
+  const press = usePressScale();
 
   return (
-    <View style={styles.card}>
+    <Animated.View style={[styles.card, press.style]}>
       <Pressable
         accessibilityRole={onOpenEvent ? 'button' : undefined}
         accessibilityLabel={onOpenEvent ? event.title : undefined}
         disabled={!onOpenEvent}
         onPress={() => onOpenEvent?.(event.id)}
+        {...press.handlers}
         style={({ pressed }) => [styles.eventMain, pressed && onOpenEvent && styles.pressed]}
       >
         <View style={styles.eventTopRow}>
@@ -754,123 +751,9 @@ function DiscoverEventCard({
         </Pressable>
         <Text style={styles.countsText}>{event.rsvp_counts.going} going</Text>
       </View>
-    </View>
+    </Animated.View>
   );
-}
-
-function DiscoverPostCard({
-  post,
-  busy,
-  canLike,
-  onToggleLike,
-  onOpenPost,
-  onOpenClub,
-}: {
-  post: DiscoverPost;
-  busy: boolean;
-  canLike: boolean;
-  onToggleLike: () => void;
-  onOpenPost?: (postId: number) => void;
-  onOpenClub?: (clubId: number) => void;
-}) {
-  const [brokenMedia, setBrokenMedia] = useState(false);
-  const category = CATEGORY[post.club.category] ?? CATEGORY.other;
-  const date = formatPostDate(post.created_at);
-  const firstMedia = post.media[0];
-  const extraCount = post.media.length > 1 ? post.media.length - 1 : 0;
-
-  return (
-    <View style={styles.card}>
-      <Pressable
-        accessibilityRole={onOpenClub ? 'button' : undefined}
-        accessibilityLabel={onOpenClub ? `Open ${post.club.name}` : undefined}
-        disabled={!onOpenClub}
-        onPress={() => onOpenClub?.(post.club.id)}
-        style={({ pressed }) => [styles.postHeader, pressed && onOpenClub && styles.pressed]}
-      >
-        <ClubBadge club={post.club} size={38} />
-        <View style={styles.clubTitleCol}>
-          <Text style={styles.postClubName}>{post.club.name}</Text>
-          <Text style={styles.metaText}>{[category.label, date].filter(Boolean).join(' · ')}</Text>
-        </View>
-      </Pressable>
-
-      <Pressable
-        accessibilityRole={onOpenPost ? 'button' : undefined}
-        disabled={!onOpenPost}
-        onPress={() => onOpenPost?.(post.id)}
-        style={({ pressed }) => [styles.postBodyWrap, pressed && onOpenPost && styles.pressed]}
-      >
-        {post.body ? <Text style={styles.postBody}>{post.body}</Text> : null}
-
-        {firstMedia ? (
-          <View style={styles.mediaBox}>
-            {firstMedia.media_type === 'image' && !brokenMedia ? (
-              <Image
-                source={{ uri: firstMedia.url }}
-                style={styles.mediaImage}
-                resizeMode="cover"
-                onError={() => setBrokenMedia(true)}
-                accessible={false}
-                aria-hidden
-              />
-            ) : (
-              <View style={styles.videoPlaceholder}>
-                <DecorativeIcon
-                  name={firstMedia.media_type === 'video' ? 'film' : 'image'}
-                  size={iconSize.md}
-                  color={colors.primary}
-                />
-                <Text style={styles.videoPlaceholderText}>
-                  {firstMedia.media_type === 'video' ? 'Video attachment' : 'Image unavailable'}
-                </Text>
-              </View>
-            )}
-            {extraCount > 0 ? <Text style={styles.extraMediaBadge}>+{extraCount}</Text> : null}
-          </View>
-        ) : null}
-      </Pressable>
-
-      <View style={styles.cardFooter}>
-        {canLike ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={post.liked ? `Unlike post by ${post.club.name}` : `Like post by ${post.club.name}`}
-            accessibilityState={{ selected: post.liked, disabled: busy, busy }}
-            disabled={busy}
-            onPress={onToggleLike}
-            style={({ pressed }) => [styles.touchTarget, pressed && styles.pressed, busy && styles.disabled]}
-          >
-            <View style={[styles.likeButton, post.liked && styles.likeButtonActive]}>
-              <DecorativeIcon name="heart" color={post.liked ? colors.onPrimary : colors.muted} />
-              <Text style={[styles.likeText, post.liked && styles.likeTextActive]}>{post.like_count}</Text>
-            </View>
-          </Pressable>
-        ) : (
-          <View
-            style={styles.commentStat}
-            accessible
-            accessibilityLabel={`${post.like_count} ${post.like_count === 1 ? 'like' : 'likes'}`}
-          >
-            <DecorativeIcon name="heart" color={colors.muted} />
-            <Text style={styles.countsText}>{post.like_count}</Text>
-          </View>
-        )}
-
-        <View
-          style={styles.commentStat}
-          accessible
-          accessibilityLabel={`${post.comment_count} ${post.comment_count === 1 ? 'comment' : 'comments'}`}
-        >
-          <DecorativeIcon name="message-circle" color={colors.muted} />
-          <Text style={styles.countsText}>
-            {post.comment_count} {post.comment_count === 1 ? 'comment' : 'comments'}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-}
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
@@ -890,11 +773,13 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   headerBlock: { gap: spacing.sm },
-  noticeError: { fontSize: 14, color: colors.error, textAlign: 'center' },
+  noticeError: { fontSize: fontSize.label, color: colors.error, textAlign: 'center' },
   statusBox: { alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: spacing.xl * 1.5 },
-  errorText: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  // The same gap as between the cards of the list
+  skeleton: { gap: 14 },
+  errorText: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   emptyCard: {
-    borderRadius: 18,
+    borderRadius: radii.card,
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: colors.hairline,
@@ -905,16 +790,16 @@ const styles = StyleSheet.create({
   emptyIconCircle: {
     width: 52,
     height: 52,
-    borderRadius: 26,
+    borderRadius: radii.pill,
     backgroundColor: colors.wash,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
   },
-  emptyTitle: { fontSize: 17, fontWeight: '800', color: colors.text, textAlign: 'center' },
-  emptyBody: { fontSize: 14, lineHeight: 20, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
+  emptyTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, textAlign: 'center' },
+  emptyBody: { fontSize: fontSize.label, lineHeight: 20, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
   card: {
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     padding: 16,
     gap: 12,
@@ -924,22 +809,22 @@ const styles = StyleSheet.create({
   clubTopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   clubTitleCol: { flex: 1, gap: 3 },
   titleWithBadge: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  cardTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.3, color: colors.text },
+  cardTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, letterSpacing: -0.3, color: colors.text },
   smallBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 7,
+    borderRadius: radii.chip,
     overflow: 'hidden',
     color: colors.onPrimary,
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: fontSize.caption,
+    fontWeight: fontWeight.bold,
   },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  metaText: { fontSize: 13, color: colors.muted },
-  metaDot: { fontSize: 13, color: colors.muted },
-  categoryDot: { width: 7, height: 7, borderRadius: 3.5 },
-  categoryLabel: { fontSize: 13, fontWeight: '600' },
-  description: { fontSize: 14, lineHeight: 20, color: colors.text },
+  metaText: { fontSize: fontSize.small, color: colors.muted },
+  metaDot: { fontSize: fontSize.small, color: colors.muted },
+  categoryDot: { width: 7, height: 7, borderRadius: radii.pill },
+  categoryLabel: { fontSize: fontSize.small, fontWeight: fontWeight.semibold },
+  description: { fontSize: fontSize.label, lineHeight: 20, color: colors.text },
   cardFooter: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -950,93 +835,46 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.hairline,
   },
-  countsText: { fontSize: 13, color: colors.muted, fontWeight: '500' },
+  countsText: { fontSize: fontSize.small, color: colors.muted, fontWeight: fontWeight.medium },
   // The pressable area is 48 px tall (NFR-13) although the pill drawn inside it is smaller
   touchTarget: { minHeight: 48, justifyContent: 'center' },
   followPill: {
     minHeight: 36,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   followActionPill: { backgroundColor: colors.primary },
   followingPill: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline },
-  followActionPillText: { color: colors.onPrimary, fontSize: 13.5, fontWeight: '700' },
-  followingPillText: { color: colors.text, fontSize: 13.5, fontWeight: '700' },
+  followActionPillText: { color: colors.onPrimary, fontSize: fontSize.small, fontWeight: fontWeight.bold },
+  followingPillText: { color: colors.text, fontSize: fontSize.small, fontWeight: fontWeight.bold },
   eventMain: { gap: 10 },
   eventTopRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   dateBox: {
     width: 54,
     minHeight: 58,
-    borderRadius: 12,
+    borderRadius: radii.control,
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 6,
   },
-  dateDay: { fontSize: 20, fontWeight: '800', color: colors.text, lineHeight: 22 },
-  dateMonth: { fontSize: 11, fontWeight: '700', color: colors.muted, textTransform: 'uppercase' },
+  dateDay: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text, lineHeight: 22 },
+  dateMonth: { fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.muted, textTransform: 'uppercase' },
   eventTitleCol: { flex: 1, gap: 4 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   typeBadge: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 7,
+    borderRadius: radii.chip,
     borderWidth: 1,
-    fontSize: 11.5,
-    fontWeight: '700',
+    fontSize: fontSize.caption,
+    fontWeight: fontWeight.bold,
   },
   hostClubRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1, minWidth: 120, minHeight: 48 },
-  hostClubName: { flex: 1, fontSize: 13.5, fontWeight: '600', color: colors.text },
-  postHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  postClubName: { fontSize: 15.5, fontWeight: '700', color: colors.text },
-  postBodyWrap: { gap: 10 },
-  postBody: { fontSize: 15, lineHeight: 21, color: colors.text },
-  mediaBox: {
-    position: 'relative',
-    borderRadius: 14,
-    overflow: 'hidden',
-    backgroundColor: colors.wash,
-  },
-  mediaImage: { width: '100%', height: 190 },
-  videoPlaceholder: {
-    height: 120,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  videoPlaceholderText: { fontSize: 14, fontWeight: '600', color: colors.primary },
-  extraMediaBadge: {
-    position: 'absolute',
-    right: 10,
-    bottom: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 999,
-    overflow: 'hidden',
-    backgroundColor: 'rgba(15, 42, 40, 0.75)',
-    color: colors.onPrimary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  likeButton: {
-    minHeight: 36,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surface,
-  },
+  hostClubName: { flex: 1, fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.text },
   // accent is only ever a fill with white text on it (StyleGuide §1)
-  likeButtonActive: { borderColor: colors.accent, backgroundColor: colors.accent },
-  likeText: { fontSize: 13.5, fontWeight: '700', color: colors.text },
-  likeTextActive: { color: colors.onPrimary },
-  commentStat: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   loadMoreWrap: { paddingTop: spacing.xs },
   pressed: { opacity: 0.78 },
   disabled: { opacity: 0.6 },

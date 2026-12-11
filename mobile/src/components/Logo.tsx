@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { colors, scene } from '../theme';
+import { colors, fontWeight, scene } from '../theme';
 
 // Drawn from frontend/app/icon.svg
 const MARK = require('../../assets/logo-mark.png');
@@ -28,7 +28,7 @@ export function Logo({ size = 28, tone = 'light' }: { size?: number; tone?: 'lig
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  word: { color: colors.text, fontWeight: '800', letterSpacing: -0.5 },
+  word: { color: colors.text, fontWeight: fontWeight.heavy, letterSpacing: -0.5 },
   wordDark: { color: scene.logoWord },
   library: { color: colors.primary },
   libraryDark: { color: colors.sand },

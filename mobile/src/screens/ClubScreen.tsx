@@ -33,6 +33,8 @@ import ConfirmDialog from '../components/ConfirmDialog';
 import DotBand from '../components/DotBand';
 import EventRow from '../components/EventRow';
 import { cardShadowStyle, EmptyState, FeedbackText, StateView } from '../components/Feedback';
+import { FadeIn } from '../components/Motion';
+import { ClubPageSkeleton, PostCardSkeleton, Skeleton } from '../components/Skeleton';
 import PostCard from '../components/PostCard';
 import TabHeader from '../components/TabHeader';
 import { Button, DecorativeIcon } from '../components/ui';
@@ -41,7 +43,7 @@ import { useAction } from '../hooks/useAction';
 import { SESSION_ENDED, useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { usePostDeleted } from '../postEvents';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 export type ClubTab = 'posts' | 'events' | 'members';
 
@@ -259,11 +261,11 @@ export default function ClubScreen({
           <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
       >
-        <StateView state={state} onRetry={retry} loadingLabel="Loading the club" missingText={NOT_FOUND} />
+        <StateView state={state} onRetry={retry} loadingLabel="Loading the club" missingText={NOT_FOUND} skeleton={<ClubPageSkeleton />} />
         {state.status === 'ready' && state.refreshError ? <Text style={styles.error}>{state.refreshError}</Text> : null}
 
         {club && page ? (
-          <>
+          <FadeIn style={styles.fadeGroup}>
             <View style={[styles.card, cardShadowStyle]}>
               <DotBand height={72} color={CATEGORY[club.category]?.color} />
               <ClubBadge club={club} size={72} style={styles.logo} />
@@ -350,16 +352,26 @@ export default function ClubScreen({
               <View style={styles.panel} role="tabpanel" aria-label="Posts">
                 {manager ? <Button title="New post" icon="edit-3" variant="outline" onPress={onNewPost} /> : null}
                 {feed.posts.map((post) => (
-                  <PostCard
-                    key={post.id}
-                    post={post}
-                    onOpen={onOpenPost}
-                    onSessionEnded={onSessionEnded}
-                    showClub={false}
-                    canLike={role !== 'admin'}
-                  />
+                  <FadeIn key={post.id}>
+                    <PostCard
+                      post={post}
+                      onOpen={onOpenPost}
+                      onSessionEnded={onSessionEnded}
+                      showClub={false}
+                      canLike={role !== 'admin'}
+                    />
+                  </FadeIn>
                 ))}
-                {feed.loading ? <ActivityIndicator color={colors.primary} accessibilityLabel="Loading posts" /> : null}
+                {feed.loading ? (
+                  // The first page shows a post-shaped placeholder; later pages a spinner under the posts
+                  feed.loaded ? (
+                    <ActivityIndicator color={colors.primary} accessibilityLabel="Loading posts" />
+                  ) : (
+                    <Skeleton label="Loading posts">
+                      <PostCardSkeleton showClub={false} />
+                    </Skeleton>
+                  )
+                ) : null}
                 {feed.error ? (
                   <View style={styles.center}>
                     <Text style={styles.error}>{feed.error}</Text>
@@ -382,7 +394,7 @@ export default function ClubScreen({
               <View style={styles.panel} role="tabpanel" aria-label="Events">
                 {manager ? <Button title="New event" icon="calendar" variant="outline" onPress={onNewEvent} /> : null}
                 {club.upcoming_events.map((event) => (
-                  <EventRow key={event.id} event={event} onPress={() => onOpenEvent(event.id)} viewerCanJoin={role !== 'admin'} />
+                  <EventRow key={event.id} event={event} onPress={onOpenEvent} viewerCanJoin={role !== 'admin'} />
                 ))}
                 {club.upcoming_events.length === 0 ? (
                   <EmptyState
@@ -466,7 +478,7 @@ export default function ClubScreen({
                 ))}
               </View>
             ) : null}
-          </>
+          </FadeIn>
         ) : null}
       </ScrollView>
 
@@ -487,29 +499,31 @@ export default function ClubScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
-  card: { overflow: 'hidden', padding: 20, paddingTop: 36, borderRadius: 18, backgroundColor: colors.surface, gap: 6 },
+  // Fades the page in as one block, keeping the gap of `content` between its parts
+  fadeGroup: { gap: spacing.md },
+  card: { overflow: 'hidden', padding: 20, paddingTop: 36, borderRadius: radii.card, backgroundColor: colors.surface, gap: 6 },
   logo: { borderWidth: 4, borderColor: colors.surface },
-  name: { marginTop: spacing.sm, fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
-  meta: { fontSize: 14, color: colors.muted },
+  name: { marginTop: spacing.sm, fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.5, color: colors.text },
+  meta: { fontSize: fontSize.label, color: colors.muted },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  description: { marginTop: spacing.sm, fontSize: 15, lineHeight: 22, color: colors.text },
+  description: { marginTop: spacing.sm, fontSize: fontSize.subtitle, lineHeight: 22, color: colors.text },
   contact: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   actions: { gap: spacing.sm, marginTop: spacing.md },
-  note: { fontSize: 14, color: colors.muted },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
-  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 14, backgroundColor: colors.wash },
-  tab: { flex: 1, minHeight: 48, borderRadius: 11, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  note: { fontSize: fontSize.label, color: colors.muted },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  tabs: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radii.row, backgroundColor: colors.wash },
+  tab: { flex: 1, minHeight: 48, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   tabSelected: { backgroundColor: colors.surface, boxShadow: '0px 1px 3px rgba(59, 47, 38, 0.12)' },
   // colors.text: muted on the wash track is below 4.5:1 (NFR-13)
-  tabText: { fontSize: 15, fontWeight: '600', color: colors.text },
-  tabTextSelected: { color: colors.text, fontWeight: '800' },
+  tabText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
+  tabTextSelected: { color: colors.text, fontWeight: fontWeight.heavy },
   panel: { gap: spacing.sm },
   center: { alignItems: 'center', gap: spacing.sm },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginTop: spacing.xs },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, marginTop: spacing.xs },
   requests: { gap: spacing.sm, marginBottom: spacing.sm },
   memberRow: {
     padding: 12,
-    borderRadius: 14,
+    borderRadius: radii.row,
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
@@ -517,7 +531,7 @@ const styles = StyleSheet.create({
   },
   memberHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   memberText: { flex: 1, gap: 2 },
-  memberName: { fontSize: 16, fontWeight: '700', color: colors.text },
+  memberName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   decide: { flexDirection: 'row', gap: spacing.sm },
   decideButton: { flex: 1 },
   // Pressed rows turn the page colour, where grey text still reaches 4.5:1 (NFR-13); on wash it fell to 4.2:1

@@ -1,8 +1,10 @@
+import type { ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import type { Feedback } from '../hooks/useAction';
 import type { RemoteState } from '../hooks/useRemoteData';
-import { colors, effects, radius, spacing } from '../theme';
+import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
+import { Skeleton } from './Skeleton';
 import { Button, DecorativeIcon, type FeatherIconName } from './ui';
 
 export const cardShadowStyle = { boxShadow: effects.cardShadow } as const;
@@ -29,12 +31,15 @@ type StateViewProps = {
   loadingLabel: string;
   // Shown for a 404 instead of the server's words, e.g. "This club does not exist."
   missingText?: string;
+  // Placeholder shapes of the content (components/Skeleton) shown instead of a spinner
+  skeleton?: ReactNode;
 };
 
 // Loading, failed and not-found states of a screen. Renders nothing once the data is ready.
-export function StateView({ state, onRetry, loadingLabel, missingText }: StateViewProps) {
+export function StateView({ state, onRetry, loadingLabel, missingText, skeleton }: StateViewProps) {
   if (state.status === 'ready') return null;
   if (state.status === 'loading') {
+    if (skeleton) return <Skeleton label={loadingLabel}>{skeleton}</Skeleton>;
     return (
       <View style={styles.center} accessible accessibilityLabel={loadingLabel} accessibilityState={{ busy: true }}>
         <ActivityIndicator color={colors.primary} />
@@ -101,15 +106,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     padding: 12,
-    borderRadius: radius,
+    borderRadius: radii.md,
     borderWidth: 1,
   },
-  feedbackSuccess: { backgroundColor: '#EEF5F3', borderColor: '#BFD9D4' },
-  feedbackError: { backgroundColor: '#FBEDEB', borderColor: '#EFC7C2' },
-  feedbackText: { flex: 1, fontSize: 15, lineHeight: 21 },
+  feedbackSuccess: { backgroundColor: colors.successWash, borderColor: colors.successEdge },
+  feedbackError: { backgroundColor: colors.errorWash, borderColor: colors.errorEdge },
+  feedbackText: { flex: 1, fontSize: fontSize.subtitle, lineHeight: 21 },
   center: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl, paddingHorizontal: spacing.md },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
-  missing: { fontSize: 15, color: colors.muted, textAlign: 'center' },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  missing: { fontSize: fontSize.subtitle, color: colors.muted, textAlign: 'center' },
   empty: {
     alignItems: 'center',
     gap: spacing.sm,
@@ -117,12 +122,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderStyle: 'dashed',
     borderColor: colors.hairline,
-    borderRadius: 18,
+    borderRadius: radii.card,
   },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  emptyMessage: { fontSize: 15, lineHeight: 22, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
+  emptyTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text, textAlign: 'center' },
+  emptyMessage: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  progressTrack: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.sand, overflow: 'hidden' },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
-  progressText: { width: 40, textAlign: 'right', fontSize: 12, color: colors.muted },
+  progressTrack: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.sand, overflow: 'hidden' },
+  progressFill: { height: 6, borderRadius: radii.pill, backgroundColor: colors.primary },
+  progressText: { width: 40, textAlign: 'right', fontSize: fontSize.caption, color: colors.muted },
 });

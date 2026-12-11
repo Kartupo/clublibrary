@@ -16,7 +16,7 @@ import { Button, TextField, TextLink } from '../components/ui';
 import WelcomeScene from '../components/WelcomeScene';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { scene, spacing } from '../theme';
+import { fontSize, fontWeight, scene, spacing } from '../theme';
 
 type Props = {
   onRegistered: (email: string) => void;
@@ -181,9 +181,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: spacing.md },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, color: scene.text },
-  subtitle: { fontSize: 15, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
-  formError: { color: scene.error, fontSize: 14, marginBottom: 12, ...textShadow },
+  title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: scene.text },
+  subtitle: { fontSize: fontSize.subtitle, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
+  formError: { color: scene.error, fontSize: fontSize.label, marginBottom: 12, ...textShadow },
   loginRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: spacing.xs },
-  loginText: { fontSize: 15, color: scene.textMuted, ...textShadow },
+  loginText: { fontSize: fontSize.subtitle, color: scene.textMuted, ...textShadow },
 });

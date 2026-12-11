@@ -1,5 +1,6 @@
 import { ApiError, setAccessToken } from '../src/api/client';
 import {
+  clubVisibilityFrom,
   fetchMyClubs,
   fetchMyProfile,
   fetchUserProfile,
@@ -8,6 +9,7 @@ import {
   uploadProfilePhoto,
   validatePickedPhoto,
   type ClubCard,
+  type ClubVisibility,
   type MyClubs,
   type PublicUser,
   type UserProfile,
@@ -30,6 +32,7 @@ const PROFILE: UserProfile = {
   study_year: 3,
   interests: 'AI, robotics',
   photo_url: null,
+  club_visibility: 'clubs_and_roles',
   created_at: '2026-10-15T10:00:00Z',
 };
 
@@ -195,6 +198,36 @@ describe('updateMyProfile (FR-21)', () => {
       message: UNEXPECTED_ANSWER,
     });
   });
+
+  it('sends club_visibility in PATCH /users/me and returns the saved setting (T-05, FR-80)', async () => {
+    setAccessToken('saved-token');
+    const updated: UserProfile = { ...PROFILE, club_visibility: 'hidden' };
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: updated }));
+
+    await expect(updateMyProfile({ club_visibility: 'hidden' })).resolves.toEqual(updated);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${API_URL}/users/me`,
+      expect.objectContaining({
+        method: 'PATCH',
+        headers: expect.objectContaining({ Authorization: 'Bearer saved-token' }),
+        body: JSON.stringify({ club_visibility: 'hidden' }),
+      }),
+    );
+  });
+});
+
+describe('clubVisibilityFrom (T-05, FR-80)', () => {
+  // The two switches of Edit profile make one setting: roles can never show while clubs are hidden
+  it.each<[boolean, boolean, ClubVisibility]>([
+    [false, false, 'hidden'],
+    [false, true, 'hidden'],
+    [true, false, 'clubs_only'],
+    [true, true, 'clubs_and_roles'],
+  ])('maps show clubs %s and show roles %s to "%s"', (showClubs, showRoles, expected) => {
+    expect(clubVisibilityFrom(showClubs, showRoles)).toBe(expected);
+  });
 });
 
 describe('fetchUserProfile (FR-22)', () => {
@@ -206,6 +239,8 @@ describe('fetchUserProfile (FR-22)', () => {
     interests: 'Music, Hiking',
     photo_url: null,
     is_own_profile: false,
+    clubs: [{ ...club(1, 'İTÜ Yapay Zeka Kulübü'), role: 'captain' }],
+    clubs_hidden: false,
   };
 
   it('returns the public user of GET /users/<id>', async () => {
@@ -230,6 +265,91 @@ describe('fetchUserProfile (FR-22)', () => {
       status: 502,
       message: UNEXPECTED_ANSWER,
     });
+  });
+});
+
+// GET /users/<id> filters the clubs by the owner's club_visibility on the server
+// (backend/api/services/profile_service.py, visible_clubs_for); the app only passes them on,
+// and never guesses clubs it was not sent.
+describe('fetchUserProfile clubs (T-05, FR-80)', () => {
+  const PUBLIC_FIELDS = {
+    id: 12,
+    name: 'Can Demir',
+    department: 'Industrial Engineering',
+    study_year: 2,
+    interests: 'Music, Hiking',
+    photo_url: null,
+    is_own_profile: false,
+  };
+  const AI_CLUB = club(1, 'İTÜ Yapay Zeka Kulübü');
+  const ROBOTICS = club(2, 'ITU Robotics Team', 'project_team');
+
+  it('passes on each club with its role when the owner shows clubs and roles', async () => {
+    const user: PublicUser = {
+      ...PUBLIC_FIELDS,
+      clubs: [
+        { ...AI_CLUB, role: 'captain' },
+        { ...ROBOTICS, role: 'member' },
+      ],
+      clubs_hidden: false,
+    };
+    fetchMock.mockResolvedValue(jsonResponse(200, { user }));
+
+    const profile = await fetchUserProfile(12);
+
+    expect(profile).toEqual(user);
+    expect(profile.clubs?.map((item) => item.role)).toEqual(['captain', 'member']);
+  });
+
+  it('passes on the clubs without a role key when the owner shows clubs only', async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(200, { user: { ...PUBLIC_FIELDS, clubs: [AI_CLUB, ROBOTICS], clubs_hidden: false } }),
+    );
+
+    const profile = await fetchUserProfile(12);
+
+    expect(profile.clubs).toEqual([AI_CLUB, ROBOTICS]);
+    expect(profile.clubs_hidden).toBe(false);
+    for (const item of profile.clubs ?? []) {
+      expect(item).not.toHaveProperty('role');
+    }
+  });
+
+  it('returns clubs null and clubs_hidden true when the owner hides their clubs', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: { ...PUBLIC_FIELDS, clubs: null, clubs_hidden: true } }));
+
+    await expect(fetchUserProfile(12)).resolves.toEqual({ ...PUBLIC_FIELDS, clubs: null, clubs_hidden: true });
+  });
+
+  it('returns an empty list, not hidden, for a user who is in no club', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: { ...PUBLIC_FIELDS, clubs: [], clubs_hidden: false } }));
+
+    await expect(fetchUserProfile(12)).resolves.toEqual({ ...PUBLIC_FIELDS, clubs: [], clubs_hidden: false });
+  });
+
+  it('treats a list without a clubs_hidden flag as visible', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: { ...PUBLIC_FIELDS, clubs: [AI_CLUB] } }));
+
+    await expect(fetchUserProfile(12)).resolves.toEqual({ ...PUBLIC_FIELDS, clubs: [AI_CLUB], clubs_hidden: false });
+  });
+
+  it('keeps the clubs private when the server says clubs_hidden even if a list came with it', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: { ...PUBLIC_FIELDS, clubs: [], clubs_hidden: true } }));
+
+    await expect(fetchUserProfile(12)).resolves.toMatchObject({ clubs_hidden: true });
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ['no clubs field at all', {}],
+    ['clubs: null without clubs_hidden', { clubs: null }],
+    ['clubs: null with clubs_hidden false', { clubs: null, clubs_hidden: false }],
+    ['clubs as text', { clubs: 'İTÜ Yapay Zeka Kulübü', clubs_hidden: false }],
+    ['clubs as an object', { clubs: { 0: AI_CLUB }, clubs_hidden: false }],
+    ['clubs as a number', { clubs: 2, clubs_hidden: false }],
+  ])('treats %s as private: clubs null and clubs_hidden true', async (_case, clubFields) => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: { ...PUBLIC_FIELDS, ...clubFields } }));
+
+    await expect(fetchUserProfile(12)).resolves.toEqual({ ...PUBLIC_FIELDS, clubs: null, clubs_hidden: true });
   });
 });
 

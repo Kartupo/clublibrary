@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, scene, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, scene, spacing } from '../theme';
 import { DecorativeIcon, type FeatherIconName } from './ui';
 
 type Props = {
@@ -98,7 +98,8 @@ type HeaderButtonProps = {
   // What a screen reader says
   label: string;
   onPress: () => void;
-  icon?: FeatherIconName;
+  // One icon, or several side by side in a pill (Home's New post: plus and pencil)
+  icon?: FeatherIconName | FeatherIconName[];
   // Visible text, e.g. "Today"
   title?: string;
   // A count on the button's corner (e.g. filters in use); 0 hides it
@@ -106,10 +107,15 @@ type HeaderButtonProps = {
   // For a button that opens a panel
   expanded?: boolean;
   hint?: string;
+  // accent: filled terracotta with white symbols, for the tab's main action (Home's New post)
+  tone?: 'light' | 'accent';
 };
 
 // A round white button on the teal band, 48 px to touch (NFR-13)
-export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded, hint }: HeaderButtonProps) {
+export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded, hint, tone = 'light' }: HeaderButtonProps) {
+  const icons = icon === undefined ? [] : Array.isArray(icon) ? icon : [icon];
+  const accent = tone === 'accent';
+  const symbolColor = expanded || accent ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -119,13 +125,16 @@ export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded,
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        title ? styles.textButton : null,
+        title || icons.length > 1 ? styles.textButton : null,
+        accent ? styles.buttonAccent : null,
         expanded ? styles.buttonOpen : null,
         pressed && styles.pressed,
       ]}
     >
-      {icon ? <DecorativeIcon name={icon} size={20} color={expanded ? colors.onPrimary : colors.text} /> : null}
-      {title ? <Text style={[styles.buttonText, expanded ? styles.buttonTextOpen : null]}>{title}</Text> : null}
+      {icons.map((name) => (
+        <DecorativeIcon key={name} name={name} size={20} color={symbolColor} />
+      ))}
+      {title ? <Text style={[styles.buttonText, expanded || accent ? styles.buttonTextOpen : null]}>{title}</Text> : null}
       {badge > 0 ? (
         <View style={[styles.badge, expanded ? styles.badgeOpen : null]}>
           <Text style={[styles.badgeText, expanded ? styles.badgeTextOpen : null]}>{badge}</Text>
@@ -153,33 +162,33 @@ const styles = StyleSheet.create({
     right: -60,
     width: 260,
     height: 260,
-    borderRadius: 130,
-    backgroundColor: '#2A5552',
+    borderRadius: radii.pill,
+    backgroundColor: scene.glow,
     opacity: 0.55,
   },
   inner: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', paddingHorizontal: spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
   titles: { flex: 1, gap: 2 },
-  title: { fontSize: 30, fontWeight: '800', letterSpacing: -0.6, color: scene.text },
-  titleCompact: { fontSize: 24, letterSpacing: -0.4 },
+  title: { fontSize: fontSize.display, fontWeight: fontWeight.heavy, letterSpacing: -0.6, color: scene.text },
+  titleCompact: { fontSize: fontSize.headline, letterSpacing: -0.4 },
   // A see-through circle: navigation, unlike the white action buttons
   back: {
     width: 48,
     height: 48,
-    borderRadius: 24,
+    borderRadius: radii.pill,
     marginLeft: -4,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.14)',
   },
   // White at 80 %: 9:1 on the teal band
-  subtitle: { fontSize: 14, color: 'rgba(255, 255, 255, 0.8)' },
+  subtitle: { fontSize: fontSize.label, color: 'rgba(255, 255, 255, 0.8)' },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bottom: { marginTop: -24 },
   button: {
     minWidth: 48,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
@@ -187,7 +196,9 @@ const styles = StyleSheet.create({
   },
   textButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 18 },
   buttonOpen: { backgroundColor: colors.primary, boxShadow: '0px 0px 0px 2px rgba(255, 255, 255, 0.9)' },
-  buttonText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  // Accent is only ever a fill with white on it (StyleGuide §1); white on it reaches 5.3:1
+  buttonAccent: { backgroundColor: colors.accent },
+  buttonText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
   buttonTextOpen: { color: colors.onPrimary },
   badge: {
     position: 'absolute',
@@ -195,7 +206,7 @@ const styles = StyleSheet.create({
     right: -2,
     minWidth: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: radii.pill,
     paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
@@ -204,7 +215,7 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
   },
   badgeOpen: { backgroundColor: colors.surface, borderColor: colors.primary },
-  badgeText: { fontSize: 11, fontWeight: '800', color: colors.onPrimary },
+  badgeText: { fontSize: fontSize.caption, fontWeight: fontWeight.heavy, color: colors.onPrimary },
   badgeTextOpen: { color: colors.primary },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.4 },

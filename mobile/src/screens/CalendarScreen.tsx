@@ -4,10 +4,12 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { fetchCalendar, type CalendarEvent } from '../api/events';
 import EventRow from '../components/EventRow';
 import { cardShadowStyle, EmptyState, StateView } from '../components/Feedback';
+import { FadeIn } from '../components/Motion';
+import { Bone, RowSkeleton } from '../components/Skeleton';
 import MonthCalendar, { type DayMark } from '../components/MonthCalendar';
 import { dayKey, dayKeyOf, formatDayHeading } from '../display';
 import { useRemoteData } from '../hooks/useRemoteData';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   onSessionEnded: (message: string) => void;
@@ -106,7 +108,19 @@ export default function CalendarScreen({
         </View>
       </View>
 
-      <StateView state={state} onRetry={retry} loadingLabel="Loading your calendar" />
+      <StateView
+        state={state}
+        onRetry={retry}
+        loadingLabel="Loading your calendar"
+        skeleton={
+          <View style={styles.section}>
+            <Bone width={160} height={18} />
+            <RowSkeleton leading="date" />
+            <RowSkeleton leading="date" />
+            <RowSkeleton leading="date" />
+          </View>
+        }
+      />
       {state.status === 'ready' && state.refreshError ? <Text style={styles.error}>{state.refreshError}</Text> : null}
 
       {state.status === 'ready' && events.length === 0 ? (
@@ -124,7 +138,7 @@ export default function CalendarScreen({
       ) : null}
 
       {state.status === 'ready' && events.length > 0 ? (
-        <>
+        <FadeIn style={styles.fadeGroup}>
           <View style={styles.section}>
             <Text style={styles.heading} accessibilityRole="header">
               {selected === todayKey ? `Today, ${formatDayHeading(selected)}` : formatDayHeading(selected)}
@@ -136,7 +150,7 @@ export default function CalendarScreen({
                 event={event}
                 clubName={event.club.name}
                 going={event.highlighted}
-                onPress={() => onOpenEvent(event.id)}
+                onPress={onOpenEvent}
               />
             ))}
           </View>
@@ -155,14 +169,14 @@ export default function CalendarScreen({
                       event={event}
                       clubName={event.club.name}
                       going={event.highlighted}
-                      onPress={() => onOpenEvent(event.id)}
+                      onPress={onOpenEvent}
                     />
                   ))}
                 </View>
               ))}
             </View>
           ) : null}
-        </>
+        </FadeIn>
       ) : null}
     </ScrollView>
   );
@@ -171,15 +185,17 @@ export default function CalendarScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
-  card: { padding: 12, borderRadius: 18, backgroundColor: colors.surface },
+  card: { padding: 12, borderRadius: radii.card, backgroundColor: colors.surface },
   legend: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', marginTop: 4 },
-  legendText: { fontSize: 12, color: colors.muted, marginRight: spacing.sm },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  legendText: { fontSize: fontSize.caption, color: colors.muted, marginRight: spacing.sm },
+  dot: { width: 8, height: 8, borderRadius: radii.pill, backgroundColor: colors.primary },
   dotGoing: { backgroundColor: colors.accent },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   section: { gap: spacing.sm },
-  heading: { fontSize: 18, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 15, color: colors.muted },
+  // Fades the event lists in as one block, keeping the gap of `content` between them
+  fadeGroup: { gap: spacing.lg },
+  heading: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  muted: { fontSize: fontSize.subtitle, color: colors.muted },
   day: { gap: spacing.sm },
-  dayTitle: { fontSize: 14, fontWeight: '700', color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  dayTitle: { fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
 });

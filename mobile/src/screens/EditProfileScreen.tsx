@@ -3,15 +3,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
 
 import { ApiError } from '../api/client';
 import {
+  clubVisibilityFrom,
   DEPARTMENT_MAX,
   fetchMyProfile,
   INTERESTS_MAX,
@@ -30,7 +33,7 @@ import { Button, TextField } from '../components/ui';
 import { useLeaveGuard } from '../context/LeaveGuard';
 import { interestList, studyYearLabel } from '../display';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, effects, spacing } from '../theme';
+import { colors, contentMaxWidth, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   onSaved: (profile: UserProfile) => void | Promise<void>;
@@ -43,9 +46,10 @@ type Errors = Partial<Record<'name' | 'department' | 'interests' | 'photo', stri
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 const AVATAR_SIZE = 96;
 
-// Edit your own profile (UC-04, WBS-5.2, FR-21), matching
+// Edit your own profile (M-20, UC-04, WBS-5.2, FR-21), matching
 // frontend/components/profile/edit-profile-form.tsx: photo upload/removal, name,
-// department, year of study, and comma-separated interests. Only changed fields are sent.
+// department, year of study, comma-separated interests, and who can see your clubs (T-05).
+// Only changed fields are sent.
 export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }: Props) {
   const insets = useSafeInsets();
   const mounted = useRef(true);
@@ -61,6 +65,9 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   // The photo already uploaded for the chosen file, so a retry does not upload it again
   const uploadedPhoto = useRef<{ file: PickedPhoto; result: Awaited<ReturnType<typeof uploadProfilePhoto>> } | null>(null);
   const [removePhoto, setRemovePhoto] = useState(false);
+  // Who can see my clubs (T-05): two switches that make one club_visibility value
+  const [showClubs, setShowClubs] = useState(true);
+  const [showRoles, setShowRoles] = useState(true);
 
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
@@ -86,6 +93,9 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
       setDepartment(me.department ?? '');
       setStudyYear(me.study_year);
       setInterests(me.interests ?? '');
+      setShowClubs(me.club_visibility !== 'hidden');
+      // With clubs hidden the roles switch is off and greyed out; it comes back on with the clubs
+      setShowRoles(me.club_visibility !== 'clubs_only');
     } catch (err) {
       if (!mounted.current) return;
       if (err instanceof ApiError && err.status === 401) {
@@ -167,6 +177,8 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
     const cleanInterests = interestList(interests).join(', ') || null;
     if (cleanInterests !== profile.interests) changes.interests = cleanInterests;
     if (removePhoto && profile.photo_url) changes.remove_photo = true;
+    const clubVisibility = clubVisibilityFrom(showClubs, showRoles);
+    if (clubVisibility !== profile.club_visibility) changes.club_visibility = clubVisibility;
 
     setSaving(true);
     try {
@@ -364,6 +376,27 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
                   ) : null}
                 </View>
 
+                <View style={styles.visibilitySection}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">
+                    Who can see my clubs
+                  </Text>
+                  <SwitchRow
+                    label="Show my clubs on my profile"
+                    value={showClubs}
+                    onValueChange={setShowClubs}
+                    disabled={saving}
+                  />
+                  {/* Roles can only be shown with the clubs, so this one is off and greyed out without them */}
+                  <SwitchRow
+                    label="Show my role in each club"
+                    value={showClubs && showRoles}
+                    onValueChange={setShowRoles}
+                    disabled={saving || !showClubs}
+                    nested
+                  />
+                  <Text style={styles.helpText}>This only affects your profile. Club pages still list their members.</Text>
+                </View>
+
                 {formError ? (
                   <View style={styles.alertBox}>
                     <Text style={styles.alertText} role="alert" accessibilityLiveRegion="polite">
@@ -385,6 +418,51 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   );
 }
 
+type SwitchRowProps = {
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  // Indented under the switch it depends on
+  nested?: boolean;
+};
+
+// A switch with its text in a row at least 48 px tall (NFR-13). Screen readers get only the
+// switch, named after the text; tapping the text flips the switch too.
+function SwitchRow({ label, value, onValueChange, disabled = false, nested = false }: SwitchRowProps) {
+  return (
+    <View style={[styles.switchRow, nested && styles.switchRowNested]}>
+      {/* Not a Tab stop on the web either: screen readers and keyboards use the switch itself */}
+      <Pressable
+        onPress={() => onValueChange(!value)}
+        disabled={disabled}
+        aria-hidden
+        focusable={false}
+        style={styles.switchLabelTarget}
+      >
+        <Text style={[styles.switchLabel, disabled && styles.switchLabelDisabled]}>{label}</Text>
+      </Pressable>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onValueChange}
+        disabled={disabled}
+        trackColor={{ false: colors.hairline, true: colors.primary }}
+        thumbColor={colors.surface}
+        ios_backgroundColor={colors.hairline}
+        // iOS gives every Switch alignSelf: 'flex-start'; keep it centred with its label
+        style={[styles.switchControl, disabled && IS_WEB && styles.switchDisabledWeb]}
+        {...WEB_SWITCH_PROPS}
+      />
+    </View>
+  );
+}
+
+const IS_WEB = Platform.OS === 'web';
+// react-native-web colours the "on" thumb with activeThumbColor (teal by default), which
+// React Native's types do not list
+const WEB_SWITCH_PROPS = IS_WEB ? ({ activeThumbColor: colors.surface } as object) : {};
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
@@ -397,10 +475,10 @@ const styles = StyleSheet.create({
   },
   loadingBox: { paddingVertical: spacing.xl * 2, alignItems: 'center', justifyContent: 'center' },
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  loadError: { fontSize: 15, color: colors.error, textAlign: 'center' },
-  intro: { fontSize: 15, color: colors.muted, lineHeight: 21 },
+  loadError: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  intro: { fontSize: fontSize.subtitle, color: colors.muted, lineHeight: 21 },
   card: {
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
     padding: 20,
     gap: spacing.sm,
@@ -420,16 +498,16 @@ const styles = StyleSheet.create({
   },
   photoControls: { flex: 1, minWidth: 180, gap: spacing.sm },
   photoButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  helpText: { fontSize: 13, color: colors.muted },
+  helpText: { fontSize: fontSize.small, color: colors.muted },
   helpError: { color: colors.error },
   fieldGroup: { marginBottom: 14, gap: 8 },
-  fieldLabel: { fontSize: 14, fontWeight: '500', color: colors.text },
+  fieldLabel: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
   yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   yearChip: {
     minHeight: 48,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.hairline,
     backgroundColor: colors.surface,
@@ -440,33 +518,49 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
     borderColor: colors.primary,
   },
-  yearChipText: { fontSize: 13.5, fontWeight: '600', color: colors.text },
+  yearChipText: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.text },
   yearChipTextSelected: { color: colors.onPrimary },
-  counter: { fontSize: 12.5, color: colors.muted },
-  counterOver: { color: colors.error, fontWeight: '600' },
-  interestsHelp: { marginTop: -8, fontSize: 13, color: colors.muted },
+  counter: { fontSize: fontSize.small, color: colors.muted },
+  counterOver: { color: colors.error, fontWeight: fontWeight.semibold },
+  interestsHelp: { marginTop: -8, fontSize: fontSize.small, color: colors.muted },
   previewChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 10 },
   previewChip: {
     paddingHorizontal: 12,
     paddingVertical: spacing.xs,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.hairline,
     overflow: 'hidden',
     backgroundColor: colors.surface,
     color: colors.text,
-    fontSize: 13,
+    fontSize: fontSize.small,
     lineHeight: 20,
-    fontWeight: '600',
+    fontWeight: fontWeight.semibold,
   },
+  visibilitySection: {
+    marginTop: spacing.sm,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
+    gap: spacing.xs,
+  },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text },
+  switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  switchRowNested: { paddingLeft: spacing.lg },
+  switchLabelTarget: { flex: 1, minHeight: 48, justifyContent: 'center' },
+  switchLabel: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
+  switchLabelDisabled: { color: colors.muted },
+  switchControl: { alignSelf: 'center' },
+  // iOS and Android dim a disabled switch themselves; react-native-web does not once colours are set
+  switchDisabledWeb: { opacity: 0.5 },
   alertBox: {
     marginTop: spacing.xs,
-    borderRadius: 10,
-    backgroundColor: '#FBE9E7',
+    borderRadius: radii.md,
+    backgroundColor: colors.errorWash,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  alertText: { fontSize: 14, color: colors.error },
+  alertText: { fontSize: fontSize.label, color: colors.error },
   actions: {
     marginTop: spacing.md,
     paddingTop: spacing.md,

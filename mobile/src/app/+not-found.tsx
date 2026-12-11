@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { LogoMark } from '../components/Logo';
 import { Button } from '../components/ui';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
 
 // A link to a screen the app does not have. "/" opens Home, or log in when logged out.
 export default function NotFoundScreen() {
@@ -24,6 +24,6 @@ export default function NotFoundScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', gap: spacing.md },
-  title: { fontSize: 26, fontWeight: '700', color: colors.text },
-  message: { fontSize: 15, color: colors.muted },
+  title: { fontSize: fontSize.title, fontWeight: fontWeight.bold, color: colors.text },
+  message: { fontSize: fontSize.subtitle, color: colors.muted },
 });

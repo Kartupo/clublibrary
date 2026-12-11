@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { dayKey, monthTitle, spokenDay } from '../display';
-import { colors, iconSize } from '../theme';
+import { colors, fontSize, fontWeight, iconSize, radii } from '../theme';
 import { DecorativeIcon } from './ui';
 
 export type DayMark = { count: number; going: boolean };
@@ -116,20 +116,20 @@ export default function MonthCalendar({ year, month, selectedKey, marks = {}, mi
 const styles = StyleSheet.create({
   calendar: { gap: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  arrow: { width: 48, height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 18, fontWeight: '800', color: colors.text },
+  arrow: { width: 48, height: 48, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   row: { flexDirection: 'row' },
-  weekday: { flex: 1, textAlign: 'center', fontSize: 12, fontWeight: '700', color: colors.muted },
+  weekday: { flex: 1, textAlign: 'center', fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: `${100 / 7}%`, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  dayCircle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  dayCircle: { width: 36, height: 36, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   today: { borderWidth: 2, borderColor: colors.primary },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  dayText: { fontSize: 15, fontWeight: '600', color: colors.text },
+  dayText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   dayTextSelected: { color: colors.onPrimary },
   dayDisabled: { color: colors.border },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
-  dotGoing: { backgroundColor: colors.accent, width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 6, height: 6, borderRadius: radii.pill, backgroundColor: colors.primary },
+  dotGoing: { backgroundColor: colors.accent, width: 8, height: 8, borderRadius: radii.pill },
   dotSpace: { height: 6 },
   disabled: { opacity: 0.35 },
   pressed: { opacity: 0.6 },

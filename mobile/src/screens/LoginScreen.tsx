@@ -17,7 +17,7 @@ import { Button, TextField, TextLink } from '../components/ui';
 import WelcomeScene from '../components/WelcomeScene';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { scene, spacing } from '../theme';
+import { fontSize, fontWeight, radii, scene, spacing } from '../theme';
 
 type Props = {
   onLoggedIn: (user: User) => void;
@@ -166,19 +166,19 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingHorizontal: spacing.md },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: spacing.lg },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.4, color: scene.text },
-  subtitle: { fontSize: 15, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
+  title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: scene.text },
+  subtitle: { fontSize: fontSize.subtitle, color: scene.textMuted, marginTop: 4, marginBottom: 20, ...textShadow },
   notice: {
     marginTop: -6,
     marginBottom: 16,
     padding: 10,
-    borderRadius: 10,
+    borderRadius: radii.md,
     overflow: 'hidden',
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     color: scene.text,
-    fontSize: 15,
+    fontSize: fontSize.subtitle,
   },
-  formError: { color: scene.error, fontSize: 14, marginBottom: 12, ...textShadow },
+  formError: { color: scene.error, fontSize: fontSize.label, marginBottom: 12, ...textShadow },
   signUpRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.xs },
-  signUpText: { fontSize: 15, color: scene.textMuted, ...textShadow },
+  signUpText: { fontSize: fontSize.subtitle, color: scene.textMuted, ...textShadow },
 });

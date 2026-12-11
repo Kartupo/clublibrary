@@ -31,6 +31,8 @@ import Avatar from '../components/Avatar';
 import { ClubBadge } from '../components/ClubBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { cardShadowStyle, FeedbackText, StateView } from '../components/Feedback';
+import { FadeIn } from '../components/Motion';
+import { PostCardSkeleton } from '../components/Skeleton';
 import { CountButton, LikeButton } from '../components/PostCard';
 import PostVideo from '../components/PostVideo';
 import ScreenHeader from '../components/ScreenHeader';
@@ -43,7 +45,7 @@ import { usePagedList } from '../hooks/usePagedList';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { announcePostDeleted } from '../postEvents';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   postId: number;
@@ -61,6 +63,9 @@ type Props = {
 
 // role: the viewer's role in the post's club ('admin' for a Platform Administrator)
 type PostPage = { post: Post; role: string };
+
+// How close to the end of the page counts as "at the end" (rounding, the last comment's margin)
+const END_SLACK = 32;
 
 async function loadPost(postId: number): Promise<PostPage> {
   const post = await fetchPost(postId);
@@ -108,9 +113,14 @@ export default function PostScreen({
   // when the keyboard opens
   const scrollY = useRef(0);
   const viewHeight = useRef(0);
-  // True from the moment the keyboard starts to open until it closes. Only then does a
-  // shorter page mean "the keyboard took room"; the comment bar appearing must not scroll.
+  const contentHeight = useRef(0);
+  // True from the moment the comment box takes focus or the keyboard starts to open, until
+  // the keyboard closes. Only then does a shorter page mean "the keyboard took room"; the
+  // comment bar appearing must not scroll. The focus comes first on every platform: Android
+  // shrinks the window before it reports the keyboard, so waiting for that report missed it.
   const keyboardOpen = useRef(false);
+  // Whether the end of the comments was in view when the comment box took focus
+  const atEndOnFocus = useRef(false);
   useEffect(() => {
     const ios = Platform.OS === 'ios';
     const show = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => {
@@ -119,11 +129,24 @@ export default function PostScreen({
     const hide = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => {
       keyboardOpen.current = false;
     });
+    // Once the keyboard is fully open: someone who was reading the last comments still sees
+    // them, whatever the platform did to the page on the way
+    const shown = Keyboard.addListener('keyboardDidShow', () => {
+      if (!atEndOnFocus.current) return;
+      atEndOnFocus.current = false;
+      scrollRef.current?.scrollToEnd({ animated: true });
+    });
     return () => {
       show.remove();
       hide.remove();
+      shown.remove();
     };
   }, []);
+
+  function commentBoxFocused() {
+    keyboardOpen.current = true;
+    atEndOnFocus.current = scrollY.current + viewHeight.current >= contentHeight.current - END_SLACK;
+  }
   const firstKey = useRef(refreshKey);
   const shownCommentsPage = useRef(comments.page);
   useLayoutEffect(() => {
@@ -184,7 +207,8 @@ export default function PostScreen({
             scrollRef.current?.scrollTo({ y: scrollY.current + shrunk, animated: Platform.OS === 'ios' });
           }
         }}
-        onContentSizeChange={() => {
+        onContentSizeChange={(_width, height) => {
+          contentHeight.current = height;
           if (!scrollToEndNext.current) return;
           scrollToEndNext.current = false;
           scrollRef.current?.scrollToEnd({ animated: true });
@@ -193,22 +217,24 @@ export default function PostScreen({
           <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
       >
-        <StateView state={state} onRetry={retry} loadingLabel="Loading the post" missingText="This post does not exist or was deleted." />
+        <StateView state={state} onRetry={retry} loadingLabel="Loading the post" missingText="This post does not exist or was deleted." skeleton={<PostCardSkeleton />} />
         {state.status === 'ready' && state.refreshError ? <Text style={styles.error}>{state.refreshError}</Text> : null}
         {page ? (
-          <PostDetail
-            post={page.post}
-            canManage={page.role === 'captain' || page.role === 'manager'}
-            canInteract={canInteract}
-            comments={comments}
-            commentCount={shownCount}
-            setCommentCount={(change) => setCommentCount((count) => change(count ?? page.post.comment_count))}
-            onSessionEnded={onSessionEnded}
-            onOpenClub={onOpenClub}
-            onOpenUser={onOpenUser}
-            onEdit={onEdit}
-            onDeleted={onDeleted}
-          />
+          <FadeIn style={styles.fadeGroup}>
+            <PostDetail
+              post={page.post}
+              canManage={page.role === 'captain' || page.role === 'manager'}
+              canInteract={canInteract}
+              comments={comments}
+              commentCount={shownCount}
+              setCommentCount={(change) => setCommentCount((count) => change(count ?? page.post.comment_count))}
+              onSessionEnded={onSessionEnded}
+              onOpenClub={onOpenClub}
+              onOpenUser={onOpenUser}
+              onEdit={onEdit}
+              onDeleted={onDeleted}
+            />
+          </FadeIn>
         ) : null}
       </ScrollView>
       {page && canInteract ? (
@@ -217,6 +243,7 @@ export default function PostScreen({
           bottomInset={keyboardVisible ? 0 : insets.bottom}
           onSessionEnded={onSessionEnded}
           onAdded={commentAdded}
+          onFocus={commentBoxFocused}
         />
       ) : null}
     </KeyboardAvoidingView>
@@ -230,12 +257,15 @@ function CommentBar({
   bottomInset,
   onSessionEnded,
   onAdded,
+  onFocus,
 }: {
   postId: number;
   bottomInset: number;
   onSessionEnded: (message: string) => void;
   // Returns what to tell the user about where the comment is
   onAdded: (comment: Comment) => string;
+  // The box took focus: the keyboard is about to open
+  onFocus: () => void;
 }) {
   const action = useAction(onSessionEnded);
   const [draft, setDraft] = useState('');
@@ -287,6 +317,7 @@ function CommentBar({
               if (draftError) setDraftError('');
               if (action.feedback) action.clearFeedback();
             }}
+            onFocus={onFocus}
             placeholder="Add a comment…"
             placeholderTextColor={colors.muted}
             accessibilityLabel="Add a comment"
@@ -553,24 +584,26 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
-  card: { padding: spacing.md, borderRadius: 18, backgroundColor: colors.surface, gap: 12 },
+  // Fades the post in as one block, keeping the gap of `content` between its parts
+  fadeGroup: { gap: spacing.md },
+  card: { padding: spacing.md, borderRadius: radii.card, backgroundColor: colors.surface, gap: 12 },
   club: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  clubName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  body: { fontSize: 16, lineHeight: 24, color: colors.text },
-  media: { borderRadius: 12, overflow: 'hidden', backgroundColor: colors.wash },
+  clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  muted: { fontSize: fontSize.label, color: colors.muted },
+  body: { fontSize: fontSize.body, lineHeight: 24, color: colors.text },
+  media: { borderRadius: radii.control, overflow: 'hidden', backgroundColor: colors.wash },
   image: { width: '100%', aspectRatio: 4 / 3 },
   footer: { flexDirection: 'row', gap: spacing.sm },
   manage: { flexDirection: 'row', gap: spacing.sm, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline },
-  error: { fontSize: 14, color: colors.error, textAlign: 'center' },
+  error: { fontSize: fontSize.label, color: colors.error, textAlign: 'center' },
   section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   retry: { alignItems: 'center', gap: spacing.sm },
-  comment: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surface, alignItems: 'flex-start' },
+  comment: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radii.row, backgroundColor: colors.surface, alignItems: 'flex-start' },
   commentHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-  author: { fontSize: 15, fontWeight: '700', color: colors.text },
-  time: { fontSize: 12, color: colors.muted },
-  commentBody: { marginTop: 2, fontSize: 15, lineHeight: 21, color: colors.text },
+  author: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
+  time: { fontSize: fontSize.caption, color: colors.muted },
+  commentBody: { marginTop: 2, fontSize: fontSize.subtitle, lineHeight: 21, color: colors.text },
   delete: { width: 48, height: 48, marginTop: -10, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   bar: {
     paddingTop: spacing.sm,
@@ -588,20 +621,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 13,
     paddingBottom: 13,
-    borderRadius: 24,
+    borderRadius: radii.large,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.background,
-    fontSize: 16,
+    fontSize: fontSize.body,
     lineHeight: 21,
     color: colors.text,
   },
   barInputError: { borderColor: colors.error },
-  barError: { fontSize: 14, color: colors.error },
-  barSuccess: { fontSize: 14, color: colors.text },
-  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
+  barError: { fontSize: fontSize.label, color: colors.error },
+  barSuccess: { fontSize: fontSize.label, color: colors.text },
+  send: { width: 48, height: 48, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
   sendIdle: { opacity: 0.45 },
-  counter: { fontSize: 12, color: colors.muted, textAlign: 'right' },
-  counterOver: { color: colors.error, fontWeight: '700' },
+  counter: { fontSize: fontSize.caption, color: colors.muted, textAlign: 'right' },
+  counterOver: { color: colors.error, fontWeight: fontWeight.bold },
   pressed: { opacity: 0.7 },
 });

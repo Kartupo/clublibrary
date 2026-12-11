@@ -5,7 +5,7 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAccessibilitySetting } from '../hooks/useAccessibilitySetting';
-import { colors, fontSize, iconSize } from '../theme';
+import { colors, fontSize, fontWeight, iconSize, radii } from '../theme';
 
 const BAR_HEIGHT = 64;
 const SIDE_MARGIN = 16;
@@ -210,8 +210,8 @@ const styles = StyleSheet.create({
   item: { flex: 1, height: BAR_HEIGHT, alignItems: 'center', justifyContent: 'center', gap: 2 },
   itemPressed: { opacity: 0.6 },
   iconSlot: { width: 52, height: 30, alignItems: 'center', justifyContent: 'center' },
-  pill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 15, backgroundColor: colors.primary },
+  pill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: radii.pill, backgroundColor: colors.primary },
   // Caption size, the smallest text size of docs/design/StyleGuide.md
-  label: { fontSize: fontSize.caption, fontWeight: '600', color: INACTIVE_ICON },
-  labelActive: { color: colors.primary, fontWeight: '800' },
+  label: { fontSize: fontSize.caption, fontWeight: fontWeight.semibold, color: INACTIVE_ICON },
+  labelActive: { color: colors.primary, fontWeight: fontWeight.heavy },
 });

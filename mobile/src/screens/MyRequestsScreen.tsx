@@ -8,7 +8,7 @@ import { Button } from '../components/ui';
 import { CATEGORY, formatPostDate, KIND } from '../display';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   onBack: () => void;
@@ -101,17 +101,17 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
   sent: {
     padding: 12,
-    borderRadius: 10,
+    borderRadius: radii.md,
     overflow: 'hidden',
-    backgroundColor: '#EEF5F3',
+    backgroundColor: colors.successWash,
     color: colors.success,
-    fontSize: 15,
+    fontSize: fontSize.subtitle,
     lineHeight: 21,
   },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
-  row: { gap: 4, padding: 14, borderRadius: 14, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  row: { gap: 4, padding: 14, borderRadius: radii.row, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  name: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
-  meta: { fontSize: 14, color: colors.muted },
-  reason: { fontSize: 15, color: colors.text, marginTop: 4 },
+  name: { flex: 1, fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  meta: { fontSize: fontSize.label, color: colors.muted },
+  reason: { fontSize: fontSize.subtitle, color: colors.text, marginTop: 4 },
 });

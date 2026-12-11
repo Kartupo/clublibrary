@@ -29,7 +29,7 @@ import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { pickPostMedia } from '../pickers';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, scene, spacing } from '../theme';
 
 type Props =
   | { mode: 'create'; clubId?: number; onSaved: (postId: number) => void; onCancel: () => void; onSessionEnded: (message: string) => void }
@@ -400,33 +400,33 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
   postingAs: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginBottom: spacing.xs },
-  postingAsText: { flex: 1, fontSize: 15, color: colors.muted },
-  strong: { fontWeight: '700', color: colors.text },
+  postingAsText: { flex: 1, fontSize: fontSize.subtitle, color: colors.muted },
+  strong: { fontWeight: fontWeight.bold, color: colors.text },
   multiline: { minHeight: 160, paddingTop: 12 },
-  counter: { alignSelf: 'flex-end', marginTop: -spacing.sm, fontSize: 12, color: colors.muted },
-  counterOver: { color: colors.error, fontWeight: '700' },
+  counter: { alignSelf: 'flex-end', marginTop: -spacing.sm, fontSize: fontSize.caption, color: colors.muted },
+  counterOver: { color: colors.error, fontWeight: fontWeight.bold },
   mediaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: spacing.sm },
-  label: { fontSize: 15, fontWeight: '700', color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
-  hint: { fontSize: 12, color: colors.muted },
+  label: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
+  muted: { fontSize: fontSize.label, color: colors.muted },
+  hint: { fontSize: fontSize.caption, color: colors.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tileWrap: { width: '31%', gap: 4 },
-  tile: { aspectRatio: 1, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.wash },
+  tile: { aspectRatio: 1, borderRadius: radii.control, overflow: 'hidden', backgroundColor: colors.wash },
   tileFailed: { borderWidth: 2, borderColor: colors.error },
   tileImage: { width: '100%', height: '100%' },
-  tileVideo: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F2A28' },
+  tileVideo: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: scene.background },
   remove: {
     position: 'absolute',
     top: 6,
     right: 6,
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(15, 42, 40, 0.8)',
   },
-  tileError: { fontSize: 12, color: colors.error },
-  error: { fontSize: 14, color: colors.error },
+  tileError: { fontSize: fontSize.caption, color: colors.error },
+  error: { fontSize: fontSize.label, color: colors.error },
   pressed: { opacity: 0.7 },
 });

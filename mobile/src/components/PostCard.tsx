@@ -1,10 +1,12 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { Post } from '../api/posts';
 import { formatPostDate } from '../display';
 import { useLike } from '../hooks/useLike';
-import { colors, effects, spacing } from '../theme';
+import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 import { ClubBadge } from './ClubBadge';
+import { usePressScale } from './Motion';
 import { VideoPoster } from './PostVideo';
 import { DecorativeIcon } from './ui';
 
@@ -23,8 +25,11 @@ type Props = {
 
 // A post in a feed (FR-67): club name and logo, publication time, text, first photo or
 // video, and like and comment counts. Liking answers at once and is undone if the
-// server refuses (FR-68).
-export default function PostCard({
+// server refuses (FR-68). Memoised: a feed re-renders often (paging, refreshing, a like on
+// another post) and a card only needs to redraw when its own post or handlers change.
+export default memo(PostCard);
+
+function PostCard({
   post,
   onOpen,
   onOpenClub,
@@ -38,14 +43,17 @@ export default function PostCard({
   const first = post.media[0];
   const more = post.media.length - 1;
   const date = formatPostDate(post.created_at);
+  // The whole card shrinks a little while its club or its text is held
+  const press = usePressScale();
 
   return (
-    <View style={[styles.card, { boxShadow: effects.cardShadow }]}>
+    <Animated.View style={[styles.card, { boxShadow: effects.cardShadow }, press.style]}>
       {showClub && post.club ? (
         <Pressable
           accessibilityRole="link"
           accessibilityLabel={`${post.club.name}, ${date ?? ''}`}
           onPress={() => onOpenClub?.(post.club.id)}
+          {...press.handlers}
           disabled={!onOpenClub}
           style={({ pressed }) => [styles.head, pressed && styles.pressed]}
         >
@@ -65,6 +73,7 @@ export default function PostCard({
         accessibilityRole="button"
         accessibilityLabel={`Open post${post.body ? `: ${post.body.slice(0, 80)}` : ''}`}
         onPress={() => onOpen(post.id)}
+        {...press.handlers}
         style={({ pressed }) => pressed && styles.pressed}
       >
         {post.body ? (
@@ -108,7 +117,7 @@ export default function PostCard({
           {like.error}
         </Text>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -169,14 +178,14 @@ export function CountButton({
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, backgroundColor: colors.surface, padding: spacing.md, gap: 12 },
+  card: { borderRadius: radii.card, backgroundColor: colors.surface, padding: spacing.md, gap: 12 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   headText: { flex: 1 },
-  clubName: { fontSize: 16, fontWeight: '700', color: colors.text },
-  time: { fontSize: 13, color: colors.muted },
+  clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  time: { fontSize: fontSize.small, color: colors.muted },
   timeAlone: { marginBottom: -4 },
-  body: { fontSize: 16, lineHeight: 23, color: colors.text },
-  media: { marginTop: 10, borderRadius: 12, overflow: 'hidden' },
+  body: { fontSize: fontSize.body, lineHeight: 23, color: colors.text },
+  media: { marginTop: 10, borderRadius: radii.control, overflow: 'hidden' },
   mediaImage: { width: '100%', aspectRatio: 4 / 3, backgroundColor: colors.wash },
   more: {
     position: 'absolute',
@@ -184,11 +193,11 @@ const styles = StyleSheet.create({
     bottom: 10,
     paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 10,
+    borderRadius: radii.md,
     overflow: 'hidden',
     backgroundColor: 'rgba(15, 42, 40, 0.8)',
     color: colors.onPrimary,
-    fontWeight: '700',
+    fontWeight: fontWeight.bold,
   },
   footer: { flexDirection: 'row', gap: spacing.sm },
   like: {
@@ -199,13 +208,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     paddingHorizontal: 14,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.hairline,
   },
   likeActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  count: { fontSize: 15, fontWeight: '700', color: colors.text },
+  count: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
   countActive: { color: colors.onPrimary },
   pressed: { opacity: 0.7 },
-  error: { fontSize: 14, color: colors.error },
+  error: { fontSize: fontSize.label, color: colors.error },
 });

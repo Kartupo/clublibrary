@@ -2,6 +2,7 @@ import Feather from '@expo/vector-icons/Feather';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +12,8 @@ import {
   type TextInputInstance,
 } from 'react-native';
 
-import { colors, iconSize, radius, scene } from '../theme';
+import { colors, fontSize, fontWeight, iconSize, radii, scene } from '../theme';
+import { usePressScale } from './Motion';
 
 export { colors };
 
@@ -56,39 +58,45 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
           ? colors.primary
           : colors.onPrimary;
   const inactive = Boolean(disabled || loading);
+  const press = usePressScale();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
-      onPress={onPress}
-      disabled={inactive}
-      style={({ pressed }) => [
-        styles.button,
-        isLink
-          ? styles.linkButton
-          : isBordered
-            ? styles.borderedButton
-            : isSand
-              ? styles.sandButton
-              : styles.primaryButton,
-        // Pressed feedback changes colour only, so nothing around the button moves
-        pressed && (isBordered ? styles.borderedPressed : styles.pressed),
-        inactive && styles.disabled,
-      ]}
-    >
-      {loading ? (
-        <ActivityIndicator color={contentColor} />
-      ) : isBordered ? (
-        <View style={styles.borderedContent}>
-          {icon ? <DecorativeIcon name={icon} color={contentColor} /> : null}
-          <Text style={[styles.borderedText, { color: contentColor }]}>{title}</Text>
-        </View>
-      ) : (
-        <Text style={isLink ? styles.linkText : isSand ? styles.sandText : styles.primaryText}>{title}</Text>
-      )}
-    </Pressable>
+    // Held buttons shrink a little (not links: they are text). A transform does not move
+    // anything around the button.
+    <Animated.View style={isLink ? undefined : press.style}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: inactive, busy: Boolean(loading) }}
+        onPress={onPress}
+        {...(isLink ? null : press.handlers)}
+        disabled={inactive}
+        style={({ pressed }) => [
+          styles.button,
+          isLink
+            ? styles.linkButton
+            : isBordered
+              ? styles.borderedButton
+              : isSand
+                ? styles.sandButton
+                : styles.primaryButton,
+          // Pressed buttons also change colour, as before
+          pressed && (isBordered ? styles.borderedPressed : styles.pressed),
+          inactive && styles.disabled,
+        ]}
+      >
+        {loading ? (
+          <ActivityIndicator color={contentColor} />
+        ) : isBordered ? (
+          <View style={styles.borderedContent}>
+            {icon ? <DecorativeIcon name={icon} color={contentColor} /> : null}
+            <Text style={[styles.borderedText, { color: contentColor }]}>{title}</Text>
+          </View>
+        ) : (
+          <Text style={isLink ? styles.linkText : isSand ? styles.sandText : styles.primaryText}>{title}</Text>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -159,41 +167,41 @@ export function TextField({ label, error, variant = 'default', labelAside, ref, 
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 48, borderRadius: radius, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  button: { minHeight: 48, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   primaryButton: { backgroundColor: colors.primary },
   linkButton: { backgroundColor: 'transparent' },
-  borderedButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderRadius: 12 },
+  borderedButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderRadius: radii.control },
   sandButton: { backgroundColor: colors.sand },
   pressed: { opacity: 0.75 },
   borderedPressed: { backgroundColor: colors.wash },
-  primaryText: { color: colors.onPrimary, fontSize: 16, fontWeight: '600' },
-  linkText: { color: colors.primary, fontSize: 15 },
-  sandText: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  primaryText: { color: colors.onPrimary, fontSize: fontSize.body, fontWeight: fontWeight.semibold },
+  linkText: { color: colors.primary, fontSize: fontSize.subtitle },
+  sandText: { color: colors.text, fontSize: fontSize.body, fontWeight: fontWeight.bold },
   borderedContent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  borderedText: { fontSize: 15, fontWeight: '700' },
+  borderedText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold },
   disabled: { opacity: 0.6 },
   textLinkTarget: { minHeight: 48, justifyContent: 'center' },
-  textLink: { fontSize: 15 },
+  textLink: { fontSize: fontSize.subtitle },
   textLinkPrimary: { color: colors.primary },
   // White, bold and underlined: readable over every part of the scene behind the glass
-  textLinkLight: { color: scene.text, fontWeight: '600', textDecorationLine: 'underline' },
+  textLinkLight: { color: scene.text, fontWeight: fontWeight.semibold, textDecorationLine: 'underline' },
   field: { marginBottom: 14 },
   labelRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, marginBottom: 6 },
-  label: { fontSize: 14, fontWeight: '500', color: colors.text },
+  label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
   labelGlass: { color: scene.text },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     minHeight: 48,
-    fontSize: 16,
+    fontSize: fontSize.body,
     color: colors.text,
     backgroundColor: colors.surface,
   },
   inputGlass: { borderColor: scene.inputBorder, backgroundColor: scene.inputBackground, color: scene.text },
   inputError: { borderColor: colors.error },
   inputErrorGlass: { borderColor: scene.error },
-  error: { color: colors.error, fontSize: 13, marginTop: 4 },
+  error: { color: colors.error, fontSize: fontSize.small, marginTop: 4 },
   errorGlass: { color: scene.error },
 });

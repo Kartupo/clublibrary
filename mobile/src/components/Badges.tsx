@@ -1,7 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ROLE, type MembershipRole } from '../display';
-import { colors, spacing } from '../theme';
+import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 
 // Member, Manager or Captain as a small filled chip (style guide "Role chip")
 export function RoleBadge({ role }: { role: MembershipRole }) {
@@ -79,40 +79,40 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 7,
+    borderRadius: radii.chip,
     overflow: 'hidden',
     color: colors.onPrimary,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fontSize.caption,
+    fontWeight: fontWeight.bold,
   },
   badge: {
     alignSelf: 'flex-start',
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: 7,
+    borderRadius: radii.chip,
     overflow: 'hidden',
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fontSize.caption,
+    fontWeight: fontWeight.bold,
   },
   badgeNeutral: { backgroundColor: colors.sand, color: colors.text },
   badgeAccent: { backgroundColor: colors.accent, color: colors.onPrimary },
   badgeSuccess: { backgroundColor: colors.primary, color: colors.onPrimary },
   field: { marginBottom: 14, gap: 6 },
-  label: { fontSize: 14, fontWeight: '500', color: colors.text },
+  label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
   chipRow: { flexDirection: 'row', gap: spacing.sm },
   wrap: { flexWrap: 'wrap' },
   chip: {
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 16,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 15, fontWeight: '600', color: colors.text },
+  chipText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   chipTextSelected: { color: colors.onPrimary },
   pressed: { opacity: 0.75 },
-  error: { color: colors.error, fontSize: 13 },
+  error: { color: colors.error, fontSize: fontSize.small },
 });

@@ -2,7 +2,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, scene } from '../theme';
+import { colors, radii, scene } from '../theme';
 import { DecorativeIcon } from './ui';
 
 // Post videos are stored on Cloudinary, which serves a still of a video when its address
@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   playSign: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
     paddingLeft: 4,

@@ -10,13 +10,15 @@ import { Badge } from '../components/Badges';
 import { ClubBadge } from '../components/ClubBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { cardShadowStyle, FeedbackText, StateView } from '../components/Feedback';
+import { FadeIn } from '../components/Motion';
+import { EventPageSkeleton } from '../components/Skeleton';
 import ScreenHeader from '../components/ScreenHeader';
 import { Button, DecorativeIcon } from '../components/ui';
 import { EVENT_TYPE, formatEventSchedule, studyYearLabel } from '../display';
 import { useAction } from '../hooks/useAction';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   eventId: number;
@@ -114,11 +116,11 @@ export default function EventScreen({
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
       >
-        <StateView state={state} onRetry={retry} loadingLabel="Loading the event" missingText="This event does not exist or was deleted." />
+        <StateView state={state} onRetry={retry} loadingLabel="Loading the event" missingText="This event does not exist or was deleted." skeleton={<EventPageSkeleton />} />
         {state.status === 'ready' && state.refreshError ? <Text style={styles.error}>{state.refreshError}</Text> : null}
 
         {event ? (
-          <>
+          <FadeIn style={styles.fadeGroup}>
             <View style={[styles.card, cardShadowStyle]}>
               <Pressable
                 accessibilityRole="link"
@@ -217,7 +219,7 @@ export default function EventScreen({
                 <Button title="Delete event" variant="danger" icon="trash-2" onPress={() => setConfirmDelete(true)} />
               </View>
             ) : null}
-          </>
+          </FadeIn>
         ) : null}
       </ScrollView>
 
@@ -291,18 +293,20 @@ function AttendeeList({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
-  card: { padding: 20, borderRadius: 18, backgroundColor: colors.surface, gap: spacing.sm },
+  // Fades the page in as one block, keeping the gap of `content` between its parts
+  fadeGroup: { gap: spacing.md },
+  card: { padding: 20, borderRadius: radii.card, backgroundColor: colors.surface, gap: spacing.sm },
   club: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
-  clubName: { flex: 1, fontSize: 16, fontWeight: '700', color: colors.text },
-  title: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5, color: colors.text },
+  clubName: { flex: 1, fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.5, color: colors.text },
   badges: { flexDirection: 'row', gap: spacing.xs },
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  lineText: { flex: 1, fontSize: 15, color: colors.text },
-  description: { marginTop: spacing.xs, fontSize: 15, lineHeight: 22, color: colors.text },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  lineText: { flex: 1, fontSize: fontSize.subtitle, color: colors.text },
+  description: { marginTop: spacing.xs, fontSize: fontSize.subtitle, lineHeight: 22, color: colors.text },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
-  muted: { fontSize: 14, color: colors.muted },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  muted: { fontSize: fontSize.label, color: colors.muted },
   answers: { flexDirection: 'row', gap: spacing.sm },
   answer: {
     flex: 1,
@@ -311,7 +315,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderRadius: 12,
+    borderRadius: radii.control,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -319,15 +323,15 @@ const styles = StyleSheet.create({
   // Style guide: the accent fill marks "Going"
   answerGoing: { backgroundColor: colors.accent, borderColor: colors.accent },
   answerNotGoing: { backgroundColor: colors.primary, borderColor: colors.primary },
-  answerText: { fontSize: 16, fontWeight: '700', color: colors.text },
+  answerText: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   answerTextSelected: { color: colors.onPrimary },
-  counts: { fontSize: 16, fontWeight: '700', color: colors.text },
-  list: { borderRadius: 14, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, overflow: 'hidden' },
+  counts: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
+  list: { borderRadius: radii.row, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, overflow: 'hidden' },
   listHead: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
-  listTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  listTitle: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: colors.hairline },
   personText: { flex: 1 },
-  personName: { fontSize: 15, fontWeight: '600', color: colors.text },
+  personName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   manage: { marginTop: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.hairline },
   pressed: { opacity: 0.7 },
 });

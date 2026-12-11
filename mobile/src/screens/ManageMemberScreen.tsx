@@ -19,7 +19,7 @@ import { ROLE } from '../display';
 import { useAction } from '../hooks/useAction';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
 
 type Props = {
   clubId: number;
@@ -177,9 +177,9 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
   person: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   personText: { flex: 1, alignItems: 'flex-start', gap: 4 },
-  name: { fontSize: 20, fontWeight: '800', color: colors.text },
+  name: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  muted: { fontSize: 14, color: colors.muted },
+  muted: { fontSize: fontSize.label, color: colors.muted },
   group: { gap: spacing.xs },
   danger: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.hairline },
 });

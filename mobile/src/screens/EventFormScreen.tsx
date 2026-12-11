@@ -14,7 +14,7 @@ import {
   type EventVisibility,
 } from '../api/events';
 import { fetchMyClubRole } from '../api/posts';
-import { ChoiceChips } from '../components/Badges';
+import SelectField from '../components/SelectField';
 import DateField from '../components/DateField';
 import { FeedbackText, StateView } from '../components/Feedback';
 import ScreenHeader from '../components/ScreenHeader';
@@ -25,7 +25,7 @@ import { useAction } from '../hooks/useAction';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 // New event (clubId) or edit (eventId), wireframe M-12
 type Props =
@@ -217,7 +217,7 @@ export default function EventFormScreen(props: Props) {
             <>
               <Text style={styles.club}>{loaded.clubName}</Text>
               <TextField label="Title" value={title} onChangeText={setTitle} error={errors.title} />
-              <ChoiceChips label="Type" choices={EVENT_TYPE_OPTIONS} value={type} onChange={setType} error={errors.type} />
+              <SelectField label="Type" choices={EVENT_TYPE_OPTIONS} value={type} onChange={setType} placeholder="Choose a type" error={errors.type} />
               <View style={styles.row}>
                 <View style={styles.dateCol}>
                   <DateField label="Date" value={startDate} onChange={changeStartDate} minKey={dayKey(new Date())} error={errors.startDate} />
@@ -268,7 +268,7 @@ export default function EventFormScreen(props: Props) {
                 />
               </View>
               <TextField label="Place" value={location} onChangeText={setLocation} error={errors.location} placeholder="e.g. EEB building, room 3" />
-              <ChoiceChips label="Visible to" choices={VISIBILITY_CHOICES} value={visibility} onChange={setVisibility} />
+              <SelectField label="Visible to" choices={VISIBILITY_CHOICES} value={visibility} onChange={setVisibility} />
               {losesAnswers ? (
                 <Text style={styles.warning} accessibilityLiveRegion="polite">
                   Changing to Members only removes the answers of people who are not members.
@@ -297,13 +297,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.xs },
-  club: { fontSize: 16, fontWeight: '700', color: colors.muted, marginBottom: spacing.sm },
+  club: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.muted, marginBottom: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   dateCol: { flex: 3 },
   timeCol: { flex: 2 },
   link: { alignItems: 'flex-start', marginTop: -6, marginBottom: spacing.sm },
   multiline: { minHeight: 120, paddingTop: 12 },
-  warning: { fontSize: 14, color: colors.text, backgroundColor: colors.wash, padding: 10, borderRadius: 10, overflow: 'hidden', marginBottom: spacing.sm },
-  hint: { fontSize: 12, color: colors.muted },
-  error: { fontSize: 15, color: colors.error },
+  warning: { fontSize: fontSize.label, color: colors.text, backgroundColor: colors.wash, padding: 10, borderRadius: radii.md, overflow: 'hidden', marginBottom: spacing.sm },
+  hint: { fontSize: fontSize.caption, color: colors.muted },
+  error: { fontSize: fontSize.subtitle, color: colors.error },
 });

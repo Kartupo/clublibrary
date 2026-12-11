@@ -3,11 +3,13 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 
 import { ApiError } from '../api/client';
 import { fetchUserProfile, type PublicUser } from '../api/users';
+import { FadeIn } from '../components/Motion';
+import { ProfileClubCard } from '../components/ProfileClubCard';
 import { ProfileCardSkeleton, ProfileHeaderCard } from '../components/ProfileHeaderCard';
 import TabHeader from '../components/TabHeader';
 import { Button } from '../components/ui';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   userId: number;
@@ -15,6 +17,7 @@ type Props = {
   onOwnProfile: () => void;
   onSessionEnded: (message: string) => void;
   onBack?: () => void;
+  onOpenClub?: (clubId: number) => void;
 };
 
 type State =
@@ -26,9 +29,10 @@ type State =
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 const NOT_FOUND = 'This profile does not exist.';
 
-// Another student's profile (WBS-5.2, FR-22), matching
-// frontend/components/profile/user-profile.tsx: read-only public fields only.
-export default function UserProfileScreen({ userId, onOwnProfile, onSessionEnded, onBack }: Props) {
+// Another student's profile (M-19, WBS-5.2, FR-22), matching
+// frontend/components/profile/user-profile.tsx: read-only public fields only, and the
+// clubs the owner chose to show (T-05).
+export default function UserProfileScreen({ userId, onOwnProfile, onSessionEnded, onBack, onOpenClub }: Props) {
   const insets = useSafeInsets();
   const validId = Number.isInteger(userId) && userId > 0;
   const [state, setState] = useState<State>(validId ? { status: 'loading' } : { status: 'not_found' });
@@ -134,16 +138,41 @@ export default function UserProfileScreen({ userId, onOwnProfile, onSessionEnded
             <Button title="Try again" variant="outline" icon="refresh-cw" onPress={handleRetry} />
           </View>
         ) : (
-          <>
+          <FadeIn style={styles.fadeGroup}>
             {state.refreshError ? (
               <Text style={styles.error} accessibilityLiveRegion="polite">
                 {state.refreshError}
               </Text>
             ) : null}
             <ProfileHeaderCard person={state.user} />
-          </>
+            <ClubsSection user={state.user} onOpenClub={onOpenClub} />
+          </FadeIn>
         )}
       </ScrollView>
+    </View>
+  );
+}
+
+// The server already left out what the owner hides (T-05): no clubs, or no roles
+function ClubsSection({ user, onOpenClub }: { user: PublicUser; onOpenClub?: (clubId: number) => void }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        Clubs
+      </Text>
+      {user.clubs_hidden || user.clubs === null ? (
+        <View style={styles.dashedCard}>
+          <Text style={styles.emptyText}>This user keeps their clubs private.</Text>
+        </View>
+      ) : user.clubs.length === 0 ? (
+        <View style={styles.dashedCard}>
+          <Text style={styles.emptyText}>Not a member of any club yet.</Text>
+        </View>
+      ) : (
+        user.clubs.map((club) => (
+          <ProfileClubCard key={club.id} club={club} role={club.role} onOpenClub={onOpenClub} />
+        ))
+      )}
     </View>
   );
 }
@@ -158,7 +187,20 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
+  // Fades the profile in as one block after its skeleton, keeping the gap of `content`
+  fadeGroup: { gap: spacing.md },
   messageBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
-  notFound: { fontSize: 15, color: colors.muted, textAlign: 'center' },
-  error: { fontSize: 15, color: colors.error, textAlign: 'center' },
+  notFound: { fontSize: fontSize.subtitle, color: colors.muted, textAlign: 'center' },
+  error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
+  // Same section title and dashed card as the clubs on your own profile (ProfileScreen)
+  section: { gap: 12 },
+  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
+  dashedCard: {
+    borderRadius: radii.card,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderColor: colors.hairline,
+    padding: 18,
+  },
+  emptyText: { fontSize: fontSize.label, fontWeight: fontWeight.semibold, color: colors.muted, textAlign: 'center' },
 });

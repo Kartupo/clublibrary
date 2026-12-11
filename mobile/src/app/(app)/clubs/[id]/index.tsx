@@ -4,6 +4,11 @@ import { useSession } from '../../../../context/SessionContext';
 import { goBackOr, numericParam, useFocusRefreshKey } from '../../../../hooks/useRouteHelpers';
 import ClubScreen, { type ClubTab } from '../../../../screens/ClubScreen';
 
+// Declared once, outside the component, so the memoised cards and rows get the same
+// handlers on every render and do not redraw for nothing
+const openEvent = (eventId: number) => router.push(`/events/${eventId}`);
+const openPost = (postId: number) => router.push(`/posts/${postId}`);
+
 // M-14 Club page (FR-41, FR-43 to FR-50, FR-55, FR-71)
 export default function ClubRoute() {
   const params = useLocalSearchParams<{ id?: string; tab?: string }>();
@@ -20,8 +25,8 @@ export default function ClubRoute() {
       initialTab={tab}
       onBack={() => goBackOr('/clubs')}
       onSessionEnded={endSession}
-      onOpenEvent={(eventId) => router.push(`/events/${eventId}`)}
-      onOpenPost={(postId) => router.push(`/posts/${postId}`)}
+      onOpenEvent={openEvent}
+      onOpenPost={openPost}
       onOpenUser={(userId) => router.push(`/users/${userId}`)}
       onManageMember={(userId) => router.push(`/clubs/${clubId}/members/${userId}`)}
       onEditClub={() => router.push(`/clubs/${clubId}/edit`)}

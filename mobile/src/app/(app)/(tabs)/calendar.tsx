@@ -7,6 +7,10 @@ import { useSession } from '../../../context/SessionContext';
 import { useFocusRefreshKey } from '../../../hooks/useRouteHelpers';
 import CalendarScreen from '../../../screens/CalendarScreen';
 
+// Declared once, outside the component, so the memoised cards and rows get the same
+// handlers on every render and do not redraw for nothing
+const openEvent = (eventId: number) => router.push(`/events/${eventId}`);
+
 // M-10 Calendar (FR-60 to FR-62)
 export default function CalendarTab() {
   const { endSession, user } = useSession();
@@ -27,7 +31,7 @@ export default function CalendarTab() {
       <CalendarScreen
         onSessionEnded={endSession}
         isAdmin={Boolean(user?.is_admin)}
-        onOpenEvent={(eventId) => router.push(`/events/${eventId}`)}
+        onOpenEvent={openEvent}
         onDiscover={() => router.navigate('/discover')}
         refreshKey={useFocusRefreshKey()}
         todayRequest={todayRequest}

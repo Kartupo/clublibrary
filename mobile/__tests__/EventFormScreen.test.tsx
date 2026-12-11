@@ -118,9 +118,18 @@ async function chooseDay(field: 'Date' | 'End date', day: string, months = 0) {
   await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${day}`) }));
 }
 
+// Picks an answer of a dropdown ("Type" or "Visible to"): opens its list, then taps the answer
+async function choose(field: 'Type' | 'Visible to', answer: string) {
+  await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${field}: `) }));
+  await fireEvent.press(screen.getByRole('radio', { name: answer }));
+}
+
+// The dropdown shows its chosen answer in its name, e.g. "Visible to: Everyone"
+const chosen = (field: 'Type' | 'Visible to', answer: string) => screen.getByRole('button', { name: `${field}: ${answer}` });
+
 async function fillRequiredFields(start = '18:00') {
   await fireEvent.changeText(screen.getByLabelText('Title'), '  Robot Arena Night  ');
-  await fireEvent.press(screen.getByRole('radio', { name: 'Social' }));
+  await choose('Type', 'Social');
   await chooseDay('Date', 'Tuesday 15 December 2026');
   await fireEvent.changeText(screen.getByLabelText('Start'), start);
   await fireEvent.changeText(screen.getByLabelText('Place'), ' Ayazağa campus, EEB 2104 ');
@@ -144,11 +153,11 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     expect(screen.getByRole('header', { name: 'New event' })).toBeOnTheScreen();
     expect(screen.getByText('ITU Robotics Team')).toBeOnTheScreen();
     // New events are for members unless the user chooses otherwise
-    expect(screen.getByRole('radio', { name: 'Members only' })).toBeChecked();
+    expect(chosen('Visible to', 'Members only')).toBeOnTheScreen();
 
     await fillRequiredFields('18:00');
     await addEndTime('20:30');
-    await fireEvent.press(screen.getByRole('radio', { name: 'Everyone' }));
+    await choose('Visible to', 'Everyone');
     await fireEvent.changeText(screen.getByLabelText('Details (optional)'), '  Watch the robots compete.  ');
     await save();
 
@@ -235,7 +244,7 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
   it.each(['11:00', '12:00'])('refuses a start at %s today, which is not in the future (FR-52)', async (time) => {
     await renderCreate();
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Lunch meeting');
-    await fireEvent.press(screen.getByRole('radio', { name: 'Meeting' }));
+    await choose('Type', 'Meeting');
     await chooseDay('Date', 'Thursday 10 December 2026');
     await fireEvent.changeText(screen.getByLabelText('Start'), time);
     await fireEvent.changeText(screen.getByLabelText('Place'), 'EEB 2104');
@@ -249,7 +258,7 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
   it('accepts a start a minute from now', async () => {
     const { onSaved } = await renderCreate();
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Lunch meeting');
-    await fireEvent.press(screen.getByRole('radio', { name: 'Meeting' }));
+    await choose('Type', 'Meeting');
     await chooseDay('Date', 'Thursday 10 December 2026');
     await fireEvent.changeText(screen.getByLabelText('Start'), '12:01');
     await fireEvent.changeText(screen.getByLabelText('Place'), 'EEB 2104');
@@ -319,8 +328,8 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
   it('shows no members-only warning for a new event: it has no answers to lose', async () => {
     await renderCreate();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Everyone' }));
-    await fireEvent.press(screen.getByRole('radio', { name: 'Members only' }));
+    await choose('Visible to', 'Everyone');
+    await choose('Visible to', 'Members only');
 
     expect(screen.queryByText(/removes the answers of people who are not members/)).toBeNull();
   });
@@ -459,12 +468,12 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
 
     expect(requests()).toEqual(['GET /events/9', 'GET /clubs/2/my-role']);
     expect(screen.getByRole('header', { name: 'Edit event' })).toBeOnTheScreen();
-    expect(screen.getByRole('radio', { name: 'Workshop' })).toBeChecked();
+    expect(chosen('Type', 'Workshop')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Date: Tuesday 15 December 2026' })).toBeOnTheScreen();
     expect(screen.getByLabelText('Start')).toHaveDisplayValue('18:00');
     expect(screen.getByLabelText('End')).toHaveDisplayValue('20:00');
     expect(screen.getByLabelText('Place')).toHaveDisplayValue('EEB 2104');
-    expect(screen.getByRole('radio', { name: 'Everyone' })).toBeChecked();
+    expect(chosen('Visible to', 'Everyone')).toBeOnTheScreen();
     expect(screen.getByLabelText('Details (optional)')).toHaveDisplayValue('Bring a laptop.');
     expect(screen.getByRole('link', { name: 'Remove the end time' })).toBeOnTheScreen();
 
@@ -488,13 +497,13 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
     const warning = 'Changing to Members only removes the answers of people who are not members.';
     expect(screen.queryByText(warning)).toBeNull();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Members only' }));
+    await choose('Visible to', 'Members only');
     expect(screen.getByText(warning)).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Everyone' }));
+    await choose('Visible to', 'Everyone');
     expect(screen.queryByText(warning)).toBeNull();
 
-    await fireEvent.press(screen.getByRole('radio', { name: 'Members only' }));
+    await choose('Visible to', 'Members only');
     await save();
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(9));
     expect(sentBody('PATCH /events/9')).toMatchObject({ visibility: 'members' });
@@ -504,7 +513,7 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
     routes['GET /events/9'] = () => jsonResponse(200, { event: { ...EVENT, visibility: 'members' } });
     await renderEdit();
 
-    expect(screen.getByRole('radio', { name: 'Members only' })).toBeChecked();
+    expect(chosen('Visible to', 'Members only')).toBeOnTheScreen();
     expect(screen.queryByText(/removes the answers of people who are not members/)).toBeNull();
   });
 

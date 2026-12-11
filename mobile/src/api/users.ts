@@ -1,4 +1,5 @@
 import { ApiError, request, USE_MOCK } from './client';
+import type { MembershipRole } from '../display';
 import type { ClubCategory, ClubKind } from './discover';
 
 export const NAME_MAX = 100;
@@ -21,13 +22,40 @@ export type UserProfile = {
   // One text; commas separate the interests
   interests: string | null;
   photo_url: string | null;
+  // Who can see the user's clubs on their profile (T-05); only ever sent to the user themselves
+  club_visibility: ClubVisibility;
   created_at: string | null;
 };
 
-// GET /users/<id> -> 200 {user} (FR-22): public fields only, plus whether it is the viewer
+export type ClubVisibility = 'clubs_and_roles' | 'clubs_only' | 'hidden';
+// One definition, shared with ROLE in display.ts
+export type { MembershipRole };
+
+// A club on someone's profile; `role` is missing when the owner shows clubs only
+export type ProfileClub = ClubCard & { role?: MembershipRole };
+
+// GET /users/<id> -> 200 {user} (FR-22): public fields only, plus whether it is the viewer.
+// clubs / clubs_hidden are already filtered by the owner's club_visibility on the server (T-05):
+// clubs is null and clubs_hidden true when the owner keeps their clubs private.
 export type PublicUser = Pick<UserProfile, 'id' | 'name' | 'department' | 'study_year' | 'interests' | 'photo_url'> & {
   is_own_profile: boolean;
+  clubs: ProfileClub[] | null;
+  clubs_hidden: boolean;
 };
+
+// The "Visible to others" line on your own profile
+export const CLUB_VISIBILITY_LABEL: Record<ClubVisibility, string> = {
+  clubs_and_roles: 'clubs and roles',
+  clubs_only: 'clubs only',
+  hidden: 'hidden',
+};
+
+// The two switches of Edit profile map to one setting, so roles can never be shown
+// while the clubs are hidden.
+export function clubVisibilityFrom(showClubs: boolean, showRoles: boolean): ClubVisibility {
+  if (!showClubs) return 'hidden';
+  return showRoles ? 'clubs_and_roles' : 'clubs_only';
+}
 
 // PATCH /users/me -> 200 {user} (FR-21)
 export type ProfileChanges = {
@@ -38,6 +66,7 @@ export type ProfileChanges = {
   photo_url?: string;
   photo_public_id?: string | null;
   remove_photo?: boolean;
+  club_visibility?: ClubVisibility;
 };
 
 export type PickedPhoto = {
@@ -60,7 +89,7 @@ export type ClubCard = {
 // GET /users/me/clubs -> 200 (FR-48): clubs the user is a member of (with role),
 // clubs they follow, and their join requests that are still waiting
 export type MyClubs = {
-  memberships: { club: ClubCard; role: 'captain' | 'manager' | 'member'; joined_at: string | null }[];
+  memberships: { club: ClubCard; role: MembershipRole; joined_at: string | null }[];
   following: { club: ClubCard; followed_at: string | null }[];
   pending_requests: { request_id: number; status: 'pending'; created_at: string | null; club: ClubCard }[];
 };
@@ -88,6 +117,7 @@ let mockProfile: UserProfile = {
   study_year: 3,
   interests: 'AI, robotics, photography',
   photo_url: null,
+  club_visibility: 'clubs_and_roles',
   created_at: '2026-10-15T10:00:00Z',
 };
 
@@ -200,9 +230,14 @@ export async function fetchUserProfile(id: number): Promise<PublicUser> {
         interests: mockProfile.interests,
         photo_url: mockProfile.photo_url,
         is_own_profile: true,
+        // The owner always sees all their clubs with roles (T-05)
+        clubs: MOCK_CLUBS.memberships.map(({ club, role }) => ({ ...club, role })),
+        clubs_hidden: false,
       };
     }
     if (id > 50) throw new ApiError(404, 'User not found.');
+    // A few ids show each club visibility (T-05): 4 hidden, 3 clubs only, the rest clubs and roles
+    const tennis: ClubCard = { id: 3, name: 'ITU Tennis Club', kind: 'club', category: 'sports', logo_url: null };
     return {
       id,
       name: 'Another Student',
@@ -211,13 +246,20 @@ export async function fetchUserProfile(id: number): Promise<PublicUser> {
       interests: 'Music, Hiking',
       photo_url: null,
       is_own_profile: false,
+      ...(id === 4
+        ? { clubs: null, clubs_hidden: true }
+        : id === 3
+          ? { clubs: [tennis], clubs_hidden: false }
+          : { clubs: [{ ...tennis, role: 'manager' as const }], clubs_hidden: false }),
     };
   }
   const data = await request<{ user?: PublicUser }>(`/users/${id}`);
   if (typeof data?.user?.name !== 'string' || typeof data?.user?.is_own_profile !== 'boolean') {
     throw new ApiError(502, UNEXPECTED_ANSWER);
   }
-  return data.user;
+  // A missing or odd clubs field is treated as private: nothing is guessed (T-05)
+  const clubs = Array.isArray(data.user.clubs) ? data.user.clubs : null;
+  return { ...data.user, clubs, clubs_hidden: clubs === null || data.user.clubs_hidden === true };
 }
 
 // FR-21: uploads the picked photo straight to Cloudinary using a one-time signature from

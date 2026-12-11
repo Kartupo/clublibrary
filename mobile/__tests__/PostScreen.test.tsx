@@ -101,6 +101,7 @@ async function keyboard(change: 'Show' | 'Hide') {
 
 // The test renderer's ScrollView shares one scrollTo mock between all scroll views
 const scrollTo = (ScrollView as unknown as { prototype: { scrollTo: jest.Mock } }).prototype.scrollTo;
+const scrollToEnd = (ScrollView as unknown as { prototype: { scrollToEnd: jest.Mock } }).prototype.scrollToEnd;
 const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 400, height } } });
 
 beforeEach(() => {
@@ -162,6 +163,52 @@ describe('PostScreen (M-07)', () => {
     await keyboard('Hide');
     await fireEvent(page, 'layout', layout(700));
     expect(scrollTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('slides the page up as soon as the comment box takes focus, before the keyboard is reported (Android)', async () => {
+    answer('member');
+    await renderPost();
+    const page = scrollViewOf(screen.getByText('Rover passed its outdoor test!'));
+    await fireEvent(page, 'layout', layout(700));
+    await fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 120 } } });
+
+    // Android shrinks the window for the keyboard first and says so only afterwards
+    await fireEvent(screen.getByLabelText('Add a comment'), 'focus');
+    await fireEvent(page, 'layout', layout(400));
+
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo.mock.calls[0][0]).toEqual(expect.objectContaining({ y: 420 }));
+  });
+
+  it('brings the last comments back into view once the keyboard is open, if they were in view before', async () => {
+    answer('member');
+    await renderPost();
+    const page = scrollViewOf(screen.getByText('Rover passed its outdoor test!'));
+    // Scrolled to the end: 200 + 700 = the 900 px of content
+    await fireEvent(page, 'contentSizeChange', 400, 900);
+    await fireEvent(page, 'layout', layout(700));
+    await fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 200 } } });
+    scrollToEnd.mockClear();
+
+    await fireEvent(screen.getByLabelText('Add a comment'), 'focus');
+    await keyboard('Show');
+
+    expect(scrollToEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the page where it is once the keyboard is open, if the reader was further up', async () => {
+    answer('member');
+    await renderPost();
+    const page = scrollViewOf(screen.getByText('Rover passed its outdoor test!'));
+    await fireEvent(page, 'contentSizeChange', 400, 2000);
+    await fireEvent(page, 'layout', layout(700));
+    await fireEvent.scroll(page, { nativeEvent: { contentOffset: { x: 0, y: 200 } } });
+    scrollToEnd.mockClear();
+
+    await fireEvent(screen.getByLabelText('Add a comment'), 'focus');
+    await keyboard('Show');
+
+    expect(scrollToEnd).not.toHaveBeenCalled();
   });
 
   it('opens at the top: the comment bar appearing under the page does not scroll it', async () => {

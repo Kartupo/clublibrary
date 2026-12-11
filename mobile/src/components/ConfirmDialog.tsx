@@ -1,7 +1,7 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { cardShadowStyle } from './Feedback';
-import { colors, spacing } from '../theme';
+import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import { Button } from './ui';
 
 type Props = {
@@ -52,10 +52,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: spacing.sm,
     padding: spacing.lg,
-    borderRadius: 18,
+    borderRadius: radii.card,
     backgroundColor: colors.surface,
   },
-  title: { fontSize: 19, fontWeight: '800', color: colors.text },
-  message: { fontSize: 15, lineHeight: 22, color: colors.muted },
+  title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  message: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted },
   buttons: { gap: spacing.sm, marginTop: spacing.sm },
 });

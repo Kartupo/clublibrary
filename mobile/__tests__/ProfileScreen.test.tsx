@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { TestInstance } from 'test-renderer';
 
-import type { ClubCard, MyClubs, UserProfile } from '../src/api/users';
+import type { ClubCard, ClubVisibility, MyClubs, UserProfile } from '../src/api/users';
 import ProfileScreen from '../src/screens/ProfileScreen';
 
 // Shaped like the backend answers (backend/api/routes/users.py, User.to_dict)
@@ -15,6 +15,7 @@ const PROFILE: UserProfile = {
   study_year: 3,
   interests: ' AI ,robotics,, photography ',
   photo_url: null,
+  club_visibility: 'clubs_and_roles',
   created_at: '2026-10-15T10:00:00Z',
 };
 
@@ -272,6 +273,49 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     await fireEvent.press(toggle);
     expect(screen.getByRole('button', { name: 'Hide followed clubs' })).toBeExpanded();
     expect(screen.getByText('Technology')).toBeOnTheScreen();
+  });
+});
+
+describe('ProfileScreen club visibility line (T-05, FR-80)', () => {
+  it.each<[ClubVisibility, string]>([
+    ['clubs_and_roles', 'Visible to others: clubs and roles'],
+    ['clubs_only', 'Visible to others: clubs only'],
+    ['hidden', 'Visible to others: hidden'],
+  ])('with club_visibility "%s" says "%s" under My clubs, and you still see your own roles', async (visibility, line) => {
+    answer(profileRoutes({ ...PROFILE, club_visibility: visibility }));
+
+    await renderProfile();
+
+    const myClubs = await screen.findByRole('header', { name: 'My clubs' });
+    const note = screen.getByText(line);
+    // Inside the My clubs section: below its title, above the Following card
+    expect(isAbove(myClubs, note)).toBe(true);
+    expect(isAbove(note, screen.getByRole('header', { name: 'Following 1 club' }))).toBe(true);
+    expect(screen.getAllByText(/^Visible to others:/)).toHaveLength(1);
+    // The setting changes what others see, not your own profile: roles stay on your cards
+    expect(screen.getByText('Captain')).toBeOnTheScreen();
+    expect(screen.getByText('Member')).toBeOnTheScreen();
+  });
+
+  it('shows the line even when you are not in a club yet', async () => {
+    answer(
+      profileRoutes({ ...PROFILE, club_visibility: 'clubs_only' }, { memberships: [], following: [], pending_requests: [] }),
+    );
+
+    await renderProfile();
+    await screen.findByRole('header', { name: 'My clubs' });
+
+    expect(screen.getByText('Visible to others: clubs only')).toBeOnTheScreen();
+  });
+
+  it('shows no visibility line rather than a guess when the setting is unknown', async () => {
+    answer(profileRoutes({ ...PROFILE, club_visibility: 'everyone' as unknown as ClubVisibility }));
+
+    await renderProfile();
+    await screen.findByRole('header', { name: 'My clubs' });
+
+    expect(screen.queryByText(/^Visible to others:/)).toBeNull();
+    expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
   });
 });
 

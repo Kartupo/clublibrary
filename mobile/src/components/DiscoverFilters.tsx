@@ -11,7 +11,7 @@ import {
   EVENT_TYPE_OPTIONS,
   FilterOption,
 } from '../api/discover';
-import { colors, fontSize, radius, sectionColors, spacing } from '../theme';
+import { colors, fontSize, fontWeight, radii, sectionColors, spacing } from '../theme';
 import { HeaderButton } from './TabHeader';
 import { DecorativeIcon, type FeatherIconName } from './ui';
 
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: radius,
+    borderRadius: radii.md,
     paddingHorizontal: 12,
     minHeight: 48,
   },
@@ -347,8 +347,8 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.sm,
   },
   clearSearchText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fontSize.small,
+    fontWeight: fontWeight.semibold,
     color: colors.primary,
   },
   tabBar: {
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
   tabButton: {
     flex: 1,
     minHeight: 48,
-    borderRadius: 24,
+    borderRadius: radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -370,7 +370,7 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontSize: fontSize.subtitle,
-    fontWeight: '700',
+    fontWeight: fontWeight.bold,
     color: colors.text,
   },
   tabLabelSelected: {
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   },
   filterLabel: {
     fontSize: fontSize.caption,
-    fontWeight: '600',
+    fontWeight: fontWeight.semibold,
     color: colors.muted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -404,7 +404,7 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: 999,
+    borderRadius: radii.pill,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -415,18 +415,18 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   chipText: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: fontSize.label,
+    fontWeight: fontWeight.medium,
     color: colors.text,
   },
   chipTextSelected: {
     color: colors.onPrimary,
-    fontWeight: '600',
+    fontWeight: fontWeight.semibold,
   },
   colorDot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
+    borderRadius: radii.pill,
   },
   summaryRow: {
     flexDirection: 'row',
@@ -440,7 +440,7 @@ const styles = StyleSheet.create({
   panel: {
     gap: spacing.sm,
     padding: 12,
-    borderRadius: radius,
+    borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
@@ -451,18 +451,18 @@ const styles = StyleSheet.create({
     minHeight: 48,
     minWidth: 88,
     paddingHorizontal: 20,
-    borderRadius: radius,
+    borderRadius: radii.md,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.primary,
   },
   doneText: {
-    fontSize: 15,
-    fontWeight: '600',
+    fontSize: fontSize.subtitle,
+    fontWeight: fontWeight.semibold,
     color: colors.onPrimary,
   },
   summaryText: {
-    fontSize: 13,
+    fontSize: fontSize.small,
     color: colors.muted,
   },
   pressed: {
@@ -474,8 +474,8 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.sm,
   },
   resetText: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fontSize.small,
+    fontWeight: fontWeight.semibold,
     color: colors.primary,
   },
 });

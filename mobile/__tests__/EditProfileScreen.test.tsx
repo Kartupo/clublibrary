@@ -1,7 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
-import { PHOTO_MAX_BYTES, type UserProfile } from '../src/api/users';
+import { PHOTO_MAX_BYTES, type ClubVisibility, type UserProfile } from '../src/api/users';
 import EditProfileScreen from '../src/screens/EditProfileScreen';
 
 jest.mock('expo-image-picker', () => ({
@@ -20,6 +20,7 @@ const PROFILE: UserProfile = {
   study_year: 3,
   interests: 'AI, robotics',
   photo_url: 'https://res.cloudinary.com/clublibrary/image/upload/v1/profiles/old.jpg',
+  club_visibility: 'clubs_and_roles',
   created_at: '2026-10-15T10:00:00Z',
 };
 
@@ -218,5 +219,170 @@ describe('EditProfileScreen (UC-04, FR-21, WBS-5.2)', () => {
     expect(
       await screen.findByText('Photo uploads are not available right now. Save without a new photo, or try again later.'),
     ).toBeOnTheScreen();
+  });
+});
+
+// "Who can see my clubs": two switches that make one club_visibility value (clubVisibilityFrom)
+describe('EditProfileScreen club visibility (T-05, FR-80)', () => {
+  const SHOW_CLUBS = 'Show my clubs on my profile';
+  const SHOW_ROLES = 'Show my role in each club';
+  const HELP = 'This only affects your profile. Club pages still list their members.';
+
+  type SwitchState = { checked: boolean; disabled: boolean };
+
+  // Finds each switch the way a screen reader does: by its name, on or off, and whether it can be used
+  function expectSwitches(clubs: SwitchState, roles: SwitchState) {
+    expect(screen.getByRole('switch', { name: SHOW_CLUBS, ...clubs })).toBeOnTheScreen();
+    expect(screen.getByRole('switch', { name: SHOW_ROLES, ...roles })).toBeOnTheScreen();
+  }
+
+  // Flips a switch as the user would; a disabled switch cannot be flipped on a device
+  async function flip(name: string) {
+    const toggle = screen.getByRole('switch', { name });
+    expect(toggle).toBeEnabled();
+    await fireEvent(toggle, 'valueChange', !toggle.props.value);
+  }
+
+  async function renderWith(visibility: ClubVisibility) {
+    const profile: UserProfile = { ...PROFILE, club_visibility: visibility };
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { user: profile }));
+    const callbacks = await renderEdit();
+    await screen.findByDisplayValue('Elif Yılmaz');
+    return { ...callbacks, profile };
+  }
+
+  function patchBody(): unknown {
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    if (!patch) throw new Error('PATCH /users/me was not sent');
+    return JSON.parse(String(patch[1]?.body));
+  }
+
+  it('shows the section with both switches and says club pages still list members', async () => {
+    await renderWith('clubs_and_roles');
+
+    expect(screen.getByRole('header', { name: 'Who can see my clubs' })).toBeOnTheScreen();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(screen.getByText(HELP)).toBeOnTheScreen();
+  });
+
+  it.each<[ClubVisibility, SwitchState, SwitchState]>([
+    ['clubs_and_roles', { checked: true, disabled: false }, { checked: true, disabled: false }],
+    ['clubs_only', { checked: true, disabled: false }, { checked: false, disabled: false }],
+    ['hidden', { checked: false, disabled: false }, { checked: false, disabled: true }],
+  ])('starts the switches from the saved setting "%s"', async (visibility, clubs, roles) => {
+    await renderWith(visibility);
+
+    expectSwitches(clubs, roles);
+  });
+
+  it.each<[ClubVisibility, boolean]>([
+    ['clubs_and_roles', true],
+    ['clubs_only', false],
+  ])(
+    'from "%s", turning the clubs off turns the roles switch off and greys it out; turning them on brings roles back to %s',
+    async (visibility, rolesWereOn) => {
+      await renderWith(visibility);
+
+      await flip(SHOW_CLUBS);
+      expectSwitches({ checked: false, disabled: false }, { checked: false, disabled: true });
+
+      await flip(SHOW_CLUBS);
+      expectSwitches({ checked: true, disabled: false }, { checked: rolesWereOn, disabled: false });
+    },
+  );
+
+  it.each<[ClubVisibility, string[], ClubVisibility]>([
+    ['clubs_and_roles', [SHOW_ROLES], 'clubs_only'],
+    ['clubs_and_roles', [SHOW_CLUBS], 'hidden'],
+    ['clubs_only', [SHOW_ROLES], 'clubs_and_roles'],
+    ['clubs_only', [SHOW_CLUBS], 'hidden'],
+    ['hidden', [SHOW_CLUBS], 'clubs_and_roles'],
+    ['hidden', [SHOW_CLUBS, SHOW_ROLES], 'clubs_only'],
+  ])('from "%s", flipping %j and saving sends club_visibility "%s" only', async (start, switches, expected) => {
+    const { onSaved, profile } = await renderWith(start);
+    const updated: UserProfile = { ...profile, club_visibility: expected };
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { user: updated }));
+
+    for (const name of switches) {
+      await flip(name);
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]?.[1]?.method).toBe('PATCH');
+    expect(patchBody()).toEqual({ club_visibility: expected });
+  });
+
+  it.each<[ClubVisibility]>([['clubs_and_roles'], ['clubs_only'], ['hidden']])(
+    'does not send club_visibility when the switches were not touched (saved setting "%s")',
+    async (visibility) => {
+      const { onSaved, profile } = await renderWith(visibility);
+      const updated: UserProfile = { ...profile, name: 'Elif Demir' };
+      fetchMock.mockResolvedValueOnce(jsonResponse(200, { user: updated }));
+
+      await fireEvent.changeText(screen.getByLabelText('Full name'), 'Elif Demir');
+      await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
+      expect(patchBody()).toEqual({ name: 'Elif Demir' });
+      expect(patchBody()).not.toHaveProperty('club_visibility');
+    },
+  );
+
+  it('sends nothing when the switches are flipped back to where they started', async () => {
+    const { onSaved, profile } = await renderWith('clubs_and_roles');
+
+    await flip(SHOW_ROLES);
+    await flip(SHOW_CLUBS);
+    await flip(SHOW_CLUBS);
+    await flip(SHOW_ROLES);
+    expectSwitches({ checked: true, disabled: false }, { checked: true, disabled: false });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(profile));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('names each switch for screen readers and flips it when its text is tapped, except the greyed-out one (NFR-13)', async () => {
+    // Roles start off, so a tap that wrongly got through to the greyed-out switch would show later
+    await renderWith('clubs_only');
+    const label = (text: string) => screen.getByText(text, { includeHiddenElements: true });
+
+    // The text is hidden from screen readers, which find the switch by the same words instead
+    expect(screen.queryByText(SHOW_CLUBS)).toBeNull();
+    expect(screen.queryByText(SHOW_ROLES)).toBeNull();
+
+    await fireEvent.press(label(SHOW_CLUBS));
+    expectSwitches({ checked: false, disabled: false }, { checked: false, disabled: true });
+
+    // With the clubs hidden, tapping the roles text does nothing: roles are still off when the clubs come back
+    await fireEvent.press(label(SHOW_ROLES));
+    await fireEvent.press(label(SHOW_CLUBS));
+    expectSwitches({ checked: true, disabled: false }, { checked: false, disabled: false });
+
+    await fireEvent.press(label(SHOW_ROLES));
+    expectSwitches({ checked: true, disabled: false }, { checked: true, disabled: false });
+  });
+
+  it('locks both switches while the profile is saving', async () => {
+    const { onSaved, profile } = await renderWith('clubs_and_roles');
+    let answerPatch!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          answerPatch = resolve;
+        }),
+    );
+
+    await flip(SHOW_ROLES);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+    expectSwitches({ checked: true, disabled: true }, { checked: false, disabled: true });
+
+    const updated: UserProfile = { ...profile, club_visibility: 'clubs_only' };
+    await act(async () => answerPatch(jsonResponse(200, { user: updated })));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(updated));
+    expect(patchBody()).toEqual({ club_visibility: 'clubs_only' });
   });
 });
