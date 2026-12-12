@@ -44,6 +44,9 @@ def _get_or_create_user(spec: dict, password_hash: str) -> tuple[User, bool]:
         if spec.get("photo_url") and not existing.photo_url:
             existing.photo_url = spec["photo_url"]
             existing.photo_public_id = spec.get("photo_public_id")
+        desired_vis = spec.get("club_visibility")
+        if desired_vis and desired_vis != "clubs_and_roles" and existing.club_visibility == "clubs_and_roles":
+            existing.club_visibility = desired_vis
         return existing, False
 
     user = User(
@@ -148,6 +151,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Sustainability, Climate Action, Photography",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008719/clublibrary/seed/profiles/zeynep_kaya.jpg",
             "photo_public_id": "clublibrary/seed/profiles/zeynep_kaya",
+            "club_visibility": "clubs_only",
         },
         {
             "email": "mert.arslan@itu.edu.tr",
@@ -157,6 +161,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Autonomous Vehicles, Sailing, CAD",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008717/clublibrary/seed/profiles/mert_arslan.jpg",
             "photo_public_id": "clublibrary/seed/profiles/mert_arslan",
+            "club_visibility": "clubs_only",
         },
         {
             "email": "selin.ozturk@itu.edu.tr",
@@ -184,6 +189,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Photography, Urban Design, Sailing",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008716/clublibrary/seed/profiles/ayse_sahin.jpg",
             "photo_public_id": "clublibrary/seed/profiles/ayse_sahin",
+            "club_visibility": "hidden",
         },
         {
             "email": "deniz.aksoy@itu.edu.tr",
@@ -193,6 +199,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Rocketry, AI, Startups",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026313/clublibrary/seed/profiles/deniz_aksoy.jpg",
             "photo_public_id": "clublibrary/seed/profiles/deniz_aksoy",
+            "club_visibility": "hidden",
         },
         {
             "email": "baris.tunc@itu.edu.tr",
@@ -272,7 +279,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Theatre, Cinema, Volunteering, Design",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026316/clublibrary/seed/profiles/sude_koc.jpg",
             "photo_public_id": "clublibrary/seed/profiles/sude_koc",
-            "club_visibility": "clubs_and_roles",
+            "club_visibility": "hidden",
         },
         {
             "email": "betul.akpinar@itu.edu.tr",
@@ -290,6 +297,8 @@ def seed_database() -> dict[str, int]:
             "department": "Urban and Regional Planning",
             "study_year": 2,
             "interests": "Urban Design, Analog Photography, Volunteering",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044042/clublibrary/seed/profiles/sumeyye_yildirim.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/sumeyye_yildirim",
             "club_visibility": "clubs_only",
         },
         {
@@ -298,7 +307,9 @@ def seed_database() -> dict[str, int]:
             "department": "Management Engineering",
             "study_year": 4,
             "interests": "Product Strategy, Entrepreneurship, Career Mentoring",
-            "club_visibility": "clubs_and_roles",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044039/clublibrary/seed/profiles/esra_karahan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/esra_karahan",
+            "club_visibility": "hidden",
         },
         {
             "email": "merve.ozkan@itu.edu.tr",
@@ -306,6 +317,8 @@ def seed_database() -> dict[str, int]:
             "department": "Food Engineering",
             "study_year": 1,
             "interests": "Zero Waste, Community Projects, Classical Music",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044041/clublibrary/seed/profiles/merve_ozkan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/merve_ozkan",
             "club_visibility": "clubs_and_roles",
         },
         {
@@ -316,7 +329,7 @@ def seed_database() -> dict[str, int]:
             "interests": "Composites, Solar Vehicles, Chess",
             "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026932/clublibrary/seed/profiles/yusuf_demirci.jpg",
             "photo_public_id": "clublibrary/seed/profiles/yusuf_demirci",
-            "club_visibility": "clubs_and_roles",
+            "club_visibility": "hidden",
         },
         {
             "email": "furkan.korkmaz@itu.edu.tr",
@@ -334,6 +347,8 @@ def seed_database() -> dict[str, int]:
             "department": "Economics",
             "study_year": 2,
             "interests": "Startups, Jazz, Theatre, Board Games",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044040/clublibrary/seed/profiles/ilayda_sen.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/ilayda_sen",
             "club_visibility": "clubs_only",
         },
         {
@@ -1147,7 +1162,7 @@ def seed_database() -> dict[str, int]:
             db.session.add(RSVP(user_id=user.id, event_id=event.id, response=response))
     db.session.flush()
 
-    # 8. Posts & PostMedia (18 posts across all 13 approved clubs; staggered UTC timestamps)
+    # 8. Posts & PostMedia (20 posts across all 13 approved clubs; staggered UTC timestamps)
     post_specs = [
         {
             "key": "post_ai_rag",
@@ -1425,6 +1440,36 @@ def seed_database() -> dict[str, int]:
                 }
             ],
         },
+        {
+            "key": "post_robotics_ros2",
+            "club": "robotics",
+            "author": "mert.arslan@itu.edu.tr",
+            "body": "Bring your laptop to EEB 2104 for our ROS 2 & SLAM Hands-On Workshop! We'll build and test a Nav2 costmap live.",
+            "created_at": now - timedelta(hours=5),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044043/clublibrary/seed/posts/post_robotics_ros2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_ros2",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_theatre_play",
+            "club": "theatre",
+            "author": "emre.yildiz@itu.edu.tr",
+            "body": "Bahar dönemi oyunumuz Gümüşsuyu Sahnesi'nde prömiyer yapıyor! Giriş tüm İTÜ öğrencilerine ücretsizdir.",
+            "created_at": now - timedelta(days=1, hours=18),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044044/clublibrary/seed/posts/post_theatre_play.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_play",
+                    "position": 0,
+                }
+            ],
+        },
     ]
 
     posts_by_key: dict[str, Post] = {}
@@ -1573,6 +1618,17 @@ def seed_database() -> dict[str, int]:
         ("post_isik_walk", "furkan.korkmaz@itu.edu.tr"),
         ("post_isik_exhibition", "sumeyye.yildirim@itu.edu.tr"),
         ("post_solar_recruit", "yusuf.demirci@itu.edu.tr"),
+        # post_robotics_ros2: 5 likes
+        ("post_robotics_ros2", "kerem.yilmaz@itu.edu.tr"),
+        ("post_robotics_ros2", "mert.arslan@itu.edu.tr"),
+        ("post_robotics_ros2", "elif.demir@itu.edu.tr"),
+        ("post_robotics_ros2", "baris.tunc@itu.edu.tr"),
+        ("post_robotics_ros2", "furkan.korkmaz@itu.edu.tr"),
+        # post_theatre_play: 4 likes
+        ("post_theatre_play", "emre.yildiz@itu.edu.tr"),
+        ("post_theatre_play", "sude.koc@itu.edu.tr"),
+        ("post_theatre_play", "ilayda.sen@itu.edu.tr"),
+        ("post_theatre_play", "defne.karaca@itu.edu.tr"),
         # post_ent_founders: 0 likes
     ]
     for post_key, email in like_specs:
@@ -1608,6 +1664,9 @@ def seed_database() -> dict[str, int]:
         ("post_boardgames_night", "yusuf.demirci@itu.edu.tr", "5+0 blitz turnuvası saat kaçta başlıyor?", now - timedelta(days=3, hours=4)),
         ("post_uav_flight", "furkan.korkmaz@itu.edu.tr", "Harika uçuş! Haritalama görevi için kamera payload testi de olacak mı?", now - timedelta(hours=10)),
         ("post_theatre_improv", "ilayda.sen@itu.edu.tr", "İlk kez katılacağım, çok heyecanlı görünüyor!", now - timedelta(days=2, hours=1)),
+        ("post_robotics_ros2", "baris.tunc@itu.edu.tr", "Should we install ROS 2 Jazzy or Humble before coming to EEB 2104?", now - timedelta(hours=4)),
+        ("post_robotics_ros2", "kerem.yilmaz@itu.edu.tr", "Humble on Ubuntu 22.04 or our Docker image — we'll share the repo link at the lab!", now - timedelta(hours=3, minutes=30)),
+        ("post_theatre_play", "defne.karaca@itu.edu.tr", "Aylardır provalarını izliyorduk, prömiyerde ön sıradayız!", now - timedelta(days=1, hours=12)),
     ]
     for post_key, email, body, created_at in comment_specs:
         post = posts_by_key[post_key]

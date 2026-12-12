@@ -213,7 +213,7 @@ class TestDiscoverPopularPosts:
         res = client.get("/api/discover/posts", headers=stu_h)
         assert res.status_code == 200
         posts = res.get_json()["posts"]
-        assert len(posts) == 18
+        assert len(posts) == 20
         like_counts = [p["like_count"] for p in posts]
         assert like_counts == sorted(like_counts, reverse=True)
         assert like_counts[0] == 9
@@ -228,7 +228,7 @@ class TestDiscoverPopularPosts:
 
         # Admin sees same popular posts with liked=False
         adm_posts = client.get("/api/discover/posts", headers=adm_h).get_json()["posts"]
-        assert len(adm_posts) == 18
+        assert len(adm_posts) == 20
         assert all(p["liked"] is False for p in adm_posts)
 
         # Category filter on popular posts
