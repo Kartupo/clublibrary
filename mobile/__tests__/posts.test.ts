@@ -30,7 +30,6 @@ const UNEXPECTED_ANSWER = 'The server sent an unexpected answer. Try again.';
 const POST: Post = {
   id: 201,
   club_id: 5,
-  author_id: 7,
   body: 'Rover passed its outdoor test!',
   media: [{ id: 1, media_type: 'image', url: 'https://res.cloudinary.com/c/rover.jpg', position: 0, public_id: 'clublibrary/posts/rover' }],
   like_count: 4,

@@ -327,3 +327,107 @@ class TestMembershipManagement:
         assert data["memberships"][0]["role"] == "member"
         assert [f["club"]["id"] for f in data["following"]] == [followed_club]
         assert [p["club"]["id"] for p in data["pending_requests"]] == [pending_club]
+
+
+class TestHiddenMembersInClubLists:
+    """Member lists follow each member's club_visibility (T-05, FR-41, FR-80)."""
+
+    def _setup(self, app):
+        people = {}
+        for key in ("captain", "manager", "quiet_manager", "member", "hidden", "student"):
+            people[key] = _create_user(app, email=f"{key.replace('_', '.')}@itu.edu.tr", name=key)
+        people["admin"] = _create_user(app, email="admin@clublibrary.test", name="admin", is_admin=True)
+        club_id = _create_club(
+            app,
+            captain_id=people["captain"][0],
+            members=[
+                (people["manager"][0], "manager"),
+                (people["quiet_manager"][0], "manager"),
+                (people["member"][0], "member"),
+                (people["hidden"][0], "member"),
+            ],
+        )
+        with app.app_context():
+            joined = utcnow() - timedelta(days=30)
+            # quiet_manager joined after the ordinary member, hidden last
+            for days, key in enumerate(("captain", "manager", "member", "quiet_manager", "hidden")):
+                Membership.query.filter_by(user_id=people[key][0], club_id=club_id).one().joined_at = joined + timedelta(days=days)
+            db.session.get(User, people["quiet_manager"][0]).club_visibility = "clubs_only"
+            db.session.get(User, people["hidden"][0]).club_visibility = "hidden"
+            db.session.commit()
+        return people, club_id
+
+    @staticmethod
+    def _lists(client, club_id, headers):
+        """The same list from both endpoints that send it."""
+        page = client.get(f"/api/clubs/{club_id}", headers=headers)
+        listing = client.get(f"/api/clubs/{club_id}/members", headers=headers)
+        assert page.status_code == listing.status_code == 200
+        club, data = page.get_json()["club"], listing.get_json()
+        for key in ("members", "member_count", "hidden_member_count"):
+            assert club[key] == data[key], key
+        return data, page.get_data(as_text=True) + listing.get_data(as_text=True)
+
+    def test_students_and_ordinary_members_get_no_hidden_member_and_no_hidden_role(self, client, app):
+        people, club_id = self._setup(app)
+        for viewer in ("student", "member"):
+            data, text = self._lists(client, club_id, people[viewer][1])
+            # quiet_manager stands among the ordinary members by joining date, without a role
+            assert [(m["name"], m.get("role")) for m in data["members"]] == [
+                ("captain", "captain"),
+                ("manager", "manager"),
+                ("member", "member"),
+                ("quiet_manager", None),
+            ], viewer
+            assert "role" not in data["members"][3]
+            assert (data["member_count"], data["hidden_member_count"]) == (5, 1), viewer
+            # Not the name, and not that the setting of anybody else is the reason
+            assert '"hidden"' not in text
+            assert "hidden_from_others" not in text
+            assert "club_visibility" not in text
+
+    def test_captain_managers_and_admins_get_everyone_and_who_is_hidden(self, client, app):
+        people, club_id = self._setup(app)
+        for viewer in ("captain", "manager", "quiet_manager", "admin"):
+            data, _ = self._lists(client, club_id, people[viewer][1])
+            assert [(m["name"], m["role"]) for m in data["members"]] == [
+                ("captain", "captain"),
+                ("manager", "manager"),
+                ("quiet_manager", "manager"),
+                ("member", "member"),
+                ("hidden", "member"),
+            ], viewer
+            assert [m["name"] for m in data["members"] if m.get("hidden_from_others")] == ["hidden"]
+            assert (data["member_count"], data["hidden_member_count"]) == (5, 0)
+
+    def test_hidden_member_sees_themselves(self, client, app):
+        people, club_id = self._setup(app)
+        data, _ = self._lists(client, club_id, people["hidden"][1])
+        own = next(m for m in data["members"] if m["user_id"] == people["hidden"][0])
+        assert own["role"] == "member"
+        assert own["hidden_from_others"] is True
+        assert (data["member_count"], data["hidden_member_count"]) == (5, 0)
+        # Still an ordinary member: the role others hide stays hidden from them
+        quiet = next(m for m in data["members"] if m["name"] == "quiet_manager")
+        assert "role" not in quiet
+
+    def test_captain_is_always_listed_with_the_role(self, client, app):
+        people, club_id = self._setup(app)
+        for value in ("hidden", "clubs_only"):
+            res = client.patch("/api/users/me", json={"club_visibility": value}, headers=people["captain"][1])
+            assert res.status_code == 200
+            for viewer in ("student", "manager"):
+                data, _ = self._lists(client, club_id, people[viewer][1])
+                assert (data["members"][0]["name"], data["members"][0]["role"]) == ("captain", "captain")
+                # Nothing is hidden, so there is nothing to warn the Managers about
+                assert "hidden_from_others" not in data["members"][0]
+            # The profile still follows the setting
+            profile = client.get(f"/api/users/{people['captain'][0]}", headers=people["student"][1]).get_json()["user"]
+            assert profile["clubs_hidden"] is (value == "hidden")
+
+    def test_managers_can_still_remove_a_hidden_member(self, client, app):
+        people, club_id = self._setup(app)
+        res = client.delete(f"/api/clubs/{club_id}/members/{people['hidden'][0]}", headers=people["manager"][1])
+        assert res.status_code == 200
+        data, _ = self._lists(client, club_id, people["student"][1])
+        assert (data["member_count"], data["hidden_member_count"]) == (4, 0)

@@ -9,7 +9,7 @@ import {
   testRouter,
   waitFor,
 } from 'expo-router/testing-library';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet, Text } from 'react-native';
 
 import type { User } from '../src/api/auth';
 import { setAccessToken } from '../src/api/client';
@@ -450,7 +450,7 @@ describe('editing profile and viewing user profiles (WBS-5.2, FR-21, FR-22)', ()
     expect(screen).toHavePathname('/profile/edit');
 
     await fireEvent.changeText(await screen.findByLabelText('Full name'), 'Elif Demir');
-    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('header', { name: 'Elif Demir' })).toBeOnTheScreen();
     expect(screen).toHavePathname('/profile');
@@ -459,6 +459,24 @@ describe('editing profile and viewing user profiles (WBS-5.2, FR-21, FR-22)', ()
       // The admin flag from the profile is kept with the session (FR-40)
       user: { ...USER, name: 'Elif Demir', is_admin: false },
     });
+  });
+
+  it('opens /profile/edit at the club visibility setting from the pill beside My clubs (T-05)', async () => {
+    await saveSession('saved-token', USER);
+    routes['GET /users/me'] = ok({ user: PROFILE });
+
+    await renderRouter(APP_DIR, { initialUrl: '/profile' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Who can see my clubs: Clubs and roles' }));
+
+    const section = (await screen.findByRole('header', { name: 'Who can see my clubs' })).parent!;
+    expect(screen).toHavePathname('/profile/edit');
+    expect(screen).toHaveSearchParams({ section: 'visibility' });
+
+    // The form understood the parameter: once its layout is known, it scrolls to the setting
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    scrollTo.mockClear();
+    await fireEvent.layout(section, { y: 600, width: 320, height: 190 });
+    await waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
   });
 
   it('opens another student profile at /users/12 and redirects /users/7 (own id) to /profile', async () => {

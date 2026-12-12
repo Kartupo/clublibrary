@@ -103,7 +103,7 @@ export default function ManageMemberScreen({ clubId, userId, viewerId, onBack, o
                 <Text style={styles.name}>{member.name}</Text>
                 <View style={styles.roleRow}>
                   <Text style={styles.muted}>Current role</Text>
-                  <RoleBadge role={member.role} />
+                  {member.role ? <RoleBadge role={member.role} /> : null}
                 </View>
               </View>
             </View>

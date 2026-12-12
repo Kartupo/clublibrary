@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import type { ClubCard, PublicUser } from '../src/api/users';
 import UserProfileScreen from '../src/screens/UserProfileScreen';
+import { colors, tagColors } from '../src/theme';
 
 const STUDENT: PublicUser = {
   id: 12,
@@ -59,6 +60,17 @@ describe('UserProfileScreen (FR-22, WBS-5.2)', () => {
     expect(screen.queryByRole('button', { name: 'Edit profile' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
     expect(screen.queryByRole('header', { name: 'My clubs' })).toBeNull();
+  });
+
+  it('outlines the interest tags in the tag colours by position, as on your own profile', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { user: STUDENT }));
+
+    await renderUserProfile(12);
+
+    const row = await screen.findByLabelText('Interests: Music, Hiking');
+    expect(within(row).getByText('Music').parent).toHaveStyle({ borderColor: tagColors[0] });
+    expect(within(row).getByText('Hiking').parent).toHaveStyle({ borderColor: tagColors[1] });
+    expect(within(row).getByText('Hiking')).toHaveStyle({ color: colors.text });
   });
 
   it('calls onOwnProfile when the server marks the profile as your own', async () => {

@@ -43,11 +43,11 @@ export type PublicUser = Pick<UserProfile, 'id' | 'name' | 'department' | 'study
   clubs_hidden: boolean;
 };
 
-// The "Visible to others" line on your own profile
+// The visibility pill beside My clubs on your own profile
 export const CLUB_VISIBILITY_LABEL: Record<ClubVisibility, string> = {
-  clubs_and_roles: 'clubs and roles',
-  clubs_only: 'clubs only',
-  hidden: 'hidden',
+  clubs_and_roles: 'Clubs and roles',
+  clubs_only: 'Clubs only',
+  hidden: 'Hidden',
 };
 
 // The two switches of Edit profile map to one setting, so roles can never be shown

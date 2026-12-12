@@ -44,7 +44,6 @@ const VIDEO_URL = 'https://res.cloudinary.com/clublibrary/video/upload/v1/clubli
 const POST: Post = {
   id: 7,
   club_id: 2,
-  author_id: 1,
   body: 'Rover passed its outdoor test!',
   media: [
     { id: 11, media_type: 'image', url: IMAGE_URL, position: 1, public_id: 'clublibrary/posts/rover' },

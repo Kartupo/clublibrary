@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Button, TextField, TextLink } from '../src/components/ui';
+import { Button, colors, TextField, TextLink } from '../src/components/ui';
 
 describe('Button', () => {
   it('is a button named by its title that runs onPress', async () => {
@@ -42,11 +42,28 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it.each(['primary', 'link', 'outline', 'danger'] as const)('shows the title as text in the %s variant', async (variant) => {
+  it.each(['primary', 'link', 'outline', 'danger', 'accent', 'soft', 'softDanger'] as const)('shows the title as text in the %s variant', async (variant) => {
     await render(<Button title="Try again" onPress={jest.fn()} variant={variant} icon="refresh-cw" />);
 
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(screen.getByText('Try again')).toBeOnTheScreen();
+  });
+
+  it('is filled terracotta with white text in the accent variant', async () => {
+    await render(<Button title="Find a club to join" onPress={jest.fn()} variant="accent" icon="plus" />);
+
+    expect(screen.getByRole('button', { name: 'Find a club to join' })).toHaveStyle({ backgroundColor: colors.accent });
+    expect(screen.getByText('Find a club to join')).toHaveStyle({ color: colors.onPrimary });
+  });
+
+  it.each([
+    ['soft', colors.successWash, colors.primary],
+    ['softDanger', colors.errorWash, colors.error],
+  ] as const)('is pale with text in its colour in the %s variant', async (variant, backgroundColor, color) => {
+    await render(<Button title="Photo" onPress={jest.fn()} variant={variant} icon="camera" />);
+
+    expect(screen.getByRole('button', { name: 'Photo' })).toHaveStyle({ backgroundColor });
+    expect(screen.getByText('Photo')).toHaveStyle({ color });
   });
 
   it('draws the icon of a danger button but hides it from screen readers (DecorativeIcon)', async () => {
