@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
@@ -6,6 +6,7 @@ import {
   CLUB_VISIBILITY_LABEL,
   fetchMyClubs,
   fetchMyProfile,
+  type ClubCard,
   type ClubVisibility,
   type MyClubs,
   type UserProfile,
@@ -14,15 +15,25 @@ import { ClubBadge, ClubRing } from '../components/ClubBadge';
 import { FadeIn } from '../components/Motion';
 import { ProfileClubCard } from '../components/ProfileClubCard';
 import { ProfileCardSkeleton, ProfileHeaderCard } from '../components/ProfileHeaderCard';
-import { Button, DecorativeIcon } from '../components/ui';
+import { Button, DecorativeIcon, type FeatherIconName } from '../components/ui';
 import { CATEGORY } from '../display';
-import { colors, contentMaxWidth, effects, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
+import {
+  categoryColors,
+  colors,
+  contentMaxWidth,
+  effects,
+  fontSize,
+  fontWeight,
+  radii,
+  spacing,
+} from '../theme';
 
 type Props = {
   onLogout: () => Promise<void>;
   // The server no longer accepts this session (FR-15)
   onSessionEnded: (message: string) => void;
-  onEditProfile?: () => void;
+  // Opens Edit profile at "Who can see my clubs" (T-05)
+  onEditClubVisibility?: () => void;
   onOpenClub?: (clubId: number) => void;
   onExploreClubs?: () => void;
   onProfileLoaded?: (profile: UserProfile) => void;
@@ -41,12 +52,14 @@ type State =
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 
 // Your own profile (M-19, WBS-5.2, FR-20, FR-48): photo, name, department and year,
-// interests, Edit profile action, and the clubs you are a member of (with role),
-// follow, and wait for, matching frontend/components/profile/my-profile.tsx.
+// interests, club counts, and the clubs you are a member of (with role), follow, and
+// wait for, the same content as frontend/components/profile/my-profile.tsx. Edit profile
+// is a button on the tab's header (app/(app)/(tabs)/profile.tsx); the visibility pill
+// beside My clubs opens it at the club setting.
 export default function ProfileScreen({
   onLogout,
   onSessionEnded,
-  onEditProfile,
+  onEditClubVisibility,
   onOpenClub,
   onExploreClubs,
   onProfileLoaded,
@@ -56,7 +69,6 @@ export default function ProfileScreen({
   const [state, setState] = useState<State>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [showAllFollowing, setShowAllFollowing] = useState(false);
   const mounted = useRef(true);
   const onProfileLoadedRef = useRef(onProfileLoaded);
   // Only the newest request may change the screen: an older one that finishes later
@@ -155,31 +167,22 @@ export default function ProfileScreen({
           ) : null}
           <ProfileHeaderCard
             person={state.profile}
-            action={
-              onEditProfile ? (
-                <Button title="Edit profile" variant="outline" icon="edit-2" onPress={onEditProfile} />
-              ) : undefined
-            }
             stats={[
-              { value: state.clubs.memberships.length, label: 'clubs' },
-              { value: state.clubs.following.length, label: 'following' },
-              { value: state.clubs.pending_requests.length, label: 'waiting' },
+              { value: state.clubs.memberships.length, label: 'clubs', icon: 'users', color: categoryColors.other },
+              { value: state.clubs.following.length, label: 'following', icon: 'heart', color: categoryColors.tech },
+              { value: state.clubs.pending_requests.length, label: 'waiting', icon: 'clock', color: categoryColors.arts },
             ]}
           />
 
           <MyClubsSection
             memberships={state.clubs.memberships}
             clubVisibility={state.profile.club_visibility}
+            onEditClubVisibility={onEditClubVisibility}
             onOpenClub={onOpenClub}
             onExploreClubs={onExploreClubs}
           />
 
-          <FollowingSection
-            following={state.clubs.following}
-            expanded={showAllFollowing}
-            onToggleExpanded={() => setShowAllFollowing((open) => !open)}
-            onOpenClub={onOpenClub}
-          />
+          <FollowingSection following={state.clubs.following} onOpenClub={onOpenClub} />
 
           {state.clubs.pending_requests.length > 0 ? (
             <WaitingSection requests={state.clubs.pending_requests} onOpenClub={onOpenClub} />
@@ -198,62 +201,166 @@ export default function ProfileScreen({
 function MyClubsSection({
   memberships,
   clubVisibility,
+  onEditClubVisibility,
   onOpenClub,
   onExploreClubs,
 }: {
   memberships: MyClubs['memberships'];
   clubVisibility: ClubVisibility;
+  onEditClubVisibility?: () => void;
   onOpenClub?: (clubId: number) => void;
   onExploreClubs?: () => void;
 }) {
-  const exploreLabel = memberships.length === 0 ? 'You are not in a club yet.' : 'Find a club to join';
-  // What other students see of these clubs (T-05); an unknown value shows no line rather than a guess
-  const visibilityLabel = CLUB_VISIBILITY_LABEL[clubVisibility] as string | undefined;
-
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle} accessibilityRole="header">
           My clubs
         </Text>
-        <Text style={styles.sectionHint}>you are a member</Text>
+        <ClubVisibilityPill visibility={clubVisibility} onPress={onEditClubVisibility} />
       </View>
 
       {memberships.map(({ club, role, joined_at }) => (
         <ProfileClubCard key={club.id} club={club} role={role} joinedAt={joined_at} onOpenClub={onOpenClub} />
       ))}
 
-      <Pressable
-        accessibilityRole={onExploreClubs ? 'button' : undefined}
-        accessibilityLabel={onExploreClubs ? `${exploreLabel} Explore clubs in Discover` : undefined}
-        disabled={!onExploreClubs}
-        onPress={onExploreClubs}
-        style={({ pressed }) => [styles.dashedCard, styles.exploreCard, pressed && onExploreClubs && styles.pressed]}
-      >
-        <DecorativeIcon name="plus" size={iconSize.md} color={colors.primary} />
-        <Text style={styles.exploreTitle}>{exploreLabel}</Text>
-        <Text style={styles.exploreSub}>{onExploreClubs ? 'Explore clubs in Discover' : 'Explore clubs is coming soon'}</Text>
-      </Pressable>
+      {memberships.length === 0 ? <Text style={styles.noClubs}>You are not in a club yet.</Text> : null}
+      {/* Opens Discover */}
+      {onExploreClubs ? (
+        <Button title="Find a club to join" variant="accent" icon="plus" onPress={onExploreClubs} />
+      ) : null}
+    </View>
+  );
+}
 
-      {visibilityLabel ? <Text style={styles.visibilityNote}>{`Visible to others: ${visibilityLabel}`}</Text> : null}
+// Each setting's icon and colour; hiding the clubs stands out in terracotta. On the 12 % tint
+// of its own colour the text reaches 5.5:1 (teal) and 4.9:1 (terracotta).
+const VISIBILITY_PILL: Record<ClubVisibility, { icon: FeatherIconName; color: string }> = {
+  clubs_and_roles: { icon: 'eye', color: colors.primary },
+  clubs_only: { icon: 'eye', color: colors.primary },
+  hidden: { icon: 'eye-off', color: categoryColors.arts },
+};
+
+// Grows the 30 px pill to a 48 px touch target (NFR-13) without taking more room. Phones only:
+// react-native-web ignores hitSlop
+const PILL_HIT_SLOP = { top: 9, bottom: 9 };
+
+// What other students see of your clubs (T-05). Pressing it opens Edit profile at that setting;
+// an unknown value shows no pill rather than a guess.
+function ClubVisibilityPill({ visibility, onPress }: { visibility: ClubVisibility; onPress?: () => void }) {
+  const look = VISIBILITY_PILL[visibility] as (typeof VISIBILITY_PILL)[ClubVisibility] | undefined;
+  if (!look) return null;
+  const text = CLUB_VISIBILITY_LABEL[visibility];
+  const label = `Who can see my clubs: ${text}`;
+  const tint = { backgroundColor: `${look.color}1F` };
+  const content = (
+    <>
+      <DecorativeIcon name={look.icon} size={14} color={look.color} />
+      <Text style={[styles.pillText, { color: look.color }]}>{text}</Text>
+    </>
+  );
+
+  if (!onPress) {
+    return (
+      <View style={[styles.pill, styles.pillStatic, tint]} accessible accessibilityLabel={label}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint="Opens Edit profile at this setting"
+      hitSlop={PILL_HIT_SLOP}
+      onPress={onPress}
+      style={({ pressed }) => [styles.pill, tint, pressed && styles.pressed]}
+    >
+      {content}
+      <DecorativeIcon name="chevron-right" size={14} color={look.color} />
+    </Pressable>
+  );
+}
+
+// The white card of Following and of the waiting requests: overlapping club rings, then a heading
+// with the club names on one line and a toggle that opens the full list (`children`) below
+function ClubStackCard({
+  clubs,
+  heading,
+  dimmed = false,
+  showLabel,
+  hideLabel,
+  children,
+}: {
+  clubs: ClubCard[];
+  heading: string;
+  // Faded rings for requests not answered yet
+  dimmed?: boolean;
+  // What a screen reader hears for the toggle ("See all" while closed, "Hide" while open)
+  showLabel: string;
+  hideLabel: string;
+  children: ReactNode;
+}) {
+  // Kept here and not in the screen: a card that went away (no requests left) comes back closed
+  const [expanded, setExpanded] = useState(false);
+
+  return (
+    <View style={styles.clubsCard}>
+      {/* On a row of their own, so the card looks the same whether it shows one ring or four */}
+      <View
+        style={[styles.ringStack, dimmed && styles.dimmed]}
+        // Android otherwise fades each ring on its own, and the overlaps show through
+        needsOffscreenAlphaCompositing={dimmed}
+        accessible={false}
+        aria-hidden
+      >
+        {clubs.slice(0, 4).map((club, index) => (
+          <ClubRing
+            key={club.id}
+            club={club}
+            size={56}
+            style={[index > 0 && styles.ringOverlap, dimmed && styles.ringNoShadow]}
+          />
+        ))}
+      </View>
+
+      <View style={styles.clubsCardSummary}>
+        <View style={styles.clubsSummary}>
+          <Text style={styles.cardHeading} accessibilityRole="header">
+            {heading}
+          </Text>
+          <Text style={styles.mutedBody} numberOfLines={1}>
+            {clubs.map((club) => club.name).join(', ')}
+          </Text>
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={expanded ? hideLabel : showLabel}
+          accessibilityState={{ expanded }}
+          onPress={() => setExpanded((open) => !open)}
+          style={({ pressed }) => [styles.toggleButton, pressed && styles.togglePressed]}
+        >
+          <Text style={styles.toggleText}>{expanded ? 'Hide' : 'See all'}</Text>
+        </Pressable>
+      </View>
+
+      {expanded ? <View style={styles.clubsList}>{children}</View> : null}
     </View>
   );
 }
 
 function FollowingSection({
   following,
-  expanded,
-  onToggleExpanded,
   onOpenClub,
 }: {
   following: MyClubs['following'];
-  expanded: boolean;
-  onToggleExpanded: () => void;
   onOpenClub?: (clubId: number) => void;
 }) {
   if (following.length === 0) {
     return (
-      <View style={styles.followingCard}>
+      <View style={styles.clubsCard}>
         <Text style={styles.cardHeading} accessibilityRole="header">
           Following no clubs yet
         </Text>
@@ -263,55 +370,30 @@ function FollowingSection({
   }
 
   return (
-    <View style={styles.followingCard}>
-      <View style={styles.followingHeader}>
-        <View style={styles.ringStack} accessible={false} aria-hidden>
-          {following.slice(0, 4).map(({ club }, index) => (
-            <ClubRing key={club.id} club={club} size={56} style={index > 0 ? styles.ringOverlap : undefined} />
-          ))}
-        </View>
-
-        <View style={styles.followingSummary}>
-          <Text style={styles.cardHeading} accessibilityRole="header">
-            Following {following.length} {following.length === 1 ? 'club' : 'clubs'}
-          </Text>
-          <Text style={styles.mutedBody} numberOfLines={1}>
-            {following.map(({ club }) => club.name).join(', ')}
-          </Text>
-        </View>
-
+    <ClubStackCard
+      clubs={following.map(({ club }) => club)}
+      heading={`Following ${following.length} ${following.length === 1 ? 'club' : 'clubs'}`}
+      showLabel="See all followed clubs"
+      hideLabel="Hide followed clubs"
+    >
+      {following.map(({ club }) => (
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={expanded ? 'Hide followed clubs' : 'See all followed clubs'}
-          accessibilityState={{ expanded }}
-          onPress={onToggleExpanded}
-          style={({ pressed }) => [styles.toggleButton, pressed && styles.togglePressed]}
+          key={club.id}
+          accessibilityRole={onOpenClub ? 'button' : undefined}
+          disabled={!onOpenClub}
+          onPress={() => onOpenClub?.(club.id)}
+          style={({ pressed }) => [styles.listRow, pressed && onOpenClub && styles.pressed]}
         >
-          <Text style={styles.toggleText}>{expanded ? 'Hide' : 'See all'}</Text>
+          <ClubBadge club={club} size={34} />
+          <Text style={styles.followingClubName}>{club.name}</Text>
+          <Text style={styles.followingCategory}>{(CATEGORY[club.category] ?? CATEGORY.other).label}</Text>
         </Pressable>
-      </View>
-
-      {expanded ? (
-        <View style={styles.followingList}>
-          {following.map(({ club }) => (
-            <Pressable
-              key={club.id}
-              accessibilityRole={onOpenClub ? 'button' : undefined}
-              disabled={!onOpenClub}
-              onPress={() => onOpenClub?.(club.id)}
-              style={({ pressed }) => [styles.followingRow, pressed && onOpenClub && styles.pressed]}
-            >
-              <ClubBadge club={club} size={34} />
-              <Text style={styles.followingClubName}>{club.name}</Text>
-              <Text style={styles.followingCategory}>{(CATEGORY[club.category] ?? CATEGORY.other).label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-    </View>
+      ))}
+    </ClubStackCard>
   );
 }
 
+// Join requests the captain has not answered yet: a summary until opened, like Following
 function WaitingSection({
   requests,
   onOpenClub,
@@ -320,30 +402,29 @@ function WaitingSection({
   onOpenClub?: (clubId: number) => void;
 }) {
   return (
-    <View style={styles.dashedCard}>
-      <Text style={styles.waitingHeading} accessibilityRole="header">
-        Waiting for approval
-      </Text>
-      <View style={styles.waitingList}>
-        {requests.map(({ request_id, club }) => (
-          <Pressable
-            key={request_id}
-            accessibilityRole={onOpenClub ? 'button' : undefined}
-            disabled={!onOpenClub}
-            onPress={() => onOpenClub?.(club.id)}
-            style={({ pressed }) => [styles.waitingRow, pressed && onOpenClub && styles.pressed]}
-          >
-            <View style={styles.dimmedRing}>
-              <ClubRing club={club} size={52} />
-            </View>
-            <View style={styles.waitingText}>
-              <Text style={styles.waitingClubName}>{club.name}</Text>
-              <Text style={styles.mutedBody}>Membership request sent. The captain will decide.</Text>
-            </View>
-          </Pressable>
-        ))}
-      </View>
-    </View>
+    <ClubStackCard
+      clubs={requests.map(({ club }) => club)}
+      heading={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'} waiting`}
+      dimmed
+      showLabel="See all waiting requests"
+      hideLabel="Hide waiting requests"
+    >
+      {requests.map(({ request_id, club }) => (
+        <Pressable
+          key={request_id}
+          accessibilityRole={onOpenClub ? 'button' : undefined}
+          disabled={!onOpenClub}
+          onPress={() => onOpenClub?.(club.id)}
+          style={({ pressed }) => [styles.listRow, pressed && onOpenClub && styles.pressed]}
+        >
+          <ClubBadge club={club} size={34} style={styles.dimmed} />
+          <View style={styles.waitingText}>
+            <Text style={styles.waitingClubName}>{club.name}</Text>
+            <Text style={styles.mutedBody}>Membership request sent. The captain will decide.</Text>
+          </View>
+        </Pressable>
+      ))}
+    </ClubStackCard>
   );
 }
 
@@ -361,35 +442,38 @@ const styles = StyleSheet.create({
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   section: { gap: 12 },
-  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 10 },
+  // The pill moves below the title only with very large text, when both no longer fit
+  sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: spacing.sm },
   sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
-  sectionHint: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.muted },
-  visibilityNote: { fontSize: fontSize.small, color: colors.muted },
-  dashedCard: {
-    borderRadius: radii.card,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.hairline,
-    padding: 18,
-  },
-  exploreCard: {
-    minHeight: 132,
+  pill: {
+    marginLeft: 'auto',
+    alignSelf: 'center',
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
+    gap: 3,
+    minHeight: 30,
+    paddingLeft: 9,
+    // Less on the right: the chevron's own drawing leaves space around it
+    paddingRight: 6,
+    borderRadius: radii.pill,
   },
-  exploreTitle: { marginTop: 2, fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.muted, textAlign: 'center' },
-  exploreSub: { fontSize: fontSize.small, color: colors.muted, textAlign: 'center' },
-  followingCard: {
+  pillStatic: { paddingRight: 9 },
+  // Wraps inside the pill with very large text
+  pillText: { flexShrink: 1, fontSize: fontSize.small, fontWeight: fontWeight.bold },
+  noClubs: { fontSize: fontSize.subtitle, color: colors.muted },
+  clubsCard: {
     borderRadius: radii.card,
     backgroundColor: colors.surface,
     padding: 18,
     boxShadow: effects.cardShadow,
   },
-  followingHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
-  ringStack: { flexDirection: 'row', alignItems: 'center' },
+  ringStack: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   ringOverlap: { marginLeft: -14 },
-  followingSummary: { flex: 1, minWidth: 140 },
+  // Android cuts a shadow off at the edge of the faded stack, which shows as a grey box behind it
+  ringNoShadow: { boxShadow: 'none' },
+  // Wraps only with very large text, when the toggle no longer fits beside the names
+  clubsCardSummary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  clubsSummary: { flex: 1, minWidth: 140 },
   cardHeading: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text },
   mutedBody: { marginTop: 2, fontSize: fontSize.small, lineHeight: 19, color: colors.muted },
   toggleButton: {
@@ -404,8 +488,8 @@ const styles = StyleSheet.create({
   },
   togglePressed: { backgroundColor: colors.wash },
   toggleText: { fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.text },
-  followingList: { marginTop: 14 },
-  followingRow: {
+  clubsList: { marginTop: 14 },
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -415,12 +499,10 @@ const styles = StyleSheet.create({
   },
   followingClubName: { flex: 1, fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   followingCategory: { fontSize: fontSize.small, color: colors.muted },
-  waitingHeading: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.muted, marginBottom: 12 },
-  waitingList: { gap: 14 },
-  waitingRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  dimmedRing: { opacity: 0.6 },
+  // A request still waiting for an answer
+  dimmed: { opacity: 0.6 },
   waitingText: { flex: 1 },
-  waitingClubName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
+  waitingClubName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   pressed: { opacity: 0.78 },
   accountSection: {
     marginTop: spacing.xs,

@@ -34,6 +34,10 @@ export default function MonthCalendar({ year, month, selectedKey, marks = {}, mi
   for (let i = 0; i < lead; i++) cells.push(null);
   for (let day = 1; day <= daysInMonth; day++) cells.push(dayKey(new Date(year, month, day)));
   while (cells.length % 7 !== 0) cells.push(null);
+  // One row per week, not one grid that wraps: seven widths of 1/7 can add up to a little more
+  // than the row on some screens, and Sunday then moved down and every date to another weekday
+  const weeks: (string | null)[][] = [];
+  for (let start = 0; start < cells.length; start += 7) weeks.push(cells.slice(start, start + 7));
 
   const atMin = minMonth ? year < minMonth.year || (year === minMonth.year && month <= minMonth.month) : false;
 
@@ -75,39 +79,43 @@ export default function MonthCalendar({ year, month, selectedKey, marks = {}, mi
         ))}
       </View>
 
-      <View style={styles.grid}>
-        {cells.map((key, index) => {
-          if (!key) return <View key={`blank-${index}`} style={styles.cell} />;
-          const mark = marks[key];
-          const selected = key === selectedKey;
-          const disabled = minKey ? key < minKey : false;
-          const label = [
-            spokenDay(key),
-            key === todayKey ? 'today' : null,
-            mark ? `${mark.count} ${mark.count === 1 ? 'event' : 'events'}` : null,
-            mark?.going ? 'you are going' : null,
-          ]
-            .filter(Boolean)
-            .join(', ');
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected, disabled }}
-              disabled={disabled}
-              onPress={() => onSelect(key)}
-              style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
-            >
-              <View style={[styles.dayCircle, key === todayKey && styles.today, selected && styles.selected]}>
-                <Text style={[styles.dayText, disabled && styles.dayDisabled, selected && styles.dayTextSelected]}>
-                  {Number(key.slice(8))}
-                </Text>
-              </View>
-              {mark ? <View style={[styles.dot, mark.going && styles.dotGoing]} /> : <View style={styles.dotSpace} />}
-            </Pressable>
-          );
-        })}
+      <View>
+        {weeks.map((week, weekIndex) => (
+          <View key={weekIndex} style={styles.row}>
+            {week.map((key, index) => {
+              if (!key) return <View key={`blank-${index}`} style={styles.cell} />;
+              const mark = marks[key];
+              const selected = key === selectedKey;
+              const disabled = minKey ? key < minKey : false;
+              const label = [
+                spokenDay(key),
+                key === todayKey ? 'today' : null,
+                mark ? `${mark.count} ${mark.count === 1 ? 'event' : 'events'}` : null,
+                mark?.going ? 'you are going' : null,
+              ]
+                .filter(Boolean)
+                .join(', ');
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected, disabled }}
+                  disabled={disabled}
+                  onPress={() => onSelect(key)}
+                  style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+                >
+                  <View style={[styles.dayCircle, key === todayKey && styles.today, selected && styles.selected]}>
+                    <Text style={[styles.dayText, disabled && styles.dayDisabled, selected && styles.dayTextSelected]}>
+                      {Number(key.slice(8))}
+                    </Text>
+                  </View>
+                  {mark ? <View style={[styles.dot, mark.going && styles.dotGoing]} /> : <View style={styles.dotSpace} />}
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -120,8 +128,8 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   row: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.muted },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: `${100 / 7}%`, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  // An equal share of the row, like the weekday letters above
+  cell: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', gap: 2 },
   dayCircle: { width: 36, height: 36, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
   today: { borderWidth: 2, borderColor: colors.primary },
   selected: { backgroundColor: colors.primary, borderColor: colors.primary },

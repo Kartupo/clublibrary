@@ -117,9 +117,11 @@ export function ClubMembers({
                 </Link>
                 {details ? <p className="truncate text-[12.5px] text-muted-foreground">{details}</p> : null}
               </div>
-              <span className="shrink-0 rounded-lg px-2 py-1 text-[11.5px] font-bold text-white" style={{ background: ROLE[member.role].color }}>
-                {ROLE[member.role].label}
-              </span>
+              {member.role ? (
+                <span className="shrink-0 rounded-lg px-2 py-1 text-[11.5px] font-bold text-white" style={{ background: ROLE[member.role].color }}>
+                  {ROLE[member.role].label}
+                </span>
+              ) : null}
               {items.length > 0 ? <MemberMenu items={items} name={member.name} onPick={(action) => onAction(action, member)} /> : null}
             </li>
           );

@@ -66,7 +66,6 @@ const EVENT_1: DiscoverEvent = {
 const POST_1: DiscoverPost = {
   id: 201,
   club_id: 2,
-  author_id: 5,
   body: 'Rover passed its outdoor test!',
   media: [],
   like_count: 64,

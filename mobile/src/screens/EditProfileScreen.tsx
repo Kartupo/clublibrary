@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
@@ -10,6 +11,8 @@ import {
   Switch,
   Text,
   View,
+  type ScrollViewInstance,
+  type TextInstance,
 } from 'react-native';
 
 import { ApiError } from '../api/client';
@@ -23,15 +26,20 @@ import {
   updateMyProfile,
   uploadProfilePhoto,
   validatePickedPhoto,
+  type ClubVisibility,
   type PickedPhoto,
   type ProfileChanges,
   type UserProfile,
 } from '../api/users';
 import Avatar from '../components/Avatar';
+import InterestsField, { withInterests } from '../components/InterestsField';
 import ScreenHeader from '../components/ScreenHeader';
+import SelectField from '../components/SelectField';
 import { Button, TextField } from '../components/ui';
 import { useLeaveGuard } from '../context/LeaveGuard';
 import { interestList, studyYearLabel } from '../display';
+import { useAnnouncement } from '../hooks/useAnnouncement';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { colors, contentMaxWidth, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 
@@ -39,6 +47,8 @@ type Props = {
   onSaved: (profile: UserProfile) => void | Promise<void>;
   onCancel: () => void;
   onSessionEnded: (message: string) => void;
+  // Opens the form scrolled to this section, e.g. "Who can see my clubs" from the Profile tab
+  focusSection?: 'visibility';
 };
 
 type Errors = Partial<Record<'name' | 'department' | 'interests' | 'photo', string>>;
@@ -46,12 +56,27 @@ type Errors = Partial<Record<'name' | 'department' | 'interests' | 'photo', stri
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 const AVATAR_SIZE = 96;
 
+// What other students see on the profile with each setting of the two switches (T-05, FR-80)
+const VISIBLE_TO_OTHERS: Record<ClubVisibility, string> = {
+  clubs_and_roles: 'Other students see your name, photo, department, year, interests, clubs and roles.',
+  clubs_only: 'Other students see your name, photo, department, year, interests and clubs, but not your roles.',
+  hidden: 'Other students see your name, photo, department, year and interests, but not your clubs.',
+};
+
+// The dropdown works with texts, so "no year" needs a value of its own (0 is the prep year)
+const NO_YEAR = 'none';
+const YEAR_CHOICES = [
+  { value: NO_YEAR, label: 'Not set' },
+  ...STUDY_YEARS.map((year) => ({ value: String(year), label: studyYearLabel(year) ?? String(year) })),
+];
+
 // Edit your own profile (M-20, UC-04, WBS-5.2, FR-21), matching
 // frontend/components/profile/edit-profile-form.tsx: photo upload/removal, name,
-// department, year of study, comma-separated interests, and who can see your clubs (T-05).
-// Only changed fields are sent.
-export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }: Props) {
+// department, year of study, interests as tags, and who can see your clubs (T-05). One card per
+// topic, with Save in the header like the app's other forms. Only changed fields are sent.
+export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, focusSection }: Props) {
   const insets = useSafeInsets();
+  const reduceMotion = useReducedMotion();
   const mounted = useRef(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -60,7 +85,9 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   const [name, setName] = useState('');
   const [department, setDepartment] = useState('');
   const [studyYear, setStudyYear] = useState<number | null>(null);
-  const [interests, setInterests] = useState('');
+  const [interests, setInterests] = useState<string[]>([]);
+  // An interest typed but not added yet; Save includes it
+  const [interestDraft, setInterestDraft] = useState('');
   const [newPhoto, setNewPhoto] = useState<PickedPhoto | null>(null);
   // The photo already uploaded for the chosen file, so a retry does not upload it again
   const uploadedPhoto = useRef<{ file: PickedPhoto; result: Awaited<ReturnType<typeof uploadProfilePhoto>> } | null>(null);
@@ -72,8 +99,16 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  useAnnouncement(formError || Object.values(errors).find(Boolean));
   // While saving, the screen cannot be left by a swipe or the back button
   const release = useLeaveGuard(saving, () => {});
+
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const visibilityTitleRef = useRef<TextInstance>(null);
+  // Where each section starts in the page, from its onLayout
+  const sectionY = useRef<Partial<Record<'about' | 'interests' | 'visibility', number>>>({});
+  // focusSection scrolls once per visit; later layout changes (typing, errors) must not move the page
+  const scrolledToSection = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -92,7 +127,8 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
       setName(me.name);
       setDepartment(me.department ?? '');
       setStudyYear(me.study_year);
-      setInterests(me.interests ?? '');
+      setInterests(interestList(me.interests));
+      setInterestDraft('');
       setShowClubs(me.club_visibility !== 'hidden');
       // With clubs hidden the roles switch is off and greyed out; it comes back on with the clubs
       setShowRoles(me.club_visibility !== 'clubs_only');
@@ -115,6 +151,24 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   useEffect(() => {
     void load();
   }, [load]);
+
+  function scrollToFocusSection() {
+    if (focusSection !== 'visibility' || scrolledToSection.current) return;
+    if (sectionY.current.visibility === undefined) return;
+    scrolledToSection.current = true;
+    // A little space above the heading, so it does not touch the header
+    const y = Math.max(0, sectionY.current.visibility - spacing.md);
+    // A frame later, once the loaded form is drawn: Android runs a scroll sent in the same frame
+    // before the new content is in place, and would stop at the end of the loading spinner
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
+      // A screen reader would otherwise start at the top of the form. react-native-web has no
+      // such method, hence the ?.
+      if (visibilityTitleRef.current) {
+        AccessibilityInfo.sendAccessibilityEvent?.(visibilityTitleRef.current, 'focus');
+      }
+    });
+  }
 
   async function handlePickPhoto() {
     // The system photo picker hands over only the photo the user taps, so it needs no
@@ -154,12 +208,14 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
     setRemovePhoto(false);
   }
 
+  const allInterests = withInterests(interests, interestDraft);
+
   function validate(): Errors {
     const next: Errors = {};
     if (!name.trim()) next.name = 'Enter your full name';
     else if (name.trim().length > NAME_MAX) next.name = `Use at most ${NAME_MAX} characters`;
     if (department.trim().length > DEPARTMENT_MAX) next.department = `Use at most ${DEPARTMENT_MAX} characters`;
-    if (interests.trim().length > INTERESTS_MAX) next.interests = `Use at most ${INTERESTS_MAX} characters`;
+    if (allInterests.join(', ').length > INTERESTS_MAX) next.interests = `Use at most ${INTERESTS_MAX} characters`;
     return next;
   }
 
@@ -168,13 +224,18 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
     const next = validate();
     setErrors((current) => ({ ...next, photo: current.photo }));
     setFormError('');
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      // Save is in the header, so the field to correct may be out of sight
+      const y = sectionY.current[next.name || next.department ? 'about' : 'interests'];
+      if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.md), animated: !reduceMotion });
+      return;
+    }
 
     const changes: ProfileChanges = {};
     if (name.trim() !== profile.name) changes.name = name.trim();
     if ((department.trim() || null) !== profile.department) changes.department = department.trim() || null;
     if (studyYear !== profile.study_year) changes.study_year = studyYear;
-    const cleanInterests = interestList(interests).join(', ') || null;
+    const cleanInterests = allInterests.join(', ') || null;
     if (cleanInterests !== profile.interests) changes.interests = cleanInterests;
     if (removePhoto && profile.photo_url) changes.remove_photo = true;
     const clubVisibility = clubVisibilityFrom(showClubs, showRoles);
@@ -210,18 +271,33 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
   }
 
   const shownPhoto = newPhoto ? newPhoto.uri : removePhoto ? null : profile?.photo_url ?? null;
-  const previewChips = interestList(interests);
-  const yearOptions: { value: number | null; label: string }[] = [
-    { value: null, label: 'Not set' },
-    ...STUDY_YEARS.map((year) => ({ value: year, label: studyYearLabel(year) ?? String(year) })),
-  ];
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Edit profile" onBack={onCancel} backDisabled={saving} />
+      <ScreenHeader
+        title="Edit profile"
+        onBack={onCancel}
+        backIcon="x"
+        backLabel="Cancel"
+        backDisabled={saving}
+        right={
+          profile && !loading ? (
+            <Button title="Save" variant="sand" loading={saving} onPress={() => void handleSubmit()} />
+          ) : null
+        }
+      />
+      {/* Not in the scrolling part: Save is in the header, so its answer must be in sight from anywhere */}
+      {formError ? (
+        <View style={styles.alertBox}>
+          <Text style={styles.alertText} role="alert" accessibilityLiveRegion="polite">
+            {formError}
+          </Text>
+        </View>
+      ) : null}
 
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
           keyboardShouldPersistTaps="handled"
         >
@@ -243,10 +319,6 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
             </View>
           ) : profile ? (
             <>
-              <Text style={styles.intro}>
-                Other students see your name, photo, department, year and interests.
-              </Text>
-
               <View style={styles.card}>
                 <View style={styles.photoSection}>
                   <Avatar
@@ -255,131 +327,122 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
                     size={AVATAR_SIZE}
                     style={styles.avatar}
                   />
-                  <View style={styles.photoControls}>
-                    <View style={styles.photoButtons}>
+                  <View style={styles.photoButtons}>
+                    <Button
+                      title={shownPhoto ? 'Change photo' : 'Add photo'}
+                      variant="soft"
+                      icon="camera"
+                      disabled={saving}
+                      onPress={() => void handlePickPhoto()}
+                    />
+                    {shownPhoto ? (
                       <Button
-                        title={shownPhoto ? 'Change photo' : 'Add photo'}
-                        variant="outline"
-                        icon="camera"
+                        title="Remove photo"
+                        variant="softDanger"
+                        icon="trash-2"
                         disabled={saving}
-                        onPress={() => void handlePickPhoto()}
+                        onPress={() => {
+                          setNewPhoto(null);
+                          setRemovePhoto(true);
+                          setErrors((current) => ({ ...current, photo: undefined }));
+                        }}
                       />
-                      {shownPhoto ? (
-                        <Button
-                          title="Remove photo"
-                          variant="outline"
-                          icon="trash-2"
-                          disabled={saving}
-                          onPress={() => {
-                            setNewPhoto(null);
-                            setRemovePhoto(true);
-                            setErrors((current) => ({ ...current, photo: undefined }));
-                          }}
-                        />
-                      ) : null}
-                    </View>
-                    <Text
-                      style={[styles.helpText, errors.photo ? styles.helpError : null]}
-                      role={errors.photo ? 'alert' : undefined}
-                    >
-                      {errors.photo ?? 'JPG, PNG or WebP, up to 10 MB.'}
-                    </Text>
+                    ) : null}
                   </View>
                 </View>
+                <Text
+                  style={[styles.helpText, errors.photo ? styles.helpError : null]}
+                  role={errors.photo ? 'alert' : undefined}
+                >
+                  {errors.photo ?? 'JPG, PNG or WebP, up to 10 MB.'}
+                </Text>
+              </View>
 
-                <TextField
-                  label="Full name"
-                  value={name}
-                  onChangeText={(value) => {
-                    setName(value);
-                    setErrors((current) => ({ ...current, name: undefined }));
-                  }}
-                  error={errors.name}
-                  autoCapitalize="words"
-                  autoComplete="name"
-                  textContentType="name"
-                />
-
-                <TextField
-                  label="Department"
-                  value={department}
-                  onChangeText={(value) => {
-                    setDepartment(value);
-                    setErrors((current) => ({ ...current, department: undefined }));
-                  }}
-                  error={errors.department}
-                  placeholder="e.g. Computer Engineering"
-                />
-
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>Year of study</Text>
-                  <View
-                    style={styles.yearGrid}
-                    accessibilityRole="radiogroup"
-                    accessibilityLabel="Year of study"
-                  >
-                    {yearOptions.map((option) => {
-                      const selected = studyYear === option.value;
-                      return (
-                        <Pressable
-                          key={option.label}
-                          accessibilityRole="radio"
-                          accessibilityLabel={option.label}
-                          // checked is what screen readers announce for a radio button
-                          accessibilityState={{ selected, checked: selected }}
-                          onPress={() => setStudyYear(option.value)}
-                          style={({ pressed }) => [
-                            styles.yearChip,
-                            selected && styles.yearChipSelected,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text style={[styles.yearChipText, selected && styles.yearChipTextSelected]}>
-                            {option.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <View>
+              <View
+                style={styles.section}
+                onLayout={(event) => {
+                  sectionY.current.about = event.nativeEvent.layout.y;
+                }}
+              >
+                <Text style={styles.sectionTitle} accessibilityRole="header">
+                  About you
+                </Text>
+                <View style={[styles.card, styles.fieldsCard]}>
                   <TextField
-                    label="Interests"
-                    labelAside={
-                      <Text style={[styles.counter, interests.length > INTERESTS_MAX && styles.counterOver]}>
-                        {interests.length}/{INTERESTS_MAX}
-                      </Text>
-                    }
-                    value={interests}
+                    label="Full name"
+                    value={name}
                     onChangeText={(value) => {
+                      setName(value);
+                      setErrors((current) => ({ ...current, name: undefined }));
+                    }}
+                    error={errors.name}
+                    autoCapitalize="words"
+                    autoComplete="name"
+                    textContentType="name"
+                  />
+
+                  <TextField
+                    label="Department"
+                    value={department}
+                    onChangeText={(value) => {
+                      setDepartment(value);
+                      setErrors((current) => ({ ...current, department: undefined }));
+                    }}
+                    error={errors.department}
+                    placeholder="e.g. Computer Engineering"
+                  />
+
+                  <SelectField
+                    label="Year of study"
+                    choices={YEAR_CHOICES}
+                    value={studyYear === null ? NO_YEAR : String(studyYear)}
+                    onChange={(value) => setStudyYear(value === NO_YEAR ? null : Number(value))}
+                  />
+                </View>
+              </View>
+
+              <View
+                style={styles.section}
+                onLayout={(event) => {
+                  sectionY.current.interests = event.nativeEvent.layout.y;
+                }}
+              >
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle} accessibilityRole="header">
+                    Interests
+                  </Text>
+                  {interests.length > 0 ? (
+                    <Text style={styles.sectionHint} accessibilityLiveRegion="polite">
+                      {`${interests.length} ${interests.length === 1 ? 'tag' : 'tags'}`}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.card}>
+                  <InterestsField
+                    interests={interests}
+                    onChange={(value) => {
                       setInterests(value);
                       setErrors((current) => ({ ...current, interests: undefined }));
                     }}
+                    draft={interestDraft}
+                    onChangeDraft={setInterestDraft}
                     error={errors.interests}
-                    placeholder="e.g. Robotics, Photography, Volleyball"
+                    disabled={saving}
                   />
-                  {!errors.interests ? <Text style={styles.interestsHelp}>Separate them with commas.</Text> : null}
-
-                  {previewChips.length > 0 ? (
-                    <View
-                      style={styles.previewChips}
-                      accessible
-                      accessibilityLabel={`Interests preview: ${previewChips.join(', ')}`}
-                    >
-                      {previewChips.map((item, index) => (
-                        <Text key={`${index}-${item}`} style={styles.previewChip}>
-                          {item}
-                        </Text>
-                      ))}
-                    </View>
-                  ) : null}
                 </View>
+              </View>
 
-                <View style={styles.visibilitySection}>
-                  <Text style={styles.sectionTitle} accessibilityRole="header">
-                    Who can see my clubs
-                  </Text>
+              <View
+                style={styles.section}
+                onLayout={(event) => {
+                  sectionY.current.visibility = event.nativeEvent.layout.y;
+                  scrollToFocusSection();
+                }}
+              >
+                <Text ref={visibilityTitleRef} style={styles.sectionTitle} accessibilityRole="header">
+                  Who can see my clubs
+                </Text>
+                <View style={[styles.card, styles.switchesCard]}>
                   <SwitchRow
                     label="Show my clubs on my profile"
                     value={showClubs}
@@ -394,20 +457,14 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded }:
                     disabled={saving || !showClubs}
                     nested
                   />
-                  <Text style={styles.helpText}>This only affects your profile. Club pages still list their members.</Text>
-                </View>
-
-                {formError ? (
-                  <View style={styles.alertBox}>
-                    <Text style={styles.alertText} role="alert" accessibilityLiveRegion="polite">
-                      {formError}
-                    </Text>
-                  </View>
-                ) : null}
-
-                <View style={styles.actions}>
-                  <Button title="Cancel" variant="outline" onPress={onCancel} disabled={saving} />
-                  <Button title="Save changes" onPress={() => void handleSubmit()} loading={saving} />
+                  {/* Follows the switches, also before saving */}
+                  <Text style={styles.visibleSummary} accessibilityLiveRegion="polite">
+                    {VISIBLE_TO_OTHERS[clubVisibilityFrom(showClubs, showRoles)]}
+                  </Text>
+                  <Text style={styles.helpText}>
+                    Club member lists follow this too, but a club&apos;s Captain is always listed. Captains and Managers still see
+                    all their members.
+                  </Text>
                 </View>
               </View>
             </>
@@ -447,11 +504,11 @@ function SwitchRow({ label, value, onValueChange, disabled = false, nested = fal
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ false: colors.hairline, true: colors.primary }}
+        trackColor={{ false: colors.switchOff, true: colors.primary }}
         thumbColor={colors.surface}
-        ios_backgroundColor={colors.hairline}
+        ios_backgroundColor={colors.switchOff}
         // iOS gives every Switch alignSelf: 'flex-start'; keep it centred with its label
-        style={[styles.switchControl, disabled && IS_WEB && styles.switchDisabledWeb]}
+        style={[styles.switchControl, disabled && Platform.OS !== 'ios' && styles.switchDisabled]}
         {...WEB_SWITCH_PROPS}
       />
     </View>
@@ -471,105 +528,51 @@ const styles = StyleSheet.create({
     maxWidth: contentMaxWidth,
     alignSelf: 'center',
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   loadingBox: { paddingVertical: spacing.xl * 2, alignItems: 'center', justifyContent: 'center' },
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   loadError: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
-  intro: { fontSize: fontSize.subtitle, color: colors.muted, lineHeight: 21 },
   card: {
     borderRadius: radii.card,
     backgroundColor: colors.surface,
-    padding: 20,
-    gap: spacing.sm,
+    padding: 18,
     boxShadow: effects.cardShadow,
   },
-  photoSection: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: spacing.md,
-    marginBottom: spacing.sm,
-  },
+  // Each field already leaves 14 px below itself
+  fieldsCard: { paddingBottom: spacing.xs },
+  switchesCard: { paddingTop: spacing.sm, gap: spacing.xs },
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+  // The headings of the Profile page
+  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
+  sectionHint: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.muted },
+  photoSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, marginBottom: 12 },
   avatar: {
     borderWidth: 4,
     borderColor: colors.surface,
     boxShadow: effects.raisedShadow,
   },
-  photoControls: { flex: 1, minWidth: 180, gap: spacing.sm },
-  photoButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  // Both as wide as the longer one
+  photoButtons: { gap: spacing.sm },
+  visibleSummary: { fontSize: fontSize.label, lineHeight: 20, color: colors.text },
   helpText: { fontSize: fontSize.small, color: colors.muted },
   helpError: { color: colors.error },
-  fieldGroup: { marginBottom: 14, gap: 8 },
-  fieldLabel: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
-  yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  yearChip: {
-    minHeight: 48,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  yearChipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
-  yearChipText: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.text },
-  yearChipTextSelected: { color: colors.onPrimary },
-  counter: { fontSize: fontSize.small, color: colors.muted },
-  counterOver: { color: colors.error, fontWeight: fontWeight.semibold },
-  interestsHelp: { marginTop: -8, fontSize: fontSize.small, color: colors.muted },
-  previewChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 10 },
-  previewChip: {
-    paddingHorizontal: 12,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: fontSize.small,
-    lineHeight: 20,
-    fontWeight: fontWeight.semibold,
-  },
-  visibilitySection: {
-    marginTop: spacing.sm,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.hairline,
-    gap: spacing.xs,
-  },
-  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text },
   switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchRowNested: { paddingLeft: spacing.lg },
   switchLabelTarget: { flex: 1, minHeight: 48, justifyContent: 'center' },
   switchLabel: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
   switchLabelDisabled: { color: colors.muted },
   switchControl: { alignSelf: 'center' },
-  // iOS and Android dim a disabled switch themselves; react-native-web does not once colours are set
-  switchDisabledWeb: { opacity: 0.5 },
+  // iOS dims a disabled switch itself; Android and react-native-web do not once colours are set
+  switchDisabled: { opacity: 0.5 },
   alertBox: {
-    marginTop: spacing.xs,
+    marginTop: spacing.md,
+    marginHorizontal: spacing.md,
     borderRadius: radii.md,
     backgroundColor: colors.errorWash,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   alertText: { fontSize: fontSize.label, color: colors.error },
-  actions: {
-    marginTop: spacing.md,
-    paddingTop: spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: colors.hairline,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: 12,
-  },
-  pressed: { opacity: 0.75 },
 });

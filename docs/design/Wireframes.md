@@ -129,6 +129,7 @@ M-08 Post composer                   M-06 Home feed (empty)
 ```
 
 - M-06: posts of joined and followed clubs, newest first, 20 per page; each post appears once. (+) shows only if the user is a Captain or Manager somewhere.
+- M-06, M-07: photos run edge to edge in the card, in their own shape. The feed shows the first one, trimmed only beyond 3:4 or 1.91:1. On M-07 several photos or videos are side by side: swipe between them, with dots and a "1 / 2" counter; nothing is trimmed, and a video stops when it is swiped away.
 - M-07: comments show the author's photo, name, and time, oldest first. <Delete> shows for the comment's author and for the club's Captain and Managers.
 - M-08: only for Captains and Managers. The limits shown are those of RS FR-64.
 
@@ -236,11 +237,11 @@ M-17 Request a club or team          M-18 My requests
 +--------------------------------+   +--------------------------------+
 | X  New club or team            |   | <  My requests                 |
 |--------------------------------|   |--------------------------------|
-| Type: (o) Club ( ) Project team|   | Chess Club        PENDING      |
+| Type  ( [Club]  Project Team ) |   | Chess Club        PENDING      |
 | Name        [______________]   |   | Drone Team        APPROVED     |
 | Category    [ Technology v ]   |   | Salsa Club        REJECTED     |
 | Description [______________]   |   |   Reason: the proof does not   |
-| Proof       [ Choose file ]    |   |   show that the club exists    |
+| Proof  [ (clip)  Add proof   ] |   |   show that the club exists    |
 | PDF, JPEG or PNG, max 10 MB,   |   |                                |
 | e.g. an approval document or   |   |================================|
 | a letter from your advisor.    |   | [ + Request a new club ]       |
@@ -251,7 +252,9 @@ M-17 Request a club or team          M-18 My requests
 +--------------------------------+
 ```
 
+- M-14, M-15: the member list follows each member's club visibility (T-05). Students and ordinary members do not see hidden members; a line under the list says "2 members keep their clubs private.", and the total in "Members (5)" still counts them. Someone who hides only the role is listed without a role chip, among the ordinary members. The Captain is always listed. The Captain, the Managers and Platform Administrators see everyone, with "Hidden from others" under a hidden member's name.
 - M-14: the Events tab lists the club's upcoming events. Members see member-only events in full; everyone else sees only a teaser with the title, type, and start date and time (RS FR-41, FR-55).
+- M-17: the type is a slider with a teal thumb (tap or drag), the category a dropdown, and "Add proof" a terracotta button. Once a file is chosen, a card with its name, size and an X takes the place of the button; X removes the file and brings the button back.
 - M-17: a request without a proof, or with a file in another format or larger than 10 MB, is rejected (FR-23, FR-24). The name must not belong to an approved club.
 
 ## 8. Profile
@@ -259,21 +262,27 @@ M-17 Request a club or team          M-18 My requests
 ```
 M-19 Profile (own)                   M-20 Edit profile
 +--------------------------------+   +--------------------------------+
-| Profile              <Edit>    |   | X  Edit profile     [ Save ]   |
+| Profile               (pencil) |   | X  Edit profile     [ Save ]   |
 |--------------------------------|   |--------------------------------|
-|        (photo)                 |   |        (photo)  <Change photo> |
-|        Melih Kart              |   | JPEG, PNG or WebP, max 10 MB   |
-|        Computer Eng. . Year 3  |   | Name        [______________]   |
-|        Interests: AI, robotics |   | Department  [______________]   |
-|--------------------------------|   | Year        [ 3 v ]            |
-| My clubs                       |   | Interests   [______________]   |
-| [ITU ACM          [Captain]]   |   |--------------------------------|
-| [Solar car team   [Member] ]   |   | Who can see my clubs           |
-| Visible to others: clubs and   |   | Show my clubs on my profile (o)|
-|   roles                        |   |   Show my role in each club (o)|
-|--------------------------------|   | This only affects your profile.|
-| <My requests>                  |   | Club pages still list their    |
-| <Log out>                      |   | members.                       |
+|        (photo)                 |   | (photo)  [Change photo]        |
+|        Melih Kart              |   |          [Remove photo]        |
+|        Computer Eng. . Year 3  |   | JPG, PNG or WebP, up to 10 MB. |
+|        [AI] [robotics]         |   | About you                      |
+| (users) 2  (heart) 1  (clock) 0|   | Full name   [______________]   |
+|   clubs     following   waiting|   | Department  [______________]   |
+|--------------------------------|   | Year of st. [ 3rd year   v ]   |
+| My clubs  (o Clubs and roles >)|   | Interests  2 tags              |
+| [ITU ACM          [Captain]]   |   | [ (AI x) (robotics x)          |
+| [Solar car team   [Member] ]   |   |   Add an interest     <+ Add> ]|
+| [   +  Find a club to join   ] |   | Suggestions (+ Music) (+ Chess)|
+|--------------------------------|   | Who can see my clubs           |
+| oo  Following 2 clubs [See all]|   | Show my clubs on my profile (o)|
+|     Photo Club, Chess Club     |   |   Show my role in each club (o)|
+|--------------------------------|   | Other students see your name,  |
+| oo  2 requests waiting[See all]|   | photo, ... clubs and roles.    |
+|     Sailing Club, Salsa Club   |   | Club member lists follow this  |
+|--------------------------------|   | too, but a Captain is always   |
+| <Log out>                      |   | listed. ...                    |
 |--------------------------------|   +--------------------------------+
 | Home Disc. Cal. Clubs Profile  |
 +--------------------------------+
@@ -296,8 +305,10 @@ M-19 Profile (another user)
 +--------------------------------+
 ```
 
-- M-19: the club list shows only approved clubs. On another user's profile the server sends what that user's club visibility allows (T-05): the clubs with a role chip, the clubs without roles, or nothing, which shows "This user keeps their clubs private." A visible but empty list shows "Not a member of any club yet." The owner and Platform Administrators always see every club and role. The owner's own profile shows the current setting under the list ("Visible to others: clubs and roles / clubs only / hidden").
-- M-20: "Who can see my clubs" has two switches. "Show my role in each club" is greyed out and off while "Show my clubs on my profile" is off. Clubs off saves `hidden`, clubs on with roles off saves `clubs_only`, and both on saves `clubs_and_roles` (the default). The helper text says the setting only affects the profile, since club pages still list their members.
+- M-19: the club list shows only approved clubs. On another user's profile the server sends what that user's club visibility allows (T-05): the clubs with a role chip, the clubs without roles, or nothing, which shows "This user keeps their clubs private." A visible but empty list shows "Not a member of any club yet." The owner and Platform Administrators always see every club and role. The owner's own profile shows the current setting as a pill beside the My clubs title: an eye with "Clubs and roles" or "Clubs only" in teal, or a crossed-out eye with "Hidden" in terracotta. Pressing it opens M-20 scrolled to "Who can see my clubs".
+- M-19 (own): Edit profile is a round terracotta button with a white pencil on the header band. Interests are tag chips outlined in the tag colours, and each count has its own coloured icon (clubs teal, following blue, waiting terracotta). Join requests still waiting get a card like Following, with faded club rings, "2 requests waiting" and the club names on one line. It is closed by default: See all lists each request ("Membership request sent. The captain will decide."), which opens the club, and Hide closes the list again. The card is not shown when no request is waiting. Under My clubs, a full-width terracotta button, "Find a club to join", opens Discover.
+- M-20: "Who can see my clubs" has two switches. "Show my role in each club" is greyed out and off while "Show my clubs on my profile" is off. Clubs off saves `hidden`, clubs on with roles off saves `clubs_only`, and both on saves `clubs_and_roles` (the default). Under the switches, a sentence says what other students see and follows the switches before saving: "Other students see your name, photo, department, year, interests, clubs and roles." (or "… and clubs, but not your roles." / "… and interests, but not your clubs."). The helper text says that club member lists follow the setting too, that a club's Captain is always listed, and that Captains and Managers still see all their members.
+- M-20: one card per topic. Change photo is pale teal and Remove photo pale red. Year of study is a dropdown. Interests are tags in one field: type one and tap Add (or Done, or a comma), tap x to remove it, or tap a suggestion; they are still saved as one comma-separated text. Save and Cancel (X) are in the header, and a failed save says why right under it.
 - M-20: a replaced photo is also deleted from media storage (RS FR-21).
 
 ## 9. Role visibility summary (matches the permission table in the Requirements Specification, Section 2.1)
@@ -305,6 +316,7 @@ M-19 Profile (another user)
 | Action | Student | Member | Manager | Captain | Platform Administrator (web) |
 |---|---|---|---|---|---|
 | See public posts, public events, club pages, and member lists | Yes | Yes | Yes | Yes | Yes |
+| See members who hide their clubs, in member lists (T-05) | No | Only themselves | Yes | Yes | Yes |
 | See the teasers of member-only events on the club page | Yes | Yes | Yes | Yes | Yes |
 | See member-only events in full and their RSVP lists | No | Yes | Yes | Yes | No |
 | RSVP to public events; follow; like; comment | Yes | Yes | Yes | Yes | No |

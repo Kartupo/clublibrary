@@ -90,6 +90,8 @@ describe('HeaderButton', () => {
 
     await view.rerender(<HeaderButton icon="sliders" label="Filters" expanded onPress={jest.fn()} />);
     expect(screen.getByRole('button', { name: 'Filters' })).toBeExpanded();
+    // Teal instead of terracotta, so an open panel also shows on the button
+    expect(styleOf(screen.getByRole('button', { name: 'Filters' })).backgroundColor).toBe(colors.primary);
   });
 
   it('shows visible text when it has a title', async () => {
@@ -111,13 +113,22 @@ describe('HeaderButton', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('fills an accent button with terracotta and draws its symbols white: accent is never a text colour', async () => {
-    await render(<HeaderButton icon={['plus', 'edit-3']} label="New post" tone="accent" onPress={jest.fn()} />);
-    const button = screen.getByRole('button', { name: 'New post' });
+  it('is terracotta with white symbols and text on every tab: accent is never a text colour', async () => {
+    await render(<HeaderButton icon="calendar" title="Today" label="Go to today" onPress={jest.fn()} />);
+    const button = screen.getByRole('button', { name: 'Go to today' });
 
     expect(styleOf(button).backgroundColor).toBe(colors.accent);
-    const symbols = within(button).getAllByText(/./, { includeHiddenElements: true });
-    symbols.forEach((symbol) => expect(symbol).toHaveStyle({ color: colors.onPrimary }));
+    const drawn = within(button).getAllByText(/./, { includeHiddenElements: true });
+    expect(drawn).toHaveLength(2);
+    drawn.forEach((part) => expect(part).toHaveStyle({ color: colors.onPrimary }));
+  });
+
+  it('keeps its count readable on the terracotta: dark on white', async () => {
+    await render(<HeaderButton icon="sliders" label="Filters, 2 selected" badge={2} expanded={false} onPress={jest.fn()} />);
+    const count = screen.getByText('2');
+
+    expect(count).toHaveStyle({ color: colors.text });
+    expect(count.parent).toHaveStyle({ backgroundColor: colors.surface });
   });
 });
 

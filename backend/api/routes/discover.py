@@ -457,7 +457,6 @@ def discover_popular_posts():
             {
                 "id": post.id,
                 "club_id": post.club_id,
-                "author_id": post.author_id,
                 "body": post.body,
                 "media": media_by_post[post.id],
                 "like_count": int(like_count),

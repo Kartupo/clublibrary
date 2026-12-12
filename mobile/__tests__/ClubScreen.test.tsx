@@ -97,7 +97,6 @@ function makePost(id: number, body: string): Post {
   return {
     id,
     club_id: 2,
-    author_id: 1,
     body,
     media: [],
     like_count: 2,
@@ -442,6 +441,52 @@ describe('ClubScreen past events on the Events tab', () => {
 
     expect(within(panel('Events')).queryByRole('button', { name: /^Past events/ })).toBeNull();
     expect(within(panel('Events')).queryByText('Past events')).toBeNull();
+  });
+});
+
+// The server leaves hidden members and hidden roles out (backend/api/routes/clubs.py)
+describe('ClubScreen members who keep their clubs private (T-05, FR-80)', () => {
+  it.each([
+    [1, '1 member keeps their clubs private.'],
+    [2, '2 members keep their clubs private.'],
+  ])('says under the list how many members are not shown (%i)', async (hidden, text) => {
+    await renderClub('student', { initialTab: 'members', club: { member_count: 4 + hidden, hidden_member_count: hidden } });
+
+    const members = panel('Members');
+    expect(within(members).getByText(text)).toBeOnTheScreen();
+    // The total is the size of the club, not of the list
+    expect(within(members).getByRole('header', { name: `Members (${4 + hidden})` })).toBeOnTheScreen();
+  });
+
+  it.each([[0], [undefined]])('says nothing when nobody is hidden (%s)', async (hidden) => {
+    await renderClub('student', { initialTab: 'members', club: { hidden_member_count: hidden } });
+    expect(within(panel('Members')).queryByText(/clubs private/)).toBeNull();
+  });
+
+  it('lists a member who hides only the role without a badge, and still opens the profile', async () => {
+    const { role: _role, ...noRole } = AYSE;
+    const { onOpenUser } = await renderClub('student', { initialTab: 'members', club: { members: [CAPTAIN, MANAGER, noRole] } });
+
+    const row = within(panel('Members')).getByRole('button', { name: AYSE.name });
+    expect(within(row).queryByText(/^(Captain|Manager|Member)$/)).toBeNull();
+
+    await fireEvent.press(row);
+    expect(onOpenUser).toHaveBeenCalledWith(AYSE.user_id);
+  });
+
+  it('marks a hidden member for the Captain, who can still manage them', async () => {
+    const { onManageMember } = await renderClub('captain', {
+      viewerId: CAPTAIN.user_id,
+      initialTab: 'members',
+      club: { members: [CAPTAIN, MANAGER, { ...AYSE, hidden_from_others: true }] },
+    });
+
+    const row = within(panel('Members')).getByRole('button', { name: `${AYSE.name}, member, hidden from others` });
+    expect(within(row).getByText('Hidden from others')).toBeOnTheScreen();
+    expect(within(panel('Members')).getAllByText('Hidden from others')).toHaveLength(1);
+
+    await fireEvent.press(row);
+    expect(onManageMember).toHaveBeenCalledWith(AYSE.user_id);
   });
 });
 

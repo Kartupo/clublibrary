@@ -43,7 +43,7 @@ import { useAction } from '../hooks/useAction';
 import { SESSION_ENDED, useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { usePostDeleted } from '../postEvents';
-import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
+import { categoryColors, colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 export type ClubTab = 'posts' | 'events' | 'members';
 
@@ -479,7 +479,7 @@ export default function ClubScreen({
                   <Pressable
                     key={member.user_id}
                     accessibilityRole="button"
-                    accessibilityLabel={`${member.name}, ${member.role}`}
+                    accessibilityLabel={[member.name, member.role, member.hidden_from_others && 'hidden from others'].filter(Boolean).join(', ')}
                     accessibilityHint={
                       member.user_id !== viewerId && (role === 'captain' || (role === 'manager' && member.role === 'member'))
                         ? 'Opens the member actions'
@@ -495,10 +495,27 @@ export default function ClubScreen({
                         {member.user_id === viewerId ? ' (you)' : ''}
                       </Text>
                       {personLine(member) ? <Text style={styles.meta}>{personLine(member)}</Text> : null}
+                      {/* So the Captain and Managers do not name them to others by mistake */}
+                      {member.hidden_from_others ? (
+                        <View style={styles.hiddenNote}>
+                          <DecorativeIcon name="eye-off" size={13} color={categoryColors.arts} />
+                          <Text style={styles.hiddenNoteText}>Hidden from others</Text>
+                        </View>
+                      ) : null}
                     </View>
-                    <RoleBadge role={member.role} />
+                    {member.role ? <RoleBadge role={member.role} /> : null}
                   </Pressable>
                 ))}
+                {club.hidden_member_count ? (
+                  <View style={styles.hiddenSummary}>
+                    <DecorativeIcon name="eye-off" size={17} color={categoryColors.arts} />
+                    <Text style={styles.hiddenSummaryText}>
+                      {club.hidden_member_count === 1
+                        ? '1 member keeps their clubs private.'
+                        : `${club.hidden_member_count} members keep their clubs private.`}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
             ) : null}
           </FadeIn>
@@ -568,6 +585,17 @@ const styles = StyleSheet.create({
   },
   memberHead: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 },
   memberText: { flex: 1, gap: 2 },
+  hiddenNote: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  hiddenNoteText: { fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: categoryColors.arts },
+  hiddenSummary: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+    borderRadius: radii.row,
+    backgroundColor: colors.wash,
+  },
+  hiddenSummaryText: { flex: 1, fontSize: fontSize.label, color: colors.text },
   memberName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   decide: { flexDirection: 'row', gap: spacing.sm },
   decideButton: { flex: 1 },

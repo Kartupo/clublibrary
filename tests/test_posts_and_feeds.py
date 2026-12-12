@@ -192,3 +192,34 @@ class TestFeeds:
         ca2 = client.get(f"/api/clubs/{club_a}/posts?page=2", headers=user_h).get_json()
         assert [len(ca1["posts"]), len(ca2["posts"])] == [20, 10]
         assert ca1["posts"][0]["body"] == "Post #29"
+
+
+class TestPostAuthorIsNotSent:
+    def test_no_post_answer_says_who_wrote_it(self, client, app):
+        """Only the Captain and Managers write posts, so the author would give away a Manager
+        who keeps their clubs private (T-05, FR-80). Posts are shown as the club's."""
+        cap_id, _ = _create_user(app, email="acap@itu.edu.tr", name="Captain")
+        mgr_id, mgr_h = _create_user(app, email="amgr@itu.edu.tr", name="Quiet Manager")
+        reader_id, reader_h = _create_user(app, email="aread@itu.edu.tr", name="Reader")
+        club_id = _create_club(app, captain_id=cap_id, name="Club A", members=[(mgr_id, "manager")])
+        with app.app_context():
+            db.session.add(Follow(user_id=reader_id, club_id=club_id))
+            db.session.commit()
+
+        created = client.post(f"/api/clubs/{club_id}/posts", json={"body": "Hello"}, headers=mgr_h)
+        assert created.status_code == 201
+        post_id = created.get_json()["post"]["id"]
+        with app.app_context():
+            # Still kept in the database
+            assert db.session.get(Post, post_id).author_id == mgr_id
+
+        answers = [created, client.patch(f"/api/posts/{post_id}", json={"body": "Hello again"}, headers=mgr_h)]
+        answers += [
+            client.get(path, headers=reader_h)
+            for path in (f"/api/posts/{post_id}", f"/api/clubs/{club_id}/posts", "/api/feed", "/api/discover/posts")
+        ]
+        for res in answers:
+            assert res.status_code in (200, 201), res.request.path
+            text = res.get_data(as_text=True)
+            assert "Hello" in text, res.request.path
+            assert "author" not in text, res.request.path

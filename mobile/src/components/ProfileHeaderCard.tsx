@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { interestList, studyYearLabel } from '../display';
 import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 import Avatar from './Avatar';
 import DotBand from './DotBand';
+import { InterestChips } from './InterestChips';
 import { Bone, Skeleton } from './Skeleton';
+import { DecorativeIcon, type FeatherIconName } from './ui';
 
 export type ProfilePerson = {
   name: string;
@@ -17,50 +18,57 @@ export type ProfilePerson = {
 
 type Props = {
   person: ProfilePerson;
-  action?: ReactNode;
-  stats?: { value: number; label: string }[];
+  // With an icon and a colour (#RRGGBB, as theme.ts writes them) a count gets a round badge
+  // and a coloured number
+  stats?: { value: number; label: string; icon?: FeatherIconName; color?: string }[];
 };
 
 const AVATAR_SIZE = 104;
+const STAT_BADGE_SIZE = 30;
 
 // The top card of a profile (own profile or another student's public profile), drawn
 // like frontend/components/profile/profile-header.tsx: dotted band, avatar, name,
-// department and year, interest chips, optional action button, and optional counts.
-export function ProfileHeaderCard({ person, action, stats }: Props) {
+// department and year, interest tags and optional counts. Actions such as Edit profile
+// live in the screen's header, not on the card.
+export function ProfileHeaderCard({ person, stats }: Props) {
   const details = [person.department, studyYearLabel(person.study_year)].filter(Boolean).join(', ');
-  const interests = interestList(person.interests);
 
   return (
     <View style={styles.card}>
       <DotBand height={92} />
-      <View style={styles.topRow}>
-        <Avatar name={person.name} photoUrl={person.photo_url} size={AVATAR_SIZE} style={styles.avatar} />
-        {action ? <View style={styles.actionWrap}>{action}</View> : null}
-      </View>
+      <Avatar name={person.name} photoUrl={person.photo_url} size={AVATAR_SIZE} style={styles.avatar} />
 
       <Text style={styles.name} accessibilityRole="header">
         {person.name}
       </Text>
       {details ? <Text style={styles.details}>{details}</Text> : null}
 
-      {interests.length > 0 ? (
-        <View style={styles.chips} accessible accessibilityLabel={`Interests: ${interests.join(', ')}`}>
-          {interests.map((item, index) => (
-            <Text key={`${index}-${item}`} style={styles.chip}>
-              {item}
-            </Text>
-          ))}
-        </View>
-      ) : null}
+      <InterestChips interests={interestList(person.interests)} label="Interests" style={styles.chips} />
 
       {stats && stats.length > 0 ? (
         <View style={styles.stats}>
-          {stats.map((stat) => (
-            <View key={stat.label} accessible accessibilityLabel={`${stat.value} ${stat.label}`}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
+          {stats.map(({ value, label, icon, color }) => {
+            const badge = icon && color ? { icon, color } : null;
+            return (
+              <View
+                key={label}
+                style={badge ? styles.badgedStat : undefined}
+                accessible
+                accessibilityLabel={`${value} ${label}`}
+              >
+                {/* 12% of the colour behind the icon, as on ProfileClubCard's cover */}
+                {badge ? (
+                  <View style={[styles.statBadge, { backgroundColor: `${badge.color}1F` }]}>
+                    <DecorativeIcon name={badge.icon} size={16} color={badge.color} />
+                  </View>
+                ) : null}
+                <View>
+                  <Text style={[styles.statValue, badge && { color: badge.color }]}>{value}</Text>
+                  <Text style={styles.statLabel}>{label}</Text>
+                </View>
+              </View>
+            );
+          })}
         </View>
       ) : null}
     </View>
@@ -85,9 +93,16 @@ export function ProfileCardSkeleton({
         <Bone width="45%" height={16} style={styles.skeletonDetails} />
         {showStats ? (
           <View style={styles.stats}>
-            <Bone width={56} height={36} />
-            <Bone width={56} height={36} />
-            <Bone width={56} height={36} />
+            {[0, 1, 2].map((index) => (
+              // Badge, number and label, about as tall as a real count
+              <View key={index} style={styles.badgedStat}>
+                <Bone width={STAT_BADGE_SIZE} height={STAT_BADGE_SIZE} radius={radii.pill} />
+                <View style={styles.skeletonStatText}>
+                  <Bone width={28} height={22} />
+                  <Bone width={52} height={14} />
+                </View>
+              </View>
+            ))}
           </View>
         ) : null}
       </View>
@@ -105,14 +120,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     boxShadow: effects.cardShadow,
   },
-  topRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-  },
-  actionWrap: { marginBottom: spacing.xs },
   avatar: {
     borderWidth: 5,
     borderColor: colors.surface,
@@ -126,23 +133,27 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   details: { marginTop: spacing.xs, fontSize: fontSize.subtitle, color: colors.muted },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: 12 },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    overflow: 'hidden',
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: fontSize.small,
-    lineHeight: 20,
-    fontWeight: fontWeight.semibold,
+  chips: { marginTop: 12 },
+  // The counts spread across the card and wrap onto a second line on narrow screens
+  stats: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    columnGap: spacing.md,
+    rowGap: 12,
+    marginTop: 20,
   },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, marginTop: 20 },
+  badgedStat: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  statBadge: {
+    width: STAT_BADGE_SIZE,
+    height: STAT_BADGE_SIZE,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   statValue: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
   statLabel: { fontSize: fontSize.small, color: colors.muted },
   skeletonName: { marginTop: spacing.md },
   skeletonDetails: { marginTop: spacing.sm },
+  skeletonStatText: { gap: spacing.xs },
 });

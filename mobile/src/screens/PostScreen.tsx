@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -34,7 +33,7 @@ import { cardShadowStyle, FeedbackText, StateView } from '../components/Feedback
 import { FadeIn } from '../components/Motion';
 import { PostCardSkeleton } from '../components/Skeleton';
 import { CountButton, LikeButton } from '../components/PostCard';
-import PostVideo from '../components/PostVideo';
+import PostGallery from '../components/PostGallery';
 import ScreenHeader from '../components/ScreenHeader';
 import { Button, DecorativeIcon } from '../components/ui';
 import { formatPostDate } from '../display';
@@ -438,18 +437,11 @@ function PostDetail({
           </Text>
         ) : null}
 
-        {media.map((item, index) => {
-          const label = `${item.media_type === 'image' ? 'Photo' : 'Video'} ${index + 1} of ${media.length}`;
-          return (
-            <View key={item.id} style={styles.media}>
-              {item.media_type === 'image' ? (
-                <Image source={{ uri: item.url }} style={styles.image} resizeMode="contain" accessibilityLabel={label} />
-              ) : (
-                <PostVideo url={item.url} label={label} />
-              )}
-            </View>
-          );
-        })}
+        {media.length > 0 ? (
+          <View style={styles.media}>
+            <PostGallery media={media} />
+          </View>
+        ) : null}
 
         <View style={styles.footer}>
           {canInteract ? (
@@ -591,8 +583,8 @@ const styles = StyleSheet.create({
   clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   muted: { fontSize: fontSize.label, color: colors.muted },
   body: { fontSize: fontSize.body, lineHeight: 24, color: colors.text },
-  media: { borderRadius: radii.control, overflow: 'hidden', backgroundColor: colors.wash },
-  image: { width: '100%', aspectRatio: 4 / 3 },
+  // Over the card's padding, so the photos touch both sides of the card
+  media: { marginHorizontal: -spacing.md },
   footer: { flexDirection: 'row', gap: spacing.sm },
   manage: { flexDirection: 'row', gap: spacing.sm, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline },
   error: { fontSize: fontSize.label, color: colors.error, textAlign: 'center' },

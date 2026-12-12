@@ -1,9 +1,12 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 
 import { colors, radii, scene } from '../theme';
 import { DecorativeIcon } from './ui';
+
+// The frame of every video, as width / height
+export const VIDEO_SHAPE = 16 / 9;
 
 // Post videos are stored on Cloudinary, which serves a still of a video when its address
 // ends in .jpg instead of the video's own extension. Other addresses have no still.
@@ -38,8 +41,20 @@ export function VideoPoster({ url }: { url: string }) {
 
 // A post's video (FR-67). It shows the still first and starts the player only when tapped,
 // so a post with several videos does not load them all at once.
-export default function PostVideo({ url, label }: { url: string; label: string }) {
+export default function PostVideo({
+  url,
+  label,
+  active = true,
+}: {
+  url: string;
+  label: string;
+  // false while another photo of the gallery is in view: the video stops and shows its still again
+  active?: boolean;
+}) {
   const [started, setStarted] = useState(false);
+  useEffect(() => {
+    if (!active) setStarted(false);
+  }, [active]);
   if (started) return <PlayingVideo url={url} label={label} />;
   return (
     <Pressable
@@ -62,7 +77,7 @@ function PlayingVideo({ url, label }: { url: string; label: string }) {
 const styles = StyleSheet.create({
   frame: {
     width: '100%',
-    aspectRatio: 16 / 9,
+    aspectRatio: VIDEO_SHAPE,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: scene.background,

@@ -116,7 +116,7 @@ export default function HomeFeedScreen({
       title="Home"
       titleNode={<Logo size={30} tone="dark" />}
       subtitle="Posts from your clubs"
-      right={canPost ? <HeaderButton label="New post" icon={['plus', 'edit-3']} tone="accent" onPress={onNewPost} /> : undefined}
+      right={canPost ? <HeaderButton label="New post" icon={['plus', 'edit-3']} onPress={onNewPost} /> : undefined}
     />
   );
 

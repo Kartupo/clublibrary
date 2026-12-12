@@ -39,7 +39,9 @@ type ButtonProps = {
   // outline: white with a light sand border, like the secondary buttons of the web interface
   // danger: an outline button for actions such as Log out, with the text in the error colour
   // sand: the main button on the dark scene before login, as on the web's form card
-  variant?: 'primary' | 'link' | 'outline' | 'danger' | 'sand';
+  // accent: filled terracotta, for the one action a screen highlights (StyleGuide §1)
+  // soft, softDanger: pale teal and pale red, for coloured actions beside a screen's main button
+  variant?: 'primary' | 'link' | 'outline' | 'danger' | 'sand' | 'accent' | 'soft' | 'softDanger';
   disabled?: boolean;
   // Icon before the title (not on links)
   icon?: FeatherIconName;
@@ -47,14 +49,15 @@ type ButtonProps = {
 
 export function Button({ title, onPress, loading, variant = 'primary', disabled, icon }: ButtonProps) {
   const isLink = variant === 'link';
-  const isBordered = variant === 'outline' || variant === 'danger';
+  const isSoft = variant === 'soft' || variant === 'softDanger';
+  const isBordered = variant === 'outline' || variant === 'danger' || isSoft;
   const isSand = variant === 'sand';
   const contentColor =
-    variant === 'danger'
+    variant === 'danger' || variant === 'softDanger'
       ? colors.error
       : variant === 'outline' || isSand
         ? colors.text
-        : isLink
+        : isLink || variant === 'soft'
           ? colors.primary
           : colors.onPrimary;
   const inactive = Boolean(disabled || loading);
@@ -79,9 +82,13 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
               ? styles.borderedButton
               : isSand
                 ? styles.sandButton
-                : styles.primaryButton,
+                : variant === 'accent'
+                  ? styles.accentButton
+                  : styles.primaryButton,
+          variant === 'soft' && styles.softButton,
+          variant === 'softDanger' && styles.softDangerButton,
           // Pressed buttons also change colour, as before
-          pressed && (isBordered ? styles.borderedPressed : styles.pressed),
+          pressed && (isBordered && !isSoft ? styles.borderedPressed : styles.pressed),
           inactive && styles.disabled,
         ]}
       >
@@ -176,7 +183,10 @@ const styles = StyleSheet.create({
   primaryButton: { backgroundColor: colors.primary },
   linkButton: { backgroundColor: 'transparent' },
   borderedButton: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.hairline, borderRadius: radii.control },
+  softButton: { backgroundColor: colors.successWash, borderColor: colors.successEdge },
+  softDangerButton: { backgroundColor: colors.errorWash, borderColor: colors.errorEdge },
   sandButton: { backgroundColor: colors.sand },
+  accentButton: { backgroundColor: colors.accent },
   pressed: { opacity: 0.75 },
   borderedPressed: { backgroundColor: colors.wash },
   primaryText: { color: colors.onPrimary, fontSize: fontSize.body, fontWeight: fontWeight.semibold },

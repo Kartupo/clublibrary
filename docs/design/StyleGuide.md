@@ -9,7 +9,7 @@ The palette comes from the team's tattoo artwork: the teal cloak, the terracotta
 | Token | Hex | Used for |
 |---|---|---|
 | `primary` | `#1F5F5B` (cloak teal) | Primary buttons, links, active tab, focus ring, avatars |
-| `accent` | `#AD512B` (terracotta) | Highlighted actions such as "Going" and "Join", badges, unread markers (always as a fill with `onPrimary` text) |
+| `accent` | `#AD512B` (terracotta) | Highlighted actions such as "Going" and "Join", the round buttons on the app's teal banners, badges, unread markers (always as a fill with `onPrimary` text) |
 | `sea` | `#3A93A8` | Decoration only: banners, illustrations, secondary icons, charts |
 | `sand` | `#E3C9A0` | Borders, dividers, input outlines, soft highlights, empty-state backgrounds |
 | `background` | `#F5F3EF` (paper) | Screen background |
@@ -68,7 +68,7 @@ Copy style: all interface text in English, sentence case, verb-first button labe
   | `large` | 24 px | Big tiles and logos |
   | `pill` | fully round | Avatars, dots, round icon buttons, capsule buttons |
 - **Spacing scale:** 4, 8, 16, 24, 32 px. Screen padding is 24 px; spacing between a field and the next is 14 px.
-- **Elevation:** soft, the same on the web and in the app. Cards (posts, the club, event and post pages, the profile) lift off the `background` with a faint warm shadow: `0 1px 2px rgba(59,47,38,.06), 0 6px 18px rgba(59,47,38,.06)`. A logo or avatar that overlaps a card's band uses a stronger one: `0 6px 18px rgba(59,47,38,.12)`. List rows, form fields and chips stay flat with a 1 px `sand` border. In the app these are `effects.cardShadow` and `effects.raisedShadow` (`mobile/src/theme.ts`).
+- **Elevation:** soft, the same on the web and in the app. Cards (posts, the club, event and post pages, the profile) lift off the `background` with a faint warm shadow: `0 1px 2px rgba(59,47,38,.06), 0 6px 18px rgba(59,47,38,.06)`. A logo or avatar that overlaps a card's band uses a stronger one: `0 6px 18px rgba(59,47,38,.12)`. List rows, form fields and chips stay flat with a 1 px `sand` border. In the app, interest tags are the exception: a 1.5 px border and a dot in one of the category colours, by position (`tagColors`). In the app these are `effects.cardShadow` and `effects.raisedShadow` (`mobile/src/theme.ts`).
 - **Touch targets:** at least 48 px tall for buttons and tab bar items.
 
 ## 4. Components
@@ -77,7 +77,10 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 |---|---|
 | Button (primary) | `primary` fill, `onPrimary` text, 48 px high, 10 px radius, full width in forms |
 | Button (link) | Transparent, `primary` text, 15 px |
-| Button (accent) | `accent` fill, used for "Going" and "Join" on cards |
+| Button (accent) | `accent` fill, `onPrimary` text, used for "Going" and "Join" on cards for "Find a club to join" on your own profile, and for "Add proof" on a club request |
+| Button (soft) | App only. Pale teal with `primary` text (Change photo), or pale red with `error` text for an action that removes something (Remove photo); 1 px edge in a slightly darker shade |
+| Post photo | App only. Edge to edge in its card, in its own shape. In feeds between 3:4 and 1.91:1 (beyond that it is trimmed), with "+2" for further files; on an open post never trimmed, and several are swiped sideways with dots and a "1 / 2" counter while the gallery's height follows the photo in view |
+| Slider choice | App only, for two or three short answers (Club / Project Team). `wash` capsule, 52 px high, with a `primary` thumb that slides under the chosen answer; chosen text `onPrimary`, the other `text` |
 | Text field | Label above (14, medium), white fill, 1 px `sand` border, error text below in `error`; border turns `error` on invalid input |
 | Card | `surface` fill, the soft card shadow (see Elevation), 18 px radius (`card`), 12 px padding |
 | Avatar | Circle, `primary` fill with white initials when there is no photo; 30 px in lists, 72 px on profiles |

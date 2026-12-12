@@ -4,11 +4,17 @@ import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native
 import type { Post } from '../api/posts';
 import { formatPostDate } from '../display';
 import { useLike } from '../hooks/useLike';
+import { usePhotoShapes } from '../hooks/usePhotoShapes';
 import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 import { ClubBadge } from './ClubBadge';
 import { usePressScale } from './Motion';
 import { VideoPoster } from './PostVideo';
 import { DecorativeIcon } from './ui';
+
+// In a feed a photo keeps its own shape between a 3:4 poster and a wide 1.91:1; one beyond that
+// is trimmed to it, so a single post cannot fill the whole screen
+const TALLEST = 3 / 4;
+const WIDEST = 1.91;
 
 type Props = {
   post: Post;
@@ -40,6 +46,7 @@ function PostCard({
 }: Props) {
   const like = useLike(post, onSessionEnded, (liked, count) => onLikeChange?.(post.id, liked, count));
 
+  const { shapeOf, onPhotoLoad } = usePhotoShapes();
   const first = post.media[0];
   const more = post.media.length - 1;
   const date = formatPostDate(post.created_at);
@@ -84,7 +91,12 @@ function PostCard({
         {first ? (
           <View style={styles.media}>
             {first.media_type === 'image' ? (
-              <Image source={{ uri: first.url }} style={styles.mediaImage} accessibilityLabel="Photo of the post" />
+              <Image
+                source={{ uri: first.url }}
+                style={[styles.mediaImage, { aspectRatio: Math.min(WIDEST, Math.max(TALLEST, shapeOf(first.url))) }]}
+                onLoad={(event) => onPhotoLoad(first.url, event)}
+                accessibilityLabel="Photo of the post"
+              />
             ) : (
               <View accessible accessibilityLabel="Video. Open the post to play it.">
                 <VideoPoster url={first.url} />
@@ -185,12 +197,13 @@ const styles = StyleSheet.create({
   time: { fontSize: fontSize.small, color: colors.muted },
   timeAlone: { marginBottom: -4 },
   body: { fontSize: fontSize.body, lineHeight: 23, color: colors.text },
-  media: { marginTop: 10, borderRadius: radii.control, overflow: 'hidden' },
-  mediaImage: { width: '100%', aspectRatio: 4 / 3, backgroundColor: colors.wash },
+  // Over the card's padding, so the photo touches both sides of the card
+  media: { marginTop: 10, marginHorizontal: -spacing.md },
+  mediaImage: { width: '100%', backgroundColor: colors.wash },
   more: {
     position: 'absolute',
-    right: 10,
-    bottom: 10,
+    right: 12,
+    bottom: 12,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: radii.md,

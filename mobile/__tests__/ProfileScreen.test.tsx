@@ -1,8 +1,11 @@
-import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { ClubCard, ClubVisibility, MyClubs, UserProfile } from '../src/api/users';
+import { clubInitials } from '../src/display';
 import ProfileScreen from '../src/screens/ProfileScreen';
+import { categoryColors, colors } from '../src/theme';
 
 // Shaped like the backend answers (backend/api/routes/users.py, User.to_dict)
 const PROFILE: UserProfile = {
@@ -181,9 +184,10 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     for (const interest of ['AI', 'robotics', 'photography']) {
       expect(screen.getByText(interest)).toBeOnTheScreen();
     }
-    expect(screen.getByLabelText('2 clubs')).toBeOnTheScreen();
-    expect(screen.getByLabelText('1 following')).toBeOnTheScreen();
-    expect(screen.getByLabelText('0 waiting')).toBeOnTheScreen();
+    // Each count in its own colour: clubs teal, following blue, waiting terracotta
+    expect(within(screen.getByLabelText('2 clubs')).getByText('2')).toHaveStyle({ color: categoryColors.other });
+    expect(within(screen.getByLabelText('1 following')).getByText('1')).toHaveStyle({ color: categoryColors.tech });
+    expect(within(screen.getByLabelText('0 waiting')).getByText('0')).toHaveStyle({ color: categoryColors.arts });
     // No photo: initials take its place, hidden from screen readers next to the name
     expect(screen.getByText('EY', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.queryByText('EY')).toBeNull();
@@ -220,37 +224,11 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     expect(screen.getByLabelText('0 following')).toBeOnTheScreen();
   });
 
-  it('counts pending join requests as waiting and lists them under Waiting for approval', async () => {
-    answer(
-      profileRoutes(PROFILE, {
-        ...MY_CLUBS,
-        pending_requests: [
-          { request_id: 31, status: 'pending', created_at: '2026-12-01T08:00:00Z', club: club(4, 'ITU Sailing Club') },
-        ],
-      }),
-    );
-
-    await renderProfile();
-
-    expect(await screen.findByLabelText('1 waiting')).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: 'Waiting for approval' })).toBeOnTheScreen();
-    expect(screen.getByText('ITU Sailing Club')).toBeOnTheScreen();
-    expect(screen.getByText('Membership request sent. The captain will decide.')).toBeOnTheScreen();
-  });
-
   it('lists My clubs with role badges and expands Following when See all is pressed (FR-48)', async () => {
-    const onEditProfile = jest.fn();
     const onOpenClub = jest.fn();
     answer(profileRoutes());
 
-    await render(
-      <ProfileScreen
-        onLogout={onLogout}
-        onSessionEnded={onSessionEnded}
-        onEditProfile={onEditProfile}
-        onOpenClub={onOpenClub}
-      />,
-    );
+    await render(<ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onOpenClub={onOpenClub} />);
 
     expect(await screen.findByRole('header', { name: 'My clubs' })).toBeOnTheScreen();
     expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
@@ -258,9 +236,8 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     expect(screen.getAllByText('Club, Technology, since 2026')).toHaveLength(2);
     expect(screen.getByText('ITU Chess Club')).toBeOnTheScreen();
     expect(screen.getByText('Member')).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Edit profile' }));
-    expect(onEditProfile).toHaveBeenCalledTimes(1);
+    // Edit profile is a button on the tab's header (app/(app)/(tabs)/profile.tsx), not on the card
+    expect(screen.queryByRole('button', { name: 'Edit profile' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'İTÜ Yapay Zeka Kulübü, Captain' }));
     expect(onOpenClub).toHaveBeenCalledWith(1);
@@ -276,46 +253,217 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
   });
 });
 
-describe('ProfileScreen club visibility line (T-05, FR-80)', () => {
-  it.each<[ClubVisibility, string]>([
-    ['clubs_and_roles', 'Visible to others: clubs and roles'],
-    ['clubs_only', 'Visible to others: clubs only'],
-    ['hidden', 'Visible to others: hidden'],
-  ])('with club_visibility "%s" says "%s" under My clubs, and you still see your own roles', async (visibility, line) => {
+describe('ProfileScreen club visibility pill (T-05, FR-80)', () => {
+  const styleOf = (element: TestInstance) => StyleSheet.flatten(element.props.style) ?? {};
+
+  it.each<[ClubVisibility, string, string]>([
+    ['clubs_and_roles', 'Clubs and roles', colors.primary],
+    ['clubs_only', 'Clubs only', colors.primary],
+    ['hidden', 'Hidden', categoryColors.arts],
+  ])('with club_visibility "%s" shows "%s" beside My clubs, and you still see your own roles', async (visibility, text, color) => {
     answer(profileRoutes({ ...PROFILE, club_visibility: visibility }));
 
-    await renderProfile();
+    await render(
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onEditClubVisibility={jest.fn()} />,
+    );
 
     const myClubs = await screen.findByRole('header', { name: 'My clubs' });
-    const note = screen.getByText(line);
-    // Inside the My clubs section: below its title, above the Following card
-    expect(isAbove(myClubs, note)).toBe(true);
-    expect(isAbove(note, screen.getByRole('header', { name: 'Following 1 club' }))).toBe(true);
-    expect(screen.getAllByText(/^Visible to others:/)).toHaveLength(1);
+    const pill = screen.getByRole('button', { name: `Who can see my clubs: ${text}` });
+    // In the title row: after the title, above the first club card
+    expect(isAbove(myClubs, pill)).toBe(true);
+    expect(isAbove(pill, screen.getByText('İTÜ Yapay Zeka Kulübü'))).toBe(true);
+    // Text in the setting's colour, on a 12 % tint of it
+    expect(within(pill).getByText(text)).toHaveStyle({ color });
+    expect(pill).toHaveStyle({ backgroundColor: `${color}1F` });
+    expect(screen.getAllByRole('button', { name: /^Who can see my clubs:/ })).toHaveLength(1);
     // The setting changes what others see, not your own profile: roles stay on your cards
     expect(screen.getByText('Captain')).toBeOnTheScreen();
     expect(screen.getByText('Member')).toBeOnTheScreen();
   });
 
-  it('shows the line even when you are not in a club yet', async () => {
+  it('opens Edit profile at the setting when pressed, and is 48 px to touch although drawn smaller (NFR-13)', async () => {
+    const onEditClubVisibility = jest.fn();
+    answer(profileRoutes({ ...PROFILE, club_visibility: 'hidden' }));
+
+    await render(
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onEditClubVisibility={onEditClubVisibility} />,
+    );
+
+    const pill = await screen.findByRole('button', { name: 'Who can see my clubs: Hidden' });
+    expect(pill).toHaveProp('accessibilityHint', 'Opens Edit profile at this setting');
+    const { top, bottom } = pill.props.hitSlop as Record<'top' | 'bottom', number>;
+    expect(styleOf(pill).minHeight + top + bottom).toBeGreaterThanOrEqual(48);
+
+    await fireEvent.press(pill);
+    expect(onEditClubVisibility).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the setting without a button when there is nowhere to open it', async () => {
+    answer(profileRoutes({ ...PROFILE, club_visibility: 'clubs_only' }));
+
+    await renderProfile();
+    await screen.findByRole('header', { name: 'My clubs' });
+
+    expect(screen.getByLabelText('Who can see my clubs: Clubs only')).toBeOnTheScreen();
+    expect(screen.getByText('Clubs only')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^Who can see my clubs:/ })).toBeNull();
+  });
+
+  it('shows the pill even when you are not in a club yet', async () => {
     answer(
       profileRoutes({ ...PROFILE, club_visibility: 'clubs_only' }, { memberships: [], following: [], pending_requests: [] }),
     );
 
-    await renderProfile();
+    await render(
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onEditClubVisibility={jest.fn()} />,
+    );
     await screen.findByRole('header', { name: 'My clubs' });
 
-    expect(screen.getByText('Visible to others: clubs only')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Who can see my clubs: Clubs only' })).toBeOnTheScreen();
   });
 
-  it('shows no visibility line rather than a guess when the setting is unknown', async () => {
+  it('shows no pill rather than a guess when the setting is unknown', async () => {
     answer(profileRoutes({ ...PROFILE, club_visibility: 'everyone' as unknown as ClubVisibility }));
+
+    await render(
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onEditClubVisibility={jest.fn()} />,
+    );
+    await screen.findByRole('header', { name: 'My clubs' });
+
+    expect(screen.queryByLabelText(/^Who can see my clubs:/)).toBeNull();
+    expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+  });
+});
+
+describe('ProfileScreen Find a club button', () => {
+  const FIND = 'Find a club to join';
+
+  it.each<[string, MyClubs]>([
+    ['under your clubs', MY_CLUBS],
+    ['when you are not in a club yet', { memberships: [], following: [], pending_requests: [] }],
+  ])('is a terracotta button %s and opens Discover', async (_when, clubs) => {
+    const onExploreClubs = jest.fn();
+    answer(profileRoutes(PROFILE, clubs));
+
+    await render(
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onExploreClubs={onExploreClubs} />,
+    );
+
+    const button = await screen.findByRole('button', { name: FIND });
+    expect(button).toHaveStyle({ backgroundColor: colors.accent });
+    // Said only to someone without clubs
+    expect(screen.queryAllByText('You are not in a club yet.')).toHaveLength(clubs.memberships.length === 0 ? 1 : 0);
+
+    await fireEvent.press(button);
+    expect(onExploreClubs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ProfileScreen waiting requests card (FR-48)', () => {
+  const MEMBERSHIP_SENT = 'Membership request sent. The captain will decide.';
+  const pending = (requestId: number, pendingClub: ClubCard): MyClubs['pending_requests'][number] => ({
+    request_id: requestId,
+    status: 'pending',
+    created_at: '2026-12-01T08:00:00Z',
+    club: pendingClub,
+  });
+  const WAITING: MyClubs = {
+    ...MY_CLUBS,
+    pending_requests: [pending(31, club(4, 'ITU Sailing Club')), pending(32, club(5, 'ITU Drone Team', 'project_team'))],
+  };
+
+  it('counts pending requests as waiting and starts closed, naming the clubs on one line below Following', async () => {
+    answer(profileRoutes(PROFILE, WAITING));
+
+    await renderProfile();
+
+    expect(await screen.findByLabelText('2 waiting')).toBeOnTheScreen();
+    const heading = screen.getByRole('header', { name: '2 requests waiting' });
+    expect(isAbove(screen.getByRole('header', { name: 'Following 1 club' }), heading)).toBe(true);
+    expect(screen.getByText('ITU Sailing Club, ITU Drone Team')).toBeOnTheScreen();
+    // Closed: no rows yet
+    expect(screen.queryByText(MEMBERSHIP_SENT)).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'See all waiting requests' });
+    expect(toggle).not.toBeExpanded();
+    expect(within(toggle).getByText('See all')).toBeOnTheScreen();
+  });
+
+  it('lists the requests when See all is pressed, opens a club from its row, and closes with Hide', async () => {
+    const onOpenClub = jest.fn();
+    answer(profileRoutes(PROFILE, WAITING));
+
+    await render(<ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} onOpenClub={onOpenClub} />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'See all waiting requests' }));
+
+    const hide = screen.getByRole('button', { name: 'Hide waiting requests' });
+    expect(hide).toBeExpanded();
+    expect(within(hide).getByText('Hide')).toBeOnTheScreen();
+    expect(screen.getAllByText(MEMBERSHIP_SENT)).toHaveLength(2);
+    // Following stays closed: each card opens on its own
+    expect(screen.getByRole('button', { name: 'See all followed clubs' })).not.toBeExpanded();
+
+    await fireEvent.press(screen.getByRole('button', { name: /ITU Drone Team/ }));
+    expect(onOpenClub).toHaveBeenCalledWith(5);
+
+    await fireEvent.press(hide);
+    expect(screen.getByRole('button', { name: 'See all waiting requests' })).not.toBeExpanded();
+    expect(screen.queryByText(MEMBERSHIP_SENT)).toBeNull();
+  });
+
+  it('puts the text and the toggle on one row under the rings, the same as in Following', async () => {
+    answer(profileRoutes(PROFILE, WAITING));
+
+    await renderProfile();
+
+    const rowOf = async (toggleName: string) => (await screen.findByRole('button', { name: toggleName })).parent!;
+    const waitingRow = await rowOf('See all waiting requests');
+    const followingRow = await rowOf('See all followed clubs');
+    expect(within(waitingRow).getByRole('header', { name: '2 requests waiting' })).toBeOnTheScreen();
+    expect(within(followingRow).getByRole('header', { name: 'Following 1 club' })).toBeOnTheScreen();
+    // The rings (initials here, these clubs have no logo) are in the card but not on that row
+    const ring = [clubInitials('ITU Sailing Club'), { includeHiddenElements: true }] as const;
+    expect(within(waitingRow.parent!).getByText(...ring)).toBeTruthy();
+    expect(within(waitingRow).queryByText(...ring)).toBeNull();
+  });
+
+  it('says "1 request waiting" for a single request', async () => {
+    answer(profileRoutes(PROFILE, { ...MY_CLUBS, pending_requests: [pending(31, club(4, 'ITU Sailing Club'))] }));
+
+    await renderProfile();
+
+    expect(await screen.findByRole('header', { name: '1 request waiting' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('1 waiting')).toBeOnTheScreen();
+  });
+
+  it('comes back closed after the open card went away with its last request', async () => {
+    const show = (refreshKey: number) => (
+      <ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} refreshKey={refreshKey} />
+    );
+    answer(profileRoutes(PROFILE, WAITING));
+    const { rerender } = await render(show(0));
+    await fireEvent.press(await screen.findByRole('button', { name: 'See all waiting requests' }));
+    expect(screen.getAllByText(MEMBERSHIP_SENT)).toHaveLength(2);
+
+    // The captains answered: nothing is waiting any more
+    answer(profileRoutes());
+    await rerender(show(1));
+    await waitFor(() => expect(screen.queryByRole('header', { name: /waiting$/ })).toBeNull());
+
+    // Later, new requests
+    answer(profileRoutes(PROFILE, WAITING));
+    await rerender(show(2));
+    expect(await screen.findByRole('button', { name: 'See all waiting requests' })).not.toBeExpanded();
+    expect(screen.queryByText(MEMBERSHIP_SENT)).toBeNull();
+  });
+
+  it('is not shown when no request is waiting', async () => {
+    answer(profileRoutes());
 
     await renderProfile();
     await screen.findByRole('header', { name: 'My clubs' });
 
-    expect(screen.queryByText(/^Visible to others:/)).toBeNull();
-    expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+    expect(screen.queryByRole('header', { name: /waiting$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'See all waiting requests' })).toBeNull();
   });
 });
 

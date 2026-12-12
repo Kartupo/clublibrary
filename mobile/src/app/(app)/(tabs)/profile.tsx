@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useBottomTabBarHeight } from 'expo-router/js-tabs';
 import { useCallback, useRef, useState } from 'react';
 
-import TabHeader, { TabPage } from '../../../components/TabHeader';
+import TabHeader, { HeaderButton, TabPage } from '../../../components/TabHeader';
 import { useSession } from '../../../context/SessionContext';
 import ProfileScreen from '../../../screens/ProfileScreen';
 
@@ -24,11 +24,19 @@ export default function ProfileTab() {
   );
 
   return (
-    <TabPage header={<TabHeader title="Profile" />}>
+    <TabPage
+      header={
+        <TabHeader
+          title="Profile"
+          // The tab's main action, filled like Home's New post
+          right={<HeaderButton label="Edit profile" icon="edit-2" onPress={() => router.push('/profile/edit')} />}
+        />
+      }
+    >
       <ProfileScreen
         onLogout={signOut}
         onSessionEnded={endSession}
-        onEditProfile={() => router.push('/profile/edit')}
+        onEditClubVisibility={() => router.push({ pathname: '/profile/edit', params: { section: 'visibility' } })}
         onOpenClub={(clubId) => router.push(`/clubs/${clubId}`)}
         onExploreClubs={() => router.navigate('/discover')}
         onProfileLoaded={(profile) => {

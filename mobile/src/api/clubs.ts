@@ -13,7 +13,11 @@ export type ClubMember = {
   photo_url: string | null;
   department: string | null;
   study_year: number | null;
-  role: MemberRole;
+  // Left out when the member shows their clubs without roles (T-05, FR-80). The Captain, the
+  // Managers and the member themselves always get it.
+  role?: MemberRole;
+  // Sent only to those who see this member although others do not
+  hidden_from_others?: boolean;
   joined_at: string | null;
 };
 
@@ -41,6 +45,8 @@ export type ClubDetail = {
   logo_url: string | null;
   contact_info: string | null;
   member_count: number;
+  // How many of them keep their clubs private and are not in `members`; missing on older API versions
+  hidden_member_count?: number;
   // student: not a member; admin: Platform Administrator
   my_role: MembershipRole;
   is_following: boolean;
@@ -97,7 +103,7 @@ export function isClubMember(role: MembershipRole | null | undefined) {
 }
 
 // FR-47: Captains and Managers remove Members; only the Captain removes a Manager; nobody removes the Captain.
-export function canRemoveMember(viewer: MembershipRole, target: MemberRole) {
+export function canRemoveMember(viewer: MembershipRole, target: MemberRole | undefined) {
   if (target === 'captain') return false;
   if (viewer === 'captain') return true;
   return viewer === 'manager' && target === 'member';

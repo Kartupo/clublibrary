@@ -25,7 +25,7 @@ type Props = {
 };
 
 // The top of each tab: the deep-teal scene of the log-in screen as a band with rounded lower
-// corners, a large white title, and the tab's own actions as round white buttons. It stays in
+// corners, a large white title, and the tab's own actions as round terracotta buttons. It stays in
 // place while the page scrolls under it. The status bar turns light over it (tabs layout).
 export default function TabHeader({
   title,
@@ -107,15 +107,12 @@ type HeaderButtonProps = {
   // For a button that opens a panel
   expanded?: boolean;
   hint?: string;
-  // accent: filled terracotta with white symbols, for the tab's main action (Home's New post)
-  tone?: 'light' | 'accent';
 };
 
-// A round white button on the teal band, 48 px to touch (NFR-13)
-export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded, hint, tone = 'light' }: HeaderButtonProps) {
+// A round terracotta button with white symbols on the teal band, 48 px to touch (NFR-13). It
+// turns teal with a white ring while the panel it opens is open.
+export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded, hint }: HeaderButtonProps) {
   const icons = icon === undefined ? [] : Array.isArray(icon) ? icon : [icon];
-  const accent = tone === 'accent';
-  const symbolColor = expanded || accent ? colors.onPrimary : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -126,15 +123,14 @@ export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded,
       style={({ pressed }) => [
         styles.button,
         title || icons.length > 1 ? styles.textButton : null,
-        accent ? styles.buttonAccent : null,
         expanded ? styles.buttonOpen : null,
         pressed && styles.pressed,
       ]}
     >
       {icons.map((name) => (
-        <DecorativeIcon key={name} name={name} size={20} color={symbolColor} />
+        <DecorativeIcon key={name} name={name} size={20} color={colors.onPrimary} />
       ))}
-      {title ? <Text style={[styles.buttonText, expanded || accent ? styles.buttonTextOpen : null]}>{title}</Text> : null}
+      {title ? <Text style={styles.buttonText}>{title}</Text> : null}
       {badge > 0 ? (
         <View style={[styles.badge, expanded ? styles.badgeOpen : null]}>
           <Text style={[styles.badgeText, expanded ? styles.badgeTextOpen : null]}>{badge}</Text>
@@ -171,7 +167,7 @@ const styles = StyleSheet.create({
   titles: { flex: 1, gap: 2 },
   title: { fontSize: fontSize.display, fontWeight: fontWeight.heavy, letterSpacing: -0.6, color: scene.text },
   titleCompact: { fontSize: fontSize.headline, letterSpacing: -0.4 },
-  // A see-through circle: navigation, unlike the white action buttons
+  // A see-through circle: navigation, unlike the terracotta action buttons
   back: {
     width: 48,
     height: 48,
@@ -191,15 +187,13 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
+    // Accent is only ever a fill with white on it (StyleGuide §1); white on it reaches 5.3:1
+    backgroundColor: colors.accent,
     boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.18)',
   },
   textButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 18 },
   buttonOpen: { backgroundColor: colors.primary, boxShadow: '0px 0px 0px 2px rgba(255, 255, 255, 0.9)' },
-  // Accent is only ever a fill with white on it (StyleGuide §1); white on it reaches 5.3:1
-  buttonAccent: { backgroundColor: colors.accent },
-  buttonText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
-  buttonTextOpen: { color: colors.onPrimary },
+  buttonText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.onPrimary },
   badge: {
     position: 'absolute',
     top: -2,
@@ -210,12 +204,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accent,
+    backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: colors.surface,
+    borderColor: colors.accent,
   },
-  badgeOpen: { backgroundColor: colors.surface, borderColor: colors.primary },
-  badgeText: { fontSize: fontSize.caption, fontWeight: fontWeight.heavy, color: colors.onPrimary },
+  badgeOpen: { borderColor: colors.primary },
+  badgeText: { fontSize: fontSize.caption, fontWeight: fontWeight.heavy, color: colors.text },
   badgeTextOpen: { color: colors.primary },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.4 },

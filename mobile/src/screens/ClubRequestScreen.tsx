@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   CLUB_CONTACT_MAX,
@@ -11,18 +11,19 @@ import {
   uploadClubProof,
 } from '../api/clubs';
 import { ApiError } from '../api/client';
-import { CLUB_CATEGORY_OPTIONS, CLUB_KIND_OPTIONS, type ClubCategory, type ClubKind } from '../api/discover';
+import { CLUB_CATEGORY_OPTIONS, type ClubCategory, type ClubKind } from '../api/discover';
 import { megabytes, type PickedFile } from '../api/uploads';
-import { ChoiceChips } from '../components/Badges';
 import { FeedbackText, ProgressBar } from '../components/Feedback';
 import ScreenHeader from '../components/ScreenHeader';
-import { Button, TextField, TextLink } from '../components/ui';
+import SelectField from '../components/SelectField';
+import SlideChoice from '../components/SlideChoice';
+import { Button, DecorativeIcon, TextField, type FeatherIconName } from '../components/ui';
 import { useLeaveGuard } from '../context/LeaveGuard';
 import { useAction } from '../hooks/useAction';
 import { useAnnouncement } from '../hooks/useAnnouncement';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { pickDocument } from '../pickers';
-import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
+import { categoryColors, colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   onSent: () => void;
@@ -30,7 +31,13 @@ type Props = {
   onSessionEnded: (message: string) => void;
 };
 
-type Errors = Partial<Record<'name' | 'kind' | 'category' | 'description' | 'contact' | 'proof', string>>;
+type Errors = Partial<Record<'name' | 'category' | 'description' | 'contact' | 'proof', string>>;
+
+// One club or team is requested, so these are singular, unlike Discover's filter (Clubs / Project teams)
+const KIND_CHOICES: { value: ClubKind; label: string; icon: FeatherIconName }[] = [
+  { value: 'club', label: 'Club', icon: 'users' },
+  { value: 'project_team', label: 'Project Team', icon: 'tool' },
+];
 
 // Request a club or project team (M-17, FR-23, FR-24): name, type, category, description and
 // a proof (PDF, JPEG or PNG, at most 10 MB). The proof goes privately to media storage; an
@@ -38,7 +45,7 @@ type Errors = Partial<Record<'name' | 'kind' | 'category' | 'description' | 'con
 export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: Props) {
   const insets = useSafeInsets();
   const action = useAction(onSessionEnded);
-  const [kind, setKind] = useState<ClubKind | null>('club');
+  const [kind, setKind] = useState<ClubKind>('club');
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ClubCategory | null>(null);
   const [description, setDescription] = useState('');
@@ -69,7 +76,6 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
     const next: Errors = {};
     if (!name.trim()) next.name = 'Enter the club or team name';
     else if (name.trim().length > CLUB_NAME_MAX) next.name = `At most ${CLUB_NAME_MAX} characters`;
-    if (!kind) next.kind = 'Choose club or project team';
     if (!category) next.category = 'Choose a category';
     if (description.trim().length > CLUB_DESCRIPTION_MAX) next.description = `At most ${CLUB_DESCRIPTION_MAX} characters`;
     if (contact.trim().length > CLUB_CONTACT_MAX) next.contact = `At most ${CLUB_CONTACT_MAX} characters`;
@@ -86,7 +92,7 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
   async function send() {
     const next = validate();
     setErrors(next);
-    if (Object.keys(next).length > 0 || !proof || !kind || !category) return;
+    if (Object.keys(next).length > 0 || !proof || !category) return;
     setProgress(0);
     const sent = await action.run('send', async () => {
       try {
@@ -125,15 +131,18 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
           <Text style={styles.intro}>
             An administrator reviews each request. You become the Captain once it is approved.
           </Text>
-          <ChoiceChips label="Type" choices={CLUB_KIND_OPTIONS} value={kind} onChange={setKind} error={errors.kind} />
+          <SlideChoice label="Type" choices={KIND_CHOICES} value={kind} onChange={setKind} disabled={sending} />
           <TextField label="Name" value={name} onChangeText={setName} error={errors.name} maxLength={CLUB_NAME_MAX + 20} />
-          <ChoiceChips
+          <SelectField
             label="Category"
             choices={CLUB_CATEGORY_OPTIONS}
             value={category}
-            onChange={setCategory}
+            onChange={(value) => {
+              setCategory(value);
+              setErrors((current) => ({ ...current, category: undefined }));
+            }}
+            placeholder="Choose a category"
             error={errors.category}
-            scroll
           />
           <TextField
             label="Description"
@@ -156,13 +165,30 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
 
           <View style={styles.file}>
             <Text style={styles.label}>Proof</Text>
-            <TextLink title={proof ? 'Choose another file' : 'Choose file'} onPress={() => void chooseProof()} />
             {proof ? (
-              <Text style={styles.fileName}>
-                {proof.name}
-                {proof.size ? ` · ${megabytes(proof.size)}` : ''}
-              </Text>
-            ) : null}
+              <View style={styles.fileCard}>
+                <View style={styles.fileIcon}>
+                  <DecorativeIcon name="file-text" color={categoryColors.arts} />
+                </View>
+                <View style={styles.fileText}>
+                  <Text style={styles.fileName} numberOfLines={2}>
+                    {proof.name}
+                  </Text>
+                  {proof.size ? <Text style={styles.fileSize}>{megabytes(proof.size)}</Text> : null}
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${proof.name}`}
+                  disabled={sending}
+                  onPress={() => setProof(null)}
+                  style={({ pressed }) => [styles.fileRemove, (pressed || sending) && styles.faded]}
+                >
+                  <DecorativeIcon name="x" color={colors.muted} />
+                </Pressable>
+              </View>
+            ) : (
+              <Button title="Add proof" variant="accent" icon="paperclip" onPress={() => void chooseProof()} />
+            )}
             <Text style={styles.hint}>
               PDF, JPEG or PNG, at most 10 MB: for example an approval document or a letter from your advisor.
             </Text>
@@ -188,9 +214,33 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.xs },
   intro: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, marginBottom: spacing.sm },
   multiline: { minHeight: 120, paddingTop: 12 },
-  file: { gap: 4, marginBottom: spacing.md, alignItems: 'flex-start' },
+  file: { gap: 6, marginBottom: spacing.md },
   label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
-  fileName: { fontSize: fontSize.body, color: colors.text },
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingLeft: 12,
+    paddingRight: 4,
+    paddingVertical: 8,
+    borderRadius: radii.row,
+    borderWidth: 1,
+    borderColor: colors.hairline,
+    backgroundColor: colors.surface,
+  },
+  fileIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: radii.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: `${categoryColors.arts}1F`,
+  },
+  fileText: { flex: 1 },
+  fileName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
+  fileSize: { fontSize: fontSize.small, color: colors.muted },
+  fileRemove: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  faded: { opacity: 0.5 },
   hint: { fontSize: fontSize.caption, color: colors.muted },
   error: { fontSize: fontSize.small, color: colors.error },
 });

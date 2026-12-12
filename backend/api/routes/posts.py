@@ -204,7 +204,6 @@ def serialize_posts(posts: list[Post], *, viewer_id: int | None, viewer_is_admin
             {
                 "id": post.id,
                 "club_id": post.club_id,
-                "author_id": post.author_id,
                 "body": post.body,
                 "media": media_by_post.get(post.id, []),
                 "like_count": like_counts.get(post.id, 0),

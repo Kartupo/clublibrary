@@ -44,26 +44,59 @@ def _serialize_club_summary(club: Club) -> dict:
     }
 
 
-def _serialize_member_rows(club_id: int) -> list[dict]:
+def _member_list_for(club_id: int, viewer: User, viewer_role: str) -> tuple[list[dict], int]:
+    """Return (members, hidden_count) as the viewer is allowed to see them (FR-41, FR-80).
+
+    The Captain, the Managers and Platform Administrators need every member with their role to
+    run the club. Everyone else, other members included, gets what each member's
+    club_visibility allows: with "hidden" the member is left out and only counted, with
+    "clubs_only" the "role" key is left out. The Captain is always listed, so each club has a
+    visible person responsible for it, and viewers always see themselves in full.
+
+    "hidden_from_others" is sent only where the viewer sees a member others do not.
+    """
+    sees_everyone = viewer_role in ("admin", "captain", "manager")
     rows = (
         db.session.query(Membership, User)
         .join(User, User.id == Membership.user_id)
         .filter(Membership.club_id == club_id)
-        .order_by(ROLE_ORDER, Membership.joined_at.asc())
+        .order_by(ROLE_ORDER, Membership.joined_at.asc(), Membership.id.asc())
         .all()
     )
-    return [
-        {
+
+    members: list[dict] = []
+    without_role: list[dict] = []
+    hidden_count = 0
+    for membership, user in rows:
+        is_captain = membership.role == "captain"
+        hidden = user.club_visibility == "hidden" and not is_captain
+        role_hidden = user.club_visibility == "clubs_only" and not is_captain
+        in_full = sees_everyone or user.id == viewer.id
+        if hidden and not in_full:
+            hidden_count += 1
+            continue
+        entry = {
             "user_id": user.id,
             "name": user.name,
             "photo_url": user.photo_url,
             "department": user.department,
             "study_year": user.study_year,
-            "role": membership.role,
             "joined_at": _iso_utc(membership.joined_at),
         }
-        for membership, user in rows
-    ]
+        if hidden:
+            entry["hidden_from_others"] = True
+        if role_hidden and not in_full:
+            without_role.append(entry)
+        else:
+            members.append(entry | {"role": membership.role})
+
+    # A member without a role goes among the ordinary members by joining date: in their old
+    # place, right after the Managers, the order would give the role away
+    if without_role:
+        leaders = [m for m in members if m["role"] != "member"]
+        ordinary = [m for m in members if m["role"] == "member"] + without_role
+        members = leaders + sorted(ordinary, key=lambda m: (m["joined_at"], m["user_id"]))
+    return members, hidden_count
 
 
 def _serialize_event_for_club_page(event: Event, *, is_member: bool) -> dict:
@@ -167,7 +200,7 @@ def get_club_profile(club_id: int):
     my_role = get_user_club_role(user, club.id)
     is_member = my_role in ("member", "manager", "captain")
 
-    members = _serialize_member_rows(club.id)
+    members, hidden_count = _member_list_for(club.id, user, my_role)
     now = utcnow()
     upcoming_events = (
         Event.query.filter(Event.club_id == club.id, Event.starts_at >= now)
@@ -200,7 +233,9 @@ def get_club_profile(club_id: int):
     club_data = _serialize_club_summary(club)
     club_data.update(
         {
-            "member_count": len(members),
+            # The size of the club, hidden members included
+            "member_count": len(members) + hidden_count,
+            "hidden_member_count": hidden_count,
             "my_role": my_role,
             "is_following": is_following,
             "has_pending_membership_request": has_pending_request,
@@ -270,10 +305,18 @@ def update_club_profile(club_id: int):
 @bp.get("/<int:club_id>/members")
 @login_required
 def list_club_members(club_id: int):
-    """Return the member list of an approved club with each member's role (FR-41)."""
+    """Return the member list of an approved club, as the viewer may see it (FR-41, FR-80)."""
     club = _get_approved_club_or_404(club_id)
-    members = _serialize_member_rows(club.id)
-    return jsonify({"club_id": club.id, "member_count": len(members), "members": members}), 200
+    viewer = g.current_user
+    members, hidden_count = _member_list_for(club.id, viewer, get_user_club_role(viewer, club.id))
+    return jsonify(
+        {
+            "club_id": club.id,
+            "member_count": len(members) + hidden_count,
+            "hidden_member_count": hidden_count,
+            "members": members,
+        }
+    ), 200
 
 
 @bp.post("/<int:club_id>/membership-requests")

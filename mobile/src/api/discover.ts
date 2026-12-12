@@ -182,7 +182,6 @@ export type DiscoverPostMedia = {
 export type DiscoverPost = {
   id: number;
   club_id: number;
-  author_id: number | null;
   body: string | null;
   media: DiscoverPostMedia[];
   like_count: number;
@@ -251,7 +250,7 @@ export function buildDiscoverQuery(params: Record<string, string | number | null
   return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
 
-function foldTurkish(text: string): string {
+export function foldTurkish(text: string): string {
   return text
     .replace(/ı/g, 'i')
     .replace(/İ/g, 'i')
@@ -360,7 +359,6 @@ const MOCK_POSTS: DiscoverPost[] = [
   {
     id: 201,
     club_id: 2,
-    author_id: 2,
     body: 'Our autonomous rover passed its first outdoor navigation test on Ayazağa Campus!',
     media: [],
     like_count: 64,
@@ -379,7 +377,6 @@ const MOCK_POSTS: DiscoverPost[] = [
   {
     id: 202,
     club_id: 1,
-    author_id: 1,
     body: 'Join us this week at MED A-101 for our LLM & RAG Architecture seminar!',
     media: [],
     like_count: 41,

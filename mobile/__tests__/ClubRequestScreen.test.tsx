@@ -2,6 +2,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import ClubRequestScreen from '../src/screens/ClubRequestScreen';
+import { colors } from '../src/theme';
 
 // Request a club or project team (M-17, FR-23, FR-24): name, type, category, description,
 // contact and a proof (PDF, JPEG or PNG, at most 10 MB) that goes privately to media storage
@@ -126,13 +127,14 @@ async function renderRequest(callbacks = makeCallbacks()) {
 }
 
 async function fillForm() {
-  await fireEvent.press(screen.getByRole('radio', { name: 'Project teams' }));
+  await fireEvent.press(screen.getByRole('radio', { name: 'Project Team' }));
   await fireEvent.changeText(screen.getByLabelText('Name'), '  İTÜ Drone Takımı ');
+  await fireEvent.press(screen.getByRole('button', { name: /^Category: / }));
   await fireEvent.press(screen.getByRole('radio', { name: 'Engineering' }));
   await fireEvent.changeText(screen.getByLabelText('Description'), ' Autonomous drones for search and rescue. ');
   await fireEvent.changeText(screen.getByLabelText('Contact information (optional)'), 'drone@itu.edu.tr');
   pickerReturns({});
-  await fireEvent.press(screen.getByRole('link', { name: 'Choose file' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Add proof' }));
 }
 
 async function send() {
@@ -144,14 +146,18 @@ describe('ClubRequestScreen (M-17, FR-23, FR-24)', () => {
     const { onSent } = await renderRequest();
     expect(screen.getByRole('header', { name: 'New club or team' })).toBeOnTheScreen();
     // A club unless the user chooses a project team
-    expect(screen.getByRole('radio', { name: 'Clubs' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Club' })).toBeChecked();
 
     await fillForm();
     expect(jest.mocked(DocumentPicker.getDocumentAsync)).toHaveBeenCalledWith(
       expect.objectContaining({ type: ['application/pdf', 'image/jpeg', 'image/png'], multiple: false }),
     );
-    expect(screen.getByText('approval.pdf · 0.2 MB')).toBeOnTheScreen();
-    expect(screen.getByRole('link', { name: 'Choose another file' })).toBeOnTheScreen();
+    expect(screen.getByRole('radio', { name: 'Project Team' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Category: Engineering' })).toBeOnTheScreen();
+    // The file takes the place of the button
+    expect(screen.getByText('approval.pdf')).toBeOnTheScreen();
+    expect(screen.getByText('0.2 MB')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Add proof' })).toBeNull();
     await send();
 
     await waitFor(() => expect(onSent).toHaveBeenCalledTimes(1));
@@ -195,7 +201,8 @@ describe('ClubRequestScreen (M-17, FR-23, FR-24)', () => {
     await send();
 
     expect(screen.getByText('Enter the club or team name')).toBeOnTheScreen();
-    expect(screen.getByText('Choose a category')).toBeOnTheScreen();
+    // The dropdown's placeholder and, under it, the error
+    expect(screen.getAllByText('Choose a category')).toHaveLength(2);
     expect(screen.getByText('Attach a proof: a PDF, JPEG or PNG of at most 10 MB')).toBeOnTheScreen();
     expect(requests()).toEqual([]);
     expect(FakeXHR.sent).toHaveLength(0);
@@ -220,18 +227,45 @@ describe('ClubRequestScreen (M-17, FR-23, FR-24)', () => {
     await renderRequest();
     pickerReturns(asset);
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Choose file' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add proof' }));
 
     expect(screen.getByText(message)).toBeOnTheScreen();
-    expect(screen.getByRole('link', { name: 'Choose file' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Add proof' })).toBeOnTheScreen();
     expect(FakeXHR.sent).toHaveLength(0);
+  });
+
+  it('adds the proof with a terracotta button, and brings it back when the file is removed', async () => {
+    await renderRequest();
+    expect(screen.getByRole('button', { name: 'Add proof' })).toHaveStyle({ backgroundColor: colors.accent });
+
+    pickerReturns({});
+    await fireEvent.press(screen.getByRole('button', { name: 'Add proof' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove approval.pdf' }));
+
+    expect(screen.queryByText('approval.pdf')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add proof' })).toBeOnTheScreen();
+    // Removed, so the request has no proof any more
+    await send();
+    expect(screen.getByText('Attach a proof: a PDF, JPEG or PNG of at most 10 MB')).toBeOnTheScreen();
+  });
+
+  it('drops the category error once one is chosen from the dropdown', async () => {
+    await renderRequest();
+    await send();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Category: not chosen' }));
+    expect(screen.getAllByRole('radio', { name: /^(?!Club$|Project Team$)/ })).toHaveLength(11);
+    await fireEvent.press(screen.getByRole('radio', { name: 'Music' }));
+
+    expect(screen.getByRole('button', { name: 'Category: Music' })).toBeOnTheScreen();
+    expect(screen.queryByText('Choose a category')).toBeNull();
   });
 
   it('says so when the file picker cannot be opened', async () => {
     jest.mocked(DocumentPicker.getDocumentAsync).mockRejectedValueOnce(new Error('No picker'));
     await renderRequest();
 
-    await fireEvent.press(screen.getByRole('link', { name: 'Choose file' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add proof' }));
 
     expect(await screen.findByText('Could not open your files. Try again.')).toBeOnTheScreen();
   });
