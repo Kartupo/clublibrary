@@ -27,7 +27,7 @@ export type ClubMember = {
   photo_url: string | null;
   department: string | null;
   study_year: number | null;
-  role: MembershipRole;
+  role?: MembershipRole; // left out when the member hides their role (T-05, FR-80)
   joined_at: string | null;
 };
 

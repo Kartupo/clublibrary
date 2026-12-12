@@ -33,11 +33,11 @@ class TestDiscoverClubs:
         # Unauthenticated -> 401
         assert client.get("/api/discover/clubs").status_code == 401
 
-        # FR-75 & FR-78: Only approved clubs appear (6 approved; 3 pending & 1 rejected excluded)
+        # FR-75 & FR-78: Only approved clubs appear (13 approved; 3 pending & 1 rejected excluded)
         res = client.get("/api/discover/clubs", headers=headers)
         assert res.status_code == 200
         body = res.get_json()
-        assert body["total"] == 6
+        assert body["total"] == 13
         names = [c["name"] for c in body["clubs"]]
         assert all("Quantum" not in n and "Müzik" not in n and "Rocket" not in n for n in names)
         for c in body["clubs"]:
@@ -57,10 +57,14 @@ class TestDiscoverClubs:
 
         # FR-77: Filter by category, by kind, and combined search + filter
         res_eng = client.get("/api/discover/clubs?category=engineering", headers=headers)
-        assert [c["name"] for c in res_eng.get_json()["clubs"]] == ["ITU Robotics Team"]
+        assert {c["name"] for c in res_eng.get_json()["clubs"]} == {"ITU Robotics Team", "ITU Solar Car Team"}
 
         res_team = client.get("/api/discover/clubs?kind=project_team", headers=headers)
-        assert [c["name"] for c in res_team.get_json()["clubs"]] == ["ITU Robotics Team"]
+        assert {c["name"] for c in res_team.get_json()["clubs"]} == {
+            "ITU Robotics Team",
+            "ITU Solar Car Team",
+            "ITU Albatros UAV Team",
+        }
 
         res_combo_match = client.get("/api/discover/clubs?q=robot&category=engineering", headers=headers)
         assert len(res_combo_match.get_json()["clubs"]) == 1
@@ -115,8 +119,8 @@ class TestDiscoverEvents:
         res = client.get("/api/discover/events", headers=headers)
         assert res.status_code == 200
         events = res.get_json()["events"]
-        # Seed has 9 events total: 6 upcoming public, 2 upcoming members-only, 1 past public
-        assert len(events) == 6
+        # Seed has 22 events total: 15 upcoming public, 4 upcoming members-only, 3 past public
+        assert len(events) == 15
         assert all(ev["visibility"] == "public" for ev in events)
         # Soonest first
         starts = [ev["starts_at"] for ev in events]
@@ -135,7 +139,7 @@ class TestDiscoverEvents:
         # FR-77: Filter by event_type (and combined with search)
         res_ws = client.get("/api/discover/events?event_type=workshop", headers=headers)
         ws_events = res_ws.get_json()["events"]
-        assert len(ws_events) == 2
+        assert len(ws_events) == 5
         assert all(ev["event_type"] == "workshop" for ev in ws_events)
 
         res_combo = client.get("/api/discover/events?q=ros&event_type=workshop", headers=headers)
@@ -209,10 +213,11 @@ class TestDiscoverPopularPosts:
         res = client.get("/api/discover/posts", headers=stu_h)
         assert res.status_code == 200
         posts = res.get_json()["posts"]
-        assert len(posts) == 6
+        assert len(posts) == 18
         like_counts = [p["like_count"] for p in posts]
         assert like_counts == sorted(like_counts, reverse=True)
-        assert like_counts == [6, 4, 3, 2, 1, 0]
+        assert like_counts[0] == 9
+        assert like_counts[-1] == 0
 
         top_post = posts[0]
         assert top_post["club"]["name"] == "ITU Robotics Team"
@@ -223,13 +228,13 @@ class TestDiscoverPopularPosts:
 
         # Admin sees same popular posts with liked=False
         adm_posts = client.get("/api/discover/posts", headers=adm_h).get_json()["posts"]
-        assert len(adm_posts) == 6
+        assert len(adm_posts) == 18
         assert all(p["liked"] is False for p in adm_posts)
 
         # Category filter on popular posts
         tech_posts = client.get("/api/discover/posts?category=technology", headers=stu_h).get_json()["posts"]
-        assert len(tech_posts) == 1
-        assert tech_posts[0]["club"]["category"] == "technology"
+        assert len(tech_posts) == 3
+        assert all(p["club"]["category"] == "technology" for p in tech_posts)
 
         # Invalid category -> 400
         assert client.get("/api/discover/posts?category=invalid", headers=stu_h).status_code == 400

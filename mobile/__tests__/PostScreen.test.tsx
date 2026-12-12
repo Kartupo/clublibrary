@@ -11,7 +11,6 @@ import PostScreen from '../src/screens/PostScreen';
 const POST: Post = {
   id: 7,
   club_id: 2,
-  author_id: 5,
   body: 'Rover passed its outdoor test!',
   media: [],
   like_count: 3,

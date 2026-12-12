@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import type { Choice } from './Badges';
@@ -54,7 +54,8 @@ export default function SelectField<T extends string>({
             <Text style={styles.title} accessibilityRole="header">
               {label}
             </Text>
-            <View role="radiogroup" aria-label={label}>
+            {/* A long list (the years of study) scrolls on a small phone, with Cancel still in view */}
+            <ScrollView style={styles.options} role="radiogroup" aria-label={label} alwaysBounceVertical={false}>
               {choices.map((choice) => {
                 const selected = choice.value === value;
                 return (
@@ -76,7 +77,7 @@ export default function SelectField<T extends string>({
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
             <Button title="Cancel" variant="outline" onPress={() => setOpen(false)} />
           </View>
         </View>
@@ -108,6 +109,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '100%',
     alignSelf: 'center',
     gap: spacing.sm,
     padding: spacing.md,
@@ -115,6 +117,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, marginBottom: spacing.xs },
+  options: { flexGrow: 0, flexShrink: 1 },
   option: {
     minHeight: 48,
     flexDirection: 'row',

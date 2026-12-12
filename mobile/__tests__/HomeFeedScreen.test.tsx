@@ -17,7 +17,6 @@ function makePost(id: number, body: string): Post {
   return {
     id,
     club_id: ROBOTICS.id,
-    author_id: 5,
     body,
     media: [],
     like_count: 0,

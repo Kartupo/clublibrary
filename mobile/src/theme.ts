@@ -16,6 +16,8 @@ export const colors = {
   // Lighter sand shades the web interface uses for card outlines, chips and highlights
   hairline: '#E7DCC8',
   wash: '#EFE8DC',
+  // The track of a switch that is off: 3:1 on white, so it can be told from the card (NFR-13)
+  switchOff: '#A3927F',
   // Pale boxes behind a success or error message, with a slightly darker edge
   successWash: '#EEF5F3',
   successEdge: '#BFD9D4',
@@ -33,6 +35,16 @@ export const categoryColors = {
   career: '#7D6029',
   other: '#1F5F5B',
 };
+
+// Interest tags take these in turn by position (blue, terracotta, green, gold, teal). Only the
+// tag's border and dot are coloured; its text stays `colors.text`.
+export const tagColors = [
+  categoryColors.tech,
+  categoryColors.arts,
+  categoryColors.sports,
+  categoryColors.career,
+  categoryColors.other,
+] as const;
 
 // Discover's three sections each have their own colour: Clubs teal, Events terracotta, Posts
 // blue. The chosen tab fills with a gradient from `from` to `to`; white text reaches 4.5:1 on
@@ -128,6 +140,8 @@ export const motion = {
   pressDelayMs: 80,
   // Content fades in when it replaces a skeleton
   fadeInMs: 200,
+  // The thumb of a two-way slider moves to the other answer
+  slideMs: 220,
   // One way of a skeleton's pulse (full to half opacity)
   pulseMs: 1000,
   pulseLowOpacity: 0.5,
