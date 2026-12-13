@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { TestInstance } from 'test-renderer';
 
 import type { Attendee, EventDetail } from '../src/api/events';
 import EventScreen from '../src/screens/EventScreen';
@@ -103,6 +104,12 @@ async function renderEvent(role = 'member', callbacks = makeCallbacks()) {
   return callbacks;
 }
 
+// Opens the three dots in the header and presses one of its rows
+async function choose(action: string) {
+  await fireEvent.press(screen.getByRole('button', { name: 'Event options' }));
+  await fireEvent.press(screen.getByRole('button', { name: action }));
+}
+
 function confirmButton(name: string) {
   const buttons = screen.getAllByRole('button', { name });
   return buttons[buttons.length - 1];
@@ -112,6 +119,14 @@ function confirmButton(name: string) {
 // test library counts in the name, hence the pattern.
 function rsvp(answer: 'Going' | 'Not going') {
   return screen.getByRole('radio', { name: new RegExp(`^\\W*${answer}$`) });
+}
+
+// Whether the element is drawn inside the scrolling part of the screen
+function insideScrollView(element: TestInstance) {
+  for (let node: TestInstance | null = element.parent; node; node = node.parent) {
+    if (node.type === 'RCTScrollView') return true;
+  }
+  return false;
 }
 
 function deferred() {
@@ -132,7 +147,10 @@ describe('EventScreen (M-11, FR-54)', () => {
     expect(screen.getByText('Tue 15 Dec, 18:00–20:00')).toBeOnTheScreen();
     expect(screen.getByText('EEB 2104 Robotics Lab')).toBeOnTheScreen();
     expect(screen.getByText('Bring a laptop with ROS 2 installed.')).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: '2 going · 0 not going' })).toBeOnTheScreen();
+    // Each count is said once, on its list
+    expect(screen.getByRole('button', { name: 'Going, 2 people' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Not going, 0 people' })).toBeOnTheScreen();
+    expect(screen.queryByText(/\d+ going · /)).toBeNull();
 
     await fireEvent.press(screen.getByRole('link', { name: 'Organised by ITU Robotics Team' }));
     expect(callbacks.onOpenClub).toHaveBeenCalledWith(ROBOTICS.id);
@@ -174,13 +192,16 @@ describe('EventScreen RSVP (FR-57, FR-58)', () => {
     await renderEvent();
     expect(rsvp('Going')).not.toBeChecked();
     expect(rsvp('Not going')).not.toBeChecked();
+    // The bar does not scroll with the page, and its line is there before the answer
+    expect(insideScrollView(rsvp('Going'))).toBe(false);
+    expect(screen.getByText('Answers close when the event starts.')).toBeOnTheScreen();
 
     await fireEvent.press(rsvp('Going'));
 
-    expect(await screen.findByText('You are going. The event is highlighted in your calendar.')).toBeOnTheScreen();
+    expect(await screen.findByText('You are going. It is highlighted in your calendar.')).toBeOnTheScreen();
     expect(sentBody('PUT /events/9/rsvp')).toEqual({ response: 'going' });
     expect(rsvp('Going')).toBeChecked();
-    expect(screen.getByRole('header', { name: '3 going · 0 not going' })).toBeOnTheScreen();
+    expect(screen.queryByText('Answers close when the event starts.')).toBeNull();
     expect(await screen.findByRole('button', { name: 'Going, 3 people' })).toBeOnTheScreen();
     expect(requests().filter((key) => key === 'GET /events/9')).toHaveLength(2);
   });
@@ -220,7 +241,7 @@ describe('EventScreen RSVP (FR-57, FR-58)', () => {
     expect(requests().filter((key) => key === 'PUT /events/9/rsvp')).toHaveLength(1);
 
     await act(async () => answer.resolve(jsonResponse(200, { rsvp_counts: { going: 3, not_going: 0 } })));
-    expect(await screen.findByText('You are going. The event is highlighted in your calendar.')).toBeOnTheScreen();
+    expect(await screen.findByText('You are going. It is highlighted in your calendar.')).toBeOnTheScreen();
     expect(rsvp('Not going')).toBeEnabled();
   });
 
@@ -232,17 +253,73 @@ describe('EventScreen RSVP (FR-57, FR-58)', () => {
 
     expect(await screen.findByText('RSVP is closed for this event.')).toBeOnTheScreen();
     expect(rsvp('Going')).not.toBeChecked();
-    expect(screen.getByRole('header', { name: '2 going · 0 not going' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Going, 2 people' })).toBeOnTheScreen();
   });
 
-  it('closes the answers once the event has started (FR-57)', async () => {
-    // 11:00 today in Istanbul, an hour ago
-    event = { ...EVENT, starts_at: '2026-12-10T08:00:00Z', ends_at: null, my_rsvp: 'going' };
+  it('closes the answers when the event starts while its page is open', async () => {
+    // In a minute
+    event = { ...EVENT, starts_at: new Date(Date.now() + 60_000).toISOString(), ends_at: null, my_rsvp: 'going' };
+    await renderEvent();
+    expect(rsvp('Not going')).toBeEnabled();
+
+    await act(async () => jest.advanceTimersByTime(60_000));
+
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Your answer' })).toBeOnTheScreen();
+  });
+
+  it('says why an answer was refused that was on its way as the event started', async () => {
+    event = { ...EVENT, starts_at: new Date(Date.now() + 60_000).toISOString(), ends_at: null };
+    const answer = deferred();
+    routes['PUT /events/9/rsvp'] = () => answer.promise;
     await renderEvent();
 
-    expect(screen.getByRole('button', { name: 'RSVP closed' })).toBeDisabled();
-    expect(screen.getByText('Answers closed when the event started.')).toBeOnTheScreen();
+    await fireEvent.press(rsvp('Going'));
+    await act(async () => jest.advanceTimersByTime(60_000));
+    await act(async () => answer.resolve(jsonResponse(400, { error: 'RSVPs are closed once the event has started.' })));
+
+    expect(screen.getByText('RSVPs are closed once the event has started.')).toBeOnTheScreen();
+    expect(screen.getByText('You did not answer. Answers closed when the event started.')).toBeOnTheScreen();
+  });
+
+  it('keeps the line under the answers as it was until the next answer is in', async () => {
+    event = { ...EVENT, my_rsvp: 'going' };
+    const answer = deferred();
+    routes['PUT /events/9/rsvp'] = () => answer.promise;
+    await renderEvent();
+    const line = 'You can change your answer until the event starts.';
+
+    await fireEvent.press(rsvp('Not going'));
+    expect(screen.getByText(line)).toBeOnTheScreen();
+
+    await act(async () => answer.resolve(jsonResponse(200, { rsvp_counts: { going: 1, not_going: 1 } })));
+    expect(screen.getByText('You answered not going.')).toBeOnTheScreen();
+    // Its longest text still holds the room, unseen, so the buttons have not moved
+    expect(screen.queryByText(line)).toBeNull();
+    expect(screen.getByText(line, { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
+  });
+
+  it('says that an answer can still be changed', async () => {
+    event = { ...EVENT, my_rsvp: 'not_going' };
+    await renderEvent();
+
+    expect(screen.getByText('You can change your answer until the event starts.')).toBeOnTheScreen();
+  });
+
+  it.each<[EventDetail['my_rsvp'], string | null, string]>([
+    ['going', 'Going', 'Answers closed when the event started.'],
+    ['not_going', 'Not going', 'Answers closed when the event started.'],
+    [null, null, 'You did not answer. Answers closed when the event started.'],
+  ])('shows the answer %s, and takes no other, once the event has started (FR-57)', async (answered, label, text) => {
+    // 11:00 today in Istanbul, an hour ago
+    event = { ...EVENT, starts_at: '2026-12-10T08:00:00Z', ends_at: null, my_rsvp: answered };
+    await renderEvent();
+
+    const title = screen.getByRole('header', { name: 'Your answer' });
+    expect(screen.getByText(text)).toBeOnTheScreen();
+    if (label) expect(within(title.parent!).getByText(label)).toBeOnTheScreen();
     expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Are you going?' })).toBeNull();
   });
 
   it('lets a Student who is not a member answer a public event', async () => {
@@ -257,9 +334,8 @@ describe('EventScreen RSVP (FR-57, FR-58)', () => {
 
     expect(screen.queryByRole('header', { name: 'Are you going?' })).toBeNull();
     expect(screen.queryByRole('radio')).toBeNull();
-    expect(screen.getByRole('header', { name: '2 going · 0 not going' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Edit event' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete event' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Going, 2 people' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Event options' })).toBeNull();
   });
 });
 
@@ -267,23 +343,23 @@ describe('EventScreen Edit and Delete (FR-53)', () => {
   it.each(['captain', 'manager'])('offers Edit and Delete to the %s', async (role) => {
     const { onEdit } = await renderEvent(role);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Edit event' }));
+    await choose('Edit event');
     expect(onEdit).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Event options' }));
     expect(screen.getByRole('button', { name: 'Delete event' })).toBeOnTheScreen();
   });
 
   it.each(['member', 'student'])('offers no Edit or Delete to a %s (FR-40)', async (role) => {
     await renderEvent(role);
 
-    expect(screen.queryByRole('button', { name: 'Edit event' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete event' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Event options' })).toBeNull();
   });
 
   it('asks first, then deletes the event and leaves the page', async () => {
     routes['DELETE /events/9'] = () => jsonResponse(200, { message: 'Event deleted.' });
     const { onDeleted } = await renderEvent('captain');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete event' }));
+    await choose('Delete event');
     expect(screen.getByRole('header', { name: 'Delete "ROS 2 Workshop"?' })).toBeOnTheScreen();
     expect(screen.getByText("Everyone's answers to it are deleted too. This cannot be undone.")).toBeOnTheScreen();
     expect(requests()).not.toContain('DELETE /events/9');
@@ -297,7 +373,7 @@ describe('EventScreen Edit and Delete (FR-53)', () => {
   it('keeps the event when the dialog is cancelled', async () => {
     const { onDeleted } = await renderEvent('manager');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete event' }));
+    await choose('Delete event');
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(screen.queryByRole('header', { name: 'Delete "ROS 2 Workshop"?' })).toBeNull();
@@ -310,12 +386,19 @@ describe('EventScreen Edit and Delete (FR-53)', () => {
       jsonResponse(403, { error: 'Only the Captain or a Manager can delete this event.' });
     const { onDeleted } = await renderEvent('manager');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete event' }));
+    await choose('Delete event');
     await fireEvent.press(confirmButton('Delete event'));
 
+    // In the question itself, which is in view wherever the page is scrolled to
     expect(await screen.findByText('Only the Captain or a Manager can delete this event.')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Delete "ROS 2 Workshop"?' })).toBeOnTheScreen();
     expect(onDeleted).not.toHaveBeenCalled();
-    expect(screen.queryByRole('header', { name: 'Delete "ROS 2 Workshop"?' })).toBeNull();
+
+    // Asked again later, the question starts without the old answer
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Only the Captain or a Manager can delete this event.')).toBeNull();
+    await choose('Delete event');
+    expect(screen.queryByText('Only the Captain or a Manager can delete this event.')).toBeNull();
   });
 });
 
@@ -338,6 +421,17 @@ describe('EventScreen when the event cannot be shown', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 
+  it('shows a placeholder while the event loads', async () => {
+    const answer = deferred();
+    routes['GET /events/9'] = () => answer.promise;
+    await render(<EventScreen eventId={9} {...makeCallbacks()} />);
+    expect(screen.getByLabelText('Loading the event')).toBeBusy();
+
+    await act(async () => answer.resolve(jsonResponse(200, { event })));
+    expect(await screen.findByRole('header', { name: 'ROS 2 Workshop' })).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading the event')).toBeNull();
+  });
+
   it('offers Try again when loading fails', async () => {
     routes['GET /events/9'] = () => jsonResponse(500, { error: 'Something went wrong on the server.' });
     await render(<EventScreen eventId={9} {...makeCallbacks()} />);
@@ -354,7 +448,7 @@ describe('EventScreen when the event cannot be shown', () => {
     await render(<EventScreen eventId={9} {...makeCallbacks()} />);
 
     expect(await screen.findByRole('header', { name: 'ROS 2 Workshop' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Edit event' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Event options' })).toBeNull();
     expect(rsvp('Going')).toBeOnTheScreen();
   });
 

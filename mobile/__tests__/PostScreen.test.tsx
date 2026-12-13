@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Keyboard, ScrollView, type EmitterSubscription } from 'react-native';
+import { AccessibilityInfo, Keyboard, ScrollView, type EmitterSubscription } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { Comment, Post } from '../src/api/posts';
-import { usePostDeleted } from '../src/postEvents';
+import { announcePostLiked, usePostDeleted, usePostLiked } from '../src/postEvents';
 import PostScreen from '../src/screens/PostScreen';
+import { colors } from '../src/theme';
 
 // Post detail (M-07): likes (FR-68), comments (FR-69, FR-70), edit and delete (FR-66)
 
@@ -53,7 +54,6 @@ function answer(role: string, extra: Record<string, () => Response> = {}, commen
       return jsonResponse(200, {
         comments,
         comment_count: comments.length,
-        total: comments.length,
         page: 1,
         per_page: 20,
         total_pages: 1,
@@ -78,6 +78,12 @@ function scrollViewOf(element: TestInstance) {
     if (node.type === 'RCTScrollView') return node;
   }
   throw new Error('Not inside a ScrollView');
+}
+
+// Opens the three dots in the header and presses one of its rows
+async function choose(action: string) {
+  await fireEvent.press(screen.getByRole('button', { name: 'Post options' }));
+  await fireEvent.press(screen.getByRole('button', { name: action }));
 }
 
 // The confirm button of the dialog, drawn after the button that opened it
@@ -255,10 +261,12 @@ describe('PostScreen (M-07)', () => {
     await renderPost();
 
     const send = screen.getByRole('button', { name: 'Send comment' });
-    // Nothing to send yet
+    // Nothing to send yet: sand, like every button that cannot be pressed
     expect(send).toBeDisabled();
+    expect(send).toHaveStyle({ backgroundColor: colors.sand });
 
     await fireEvent.changeText(screen.getByLabelText('Add a comment'), '  See you at the finals  ');
+    expect(screen.getByRole('button', { name: 'Send comment' })).toHaveStyle({ backgroundColor: colors.primary });
     await fireEvent.press(screen.getByRole('button', { name: 'Send comment' }));
 
     expect(await screen.findByText('See you at the finals')).toBeOnTheScreen();
@@ -288,15 +296,28 @@ describe('PostScreen (M-07)', () => {
     await fireEvent.press(confirmButton('Delete comment'));
 
     await waitFor(() => expect(screen.queryByText('Congratulations!')).toBeNull());
-    expect(screen.getByText('Comment deleted.')).toBeOnTheScreen();
+    // In the bar at the bottom, in view wherever the page is scrolled to
+    expect(insideScrollView(screen.getByText('Comment deleted.'))).toBe(false);
     expect(screen.getByRole('text', { name: '0 comments' })).toBeOnTheScreen();
+  });
+
+  it('keeps the comment and says why, at the bottom of the screen, when deleting it fails', async () => {
+    answer('member', { 'DELETE /posts/7/comments/31': () => jsonResponse(500, { error: 'The comment was not deleted.' }) });
+    await renderPost();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    await fireEvent.press(confirmButton('Delete comment'));
+
+    expect(insideScrollView(await screen.findByText('The comment was not deleted.'))).toBe(false);
+    expect(screen.getByText('Congratulations!')).toBeOnTheScreen();
+    expect(screen.getByRole('text', { name: '1 comment' })).toBeOnTheScreen();
   });
 
   it('leaves the screen once a Manager deletes the post (FR-66)', async () => {
     answer('manager', { 'DELETE /posts/7': () => jsonResponse(200, { message: 'Post deleted.' }) });
     const { onDeleted } = await renderPost();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
+    await choose('Delete post');
     await fireEvent.press(confirmButton('Delete post'));
 
     await waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
@@ -309,7 +330,7 @@ describe('PostScreen (M-07)', () => {
     });
     const { onDeleted } = await renderPost();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
+    await choose('Delete post');
     await fireEvent.press(confirmButton('Delete post'));
 
     expect(await screen.findByText('Only the Captain or a Manager can delete this post.')).toBeOnTheScreen();
@@ -323,7 +344,7 @@ describe('PostScreen (M-07)', () => {
     expect(screen.queryByLabelText('Add a comment')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Like/ })).toBeNull();
     expect(screen.getByRole('text', { name: '3 likes' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Delete post' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Post options' })).toBeNull();
   });
 });
 
@@ -368,15 +389,355 @@ describe('PostScreen for a Platform Administrator, and telling the lists about a
     );
     await screen.findByText('Congratulations!');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
+    await choose('Delete post');
     await fireEvent.press(confirmButton('Delete post'));
     expect(await screen.findByText('Try again later.')).toBeOnTheScreen();
     expect(deleted).not.toHaveBeenCalled();
 
+    // The question is still open, to try again
     ok = true;
-    await fireEvent.press(screen.getByRole('button', { name: 'Delete post' }));
     await fireEvent.press(confirmButton('Delete post'));
     await waitFor(() => expect(callbacks.onDeleted).toHaveBeenCalledTimes(1));
     expect(deleted).toHaveBeenCalledWith(7);
+  });
+});
+
+describe('PostScreen loading, errors and links', () => {
+  const SESSION_ENDED = 'Your session has ended. Please log in again.';
+  const PAGE_1 = 'GET /posts/7/comments?page=1&per_page=20';
+  const PAGE_2 = 'GET /posts/7/comments?page=2&per_page=20';
+
+  function makeProps() {
+    return {
+      onBack: jest.fn(),
+      onSessionEnded: jest.fn(),
+      onOpenClub: jest.fn(),
+      onOpenUser: jest.fn(),
+      onEdit: jest.fn(),
+      onDeleted: jest.fn(),
+    };
+  }
+
+  const commentsPage = (page: number, comments: Comment[], hasNext: boolean, total: number) =>
+    jsonResponse(200, { comments, comment_count: total, page, per_page: 20, total_pages: hasNext ? page + 1 : page, has_next: hasNext });
+
+  it('shows a placeholder while the post loads, and no comment box yet', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    answer('member');
+    const answered = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      await gate;
+      return answered(input, init);
+    });
+    await render(<PostScreen postId={7} {...makeProps()} />);
+
+    expect(screen.getByLabelText('Loading the post')).toBeBusy();
+    expect(screen.queryByLabelText('Add a comment')).toBeNull();
+
+    await act(async () => release());
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading the post')).toBeNull();
+    expect(screen.getByLabelText('Add a comment')).toBeOnTheScreen();
+  });
+
+  it('says the post does not exist for a 404, without a retry or a comment box', async () => {
+    answer('member', { 'GET /posts/7': () => jsonResponse(404, { error: 'Post not found.' }) });
+    const props = makeProps();
+    await render(<PostScreen postId={7} {...props} />);
+
+    expect(await screen.findByText('This post does not exist or was deleted.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByLabelText('Add a comment')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(props.onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Try again when the post cannot be loaded, which loads it', async () => {
+    let up = false;
+    answer('member', {
+      'GET /posts/7': () => (up ? jsonResponse(200, { post: POST }) : jsonResponse(500, { error: 'The server is busy.' })),
+    });
+    await render(<PostScreen postId={7} {...makeProps()} />);
+    expect(await screen.findByText('The server is busy.')).toBeOnTheScreen();
+
+    up = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(screen.queryByText('The server is busy.')).toBeNull();
+  });
+
+  it.each(['GET /posts/7', 'GET /clubs/2/my-role', PAGE_1])('ends the session when %s answers 401 (FR-15)', async (key) => {
+    answer('member', { [key]: () => jsonResponse(401, { error: SESSION_ENDED }) });
+    const props = makeProps();
+    await render(<PostScreen postId={7} {...props} />);
+
+    await waitFor(() => expect(props.onSessionEnded).toHaveBeenCalledWith(SESSION_ENDED));
+  });
+
+  it('still shows the post with its like and comment box, without Edit and Delete, when the role cannot be loaded', async () => {
+    answer('captain', { 'GET /clubs/2/my-role': () => jsonResponse(500, { error: 'Database unavailable.' }) });
+    await renderPost();
+
+    expect(screen.getByRole('button', { name: 'Like. 3 likes' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Add a comment')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Post options' })).toBeNull();
+  });
+
+  it('keeps the post when the comments cannot be loaded, and loads them with Try again', async () => {
+    let up = false;
+    answer('member', {
+      [PAGE_1]: () => (up ? commentsPage(1, [COMMENT], false, 1) : jsonResponse(500, { error: 'Comments are not available right now.' })),
+    });
+    await render(<PostScreen postId={7} {...makeProps()} />);
+
+    expect(await screen.findByText('Comments are not available right now.')).toBeOnTheScreen();
+    expect(screen.getByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    // A failed list is not an empty one
+    expect(screen.queryByText(/^No comments yet/)).toBeNull();
+
+    up = true;
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Congratulations!')).toBeOnTheScreen();
+    expect(screen.queryByText('Comments are not available right now.')).toBeNull();
+  });
+
+  it('loads the next comments on request, and shows one that moved pages once (FR-69)', async () => {
+    const later: Comment = { ...COMMENT, id: 32, body: 'See you at the finals', author: { id: 12, name: 'Can Öztürk', photo_url: null } };
+    answer('member', {
+      [PAGE_1]: () => commentsPage(1, [COMMENT], true, 21),
+      [PAGE_2]: () => commentsPage(2, [COMMENT, later], false, 21),
+    });
+    await renderPost();
+    expect(screen.getByRole('text', { name: '21 comments' })).toBeOnTheScreen();
+    expect(requests()).not.toContain(PAGE_2);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more comments' }));
+
+    expect(await screen.findByText('See you at the finals')).toBeOnTheScreen();
+    // Oldest first, as the server sends them
+    const bodies = screen.getAllByText(/^(Congratulations!|See you at the finals)$/);
+    expect(bodies.map((body) => body.children.join(''))).toEqual(['Congratulations!', 'See you at the finals']);
+    // Nothing more to load
+    expect(screen.queryByRole('button', { name: 'Show more comments' })).toBeNull();
+  });
+
+  it('skips no comment when one is deleted before the rest is loaded (FR-69, FR-70)', async () => {
+    const [second, third] = ['See you at the finals', 'Great work'].map(
+      (body, index): Comment => ({ ...COMMENT, id: 32 + index, body, author: { id: 12, name: 'Can Öztürk', photo_url: null } }),
+    );
+    // Two comments a page, as the server would send them before and after the delete
+    let deleted = false;
+    answer('member', {
+      [PAGE_1]: () => (deleted ? commentsPage(1, [second, third], false, 2) : commentsPage(1, [COMMENT, second], true, 3)),
+      [PAGE_2]: () => (deleted ? commentsPage(2, [], false, 2) : commentsPage(2, [third], false, 3)),
+      'DELETE /posts/7/comments/31': () => {
+        deleted = true;
+        return jsonResponse(200, { message: 'Comment deleted.' });
+      },
+    });
+    await renderPost();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    await fireEvent.press(confirmButton('Delete comment'));
+
+    expect(await screen.findByText('Great work')).toBeOnTheScreen();
+    expect(screen.getByText('See you at the finals')).toBeOnTheScreen();
+    expect(screen.queryByText('Congratulations!')).toBeNull();
+    expect(screen.getByRole('text', { name: '2 comments' })).toBeOnTheScreen();
+  });
+
+  it('cannot delete a comment while another one is being sent', async () => {
+    let finish!: (response: Response) => void;
+    answer('member');
+    const answered = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) =>
+      init?.method === 'POST' ? new Promise<Response>((resolve) => (finish = resolve)) : answered(input, init),
+    );
+    await renderPost();
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'See you at the finals');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send comment' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    expect(confirmButton('Delete comment')).toBeDisabled();
+
+    await act(async () => finish(jsonResponse(201, { comment: { ...COMMENT, id: 32, body: 'See you at the finals' } })));
+    expect(confirmButton('Delete comment')).toBeEnabled();
+  });
+
+  it('says a delete failed also while the draft is too long to send, until the user types on', async () => {
+    const tooLong = 'A comment can be at most 2000 characters';
+    answer('member', { 'DELETE /posts/7/comments/31': () => jsonResponse(500, { error: 'The comment was not deleted.' }) });
+    await renderPost();
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'a'.repeat(2001));
+    expect(screen.getByText(tooLong)).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    await fireEvent.press(confirmButton('Delete comment'));
+    expect(await screen.findByText('The comment was not deleted.')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'a'.repeat(2002));
+    expect(screen.getByText(tooLong)).toBeOnTheScreen();
+    expect(screen.queryByText('The comment was not deleted.')).toBeNull();
+  });
+
+  it('shows a comment sent while the list reloads after a delete', async () => {
+    const second: Comment = { ...COMMENT, id: 32, body: 'Great work' };
+    let deleted = false;
+    let reload!: () => void;
+    let finishSend!: () => void;
+    answer('member', {
+      [PAGE_1]: () => commentsPage(1, [COMMENT], true, 2),
+      'DELETE /posts/7/comments/31': () => {
+        deleted = true;
+        return jsonResponse(200, { message: 'Comment deleted.' });
+      },
+    });
+    const answered = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((input, init) => {
+      if (init?.method === 'POST') {
+        return new Promise((resolve) => {
+          finishSend = () => resolve(jsonResponse(201, { comment: { ...COMMENT, id: 33, body: 'See you at the finals' } }));
+        });
+      }
+      if (deleted && String(input).includes('/comments?page=1')) {
+        return new Promise((resolve) => {
+          reload = () => resolve(commentsPage(1, [second], false, 1));
+        });
+      }
+      return answered(input, init);
+    });
+    await renderPost();
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'See you at the finals');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    await fireEvent.press(confirmButton('Delete comment'));
+    await screen.findByText('Comment deleted.');
+
+    // Sent while more comments still seemed to be waiting; the reload then shows them all
+    await fireEvent.press(screen.getByRole('button', { name: 'Send comment' }));
+    await act(async () => reload());
+    expect(screen.getByText('Great work')).toBeOnTheScreen();
+    await act(async () => finishSend());
+
+    expect(screen.getByText('See you at the finals')).toBeOnTheScreen();
+    expect(screen.getByText('Comment added.')).toBeOnTheScreen();
+  });
+
+  it('scrolls to a new comment without an animation when Reduce Motion is on (NFR-13)', async () => {
+    jest.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValueOnce(true);
+    answer('member', {
+      'POST /posts/7/comments': () => jsonResponse(201, { comment: { ...COMMENT, id: 32, body: 'See you at the finals' } }),
+    });
+    await renderPost();
+    const page = scrollViewOf(screen.getByText('Rover passed its outdoor test!'));
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'See you at the finals');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send comment' }));
+    await screen.findByText('Comment added.');
+    scrollToEnd.mockClear();
+
+    await fireEvent(page, 'contentSizeChange', 400, 1200);
+
+    expect(scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("opens the club, a comment author's profile and the editor", async () => {
+    answer('captain');
+    const props = await renderPost();
+
+    await fireEvent.press(screen.getByRole('link', { name: /^ITU Robotics Team, .*Open the club$/ }));
+    expect(props.onOpenClub).toHaveBeenCalledWith(2);
+    await fireEvent.press(screen.getByRole('link', { name: 'Ayşe Demir. Open the profile' }));
+    expect(props.onOpenUser).toHaveBeenCalledWith(9);
+    await choose('Edit post');
+    expect(props.onEdit).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a comment that comes without its author as "Deleted user", without a profile to open', async () => {
+    answer('member', {}, [{ ...COMMENT, author: null, can_delete: false }]);
+    await renderPost();
+
+    expect(screen.getByText('Deleted user')).toBeOnTheScreen();
+    expect(screen.queryByRole('link', { name: /Open the profile/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete comment/ })).toBeNull();
+  });
+
+  it('likes the post and takes the like back (FR-68)', async () => {
+    answer('student', {
+      'POST /posts/7/like': () => jsonResponse(201, { post_id: 7, liked: true, like_count: 4 }),
+      'DELETE /posts/7/like': () => jsonResponse(200, { post_id: 7, liked: false, like_count: 3 }),
+    });
+    await renderPost();
+    expect(screen.getByRole('button', { name: 'Like. 3 likes' })).not.toBeSelected();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Like. 3 likes' }));
+    const unlike = await screen.findByRole('button', { name: 'Unlike. 4 likes' });
+    expect(unlike).toBeSelected();
+    await waitFor(() => expect(unlike).not.toBeBusy());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Unlike. 4 likes' }));
+    expect(await screen.findByRole('button', { name: 'Like. 3 likes' })).not.toBeSelected();
+    expect(requests()).toEqual(expect.arrayContaining(['POST /posts/7/like', 'DELETE /posts/7/like']));
+  });
+
+  it('tells the lists about a like, and shows one given in a list opened over the post', async () => {
+    const liked = jest.fn();
+    function List() {
+      usePostLiked(liked);
+      return null;
+    }
+    answer('student', { 'POST /posts/7/like': () => jsonResponse(201, { post_id: 7, liked: true, like_count: 4 }) });
+    await render(
+      <>
+        <PostScreen postId={7} {...makeProps()} />
+        <List />
+      </>,
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: 'Like. 3 likes' }));
+    await screen.findByRole('button', { name: 'Unlike. 4 likes' });
+    await waitFor(() => expect(liked).toHaveBeenCalledWith(7, true, 4));
+
+    await act(async () => announcePostLiked(7, false, 3));
+    expect(screen.getByRole('button', { name: 'Like. 3 likes' })).not.toBeSelected();
+    await act(async () => announcePostLiked(8, true, 99));
+    expect(screen.getByRole('button', { name: 'Like. 3 likes' })).not.toBeSelected();
+  });
+
+  it('undoes a like the server refuses and says why', async () => {
+    answer('student', { 'POST /posts/7/like': () => jsonResponse(500, { error: 'Your like was not saved.' }) });
+    await renderPost();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Like. 3 likes' }));
+
+    expect(await screen.findByText('Your like was not saved.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Like. 3 likes' })).not.toBeSelected();
+  });
+
+  it('keeps what was typed when a comment is refused, and says why', async () => {
+    answer('student', { 'POST /posts/7/comments': () => jsonResponse(500, { error: 'Your comment was not saved.' }) });
+    await renderPost();
+
+    await fireEvent.changeText(screen.getByLabelText('Add a comment'), 'See you at the finals');
+    await fireEvent.press(screen.getByRole('button', { name: 'Send comment' }));
+
+    expect(await screen.findByText('Your comment was not saved.')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Add a comment')).toHaveDisplayValue('See you at the finals');
+    expect(screen.getByRole('text', { name: '1 comment' })).toBeOnTheScreen();
+  });
+
+  it('keeps the comment when the delete dialog is cancelled', async () => {
+    answer('member');
+    await renderPost();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete comment by Ayşe Demir' }));
+    expect(screen.getByRole('header', { name: 'Delete this comment?' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('header', { name: 'Delete this comment?' })).toBeNull());
+    expect(screen.getByText('Congratulations!')).toBeOnTheScreen();
+    expect(requests().some((request) => request.startsWith('DELETE'))).toBe(false);
   });
 });

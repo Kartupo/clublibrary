@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { DiscoverClub, DiscoverEvent, DiscoverPost } from '../src/api/discover';
-import { announcePostDeleted } from '../src/postEvents';
+import { announcePostDeleted, announcePostLiked } from '../src/postEvents';
 import { forgetKnownPreferences } from '../src/preferences';
 import DiscoverScreen, { DISCOVER_FILTERS_KEY } from '../src/screens/DiscoverScreen';
 import { colors } from '../src/theme';
@@ -200,6 +200,8 @@ describe('DiscoverScreen (M-09, WBS-18.2, FR-75..79)', () => {
     expect(screen.getByText('Tue 15 Dec, 18:00–20:00 · MED A-101')).toBeOnTheScreen();
     expect(screen.getByText('Going')).toBeOnTheScreen();
     expect(screen.getByText('48 going')).toBeOnTheScreen();
+    // The same terracotta as on the calendar and the event page (StyleGuide §1)
+    expect(screen.getByText('Going')).toHaveStyle({ backgroundColor: colors.accent, color: colors.onPrimary });
 
     // Switch to Posts tab (popular posts ranked by likes)
     await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
@@ -505,7 +507,7 @@ describe('DiscoverScreen touch targets and states (NFR-13)', () => {
   });
 });
 
-describe('DiscoverScreen Filters dropdown and saved selection', () => {
+describe('DiscoverScreen Filters sheet and saved selection', () => {
   const page = (key: 'clubs' | 'events' | 'posts', items: unknown[]) =>
     jsonResponse(200, { [key]: items, total: items.length, page: 1, per_page: 20, total_pages: 1, has_next: false });
 
@@ -519,7 +521,7 @@ describe('DiscoverScreen Filters dropdown and saved selection', () => {
     });
   }
 
-  it('keeps the chips in a dropdown opened by a 48 px icon button in the header, which counts the choices in use', async () => {
+  it('keeps the chips in a sheet opened by a 48 px icon button in the header, which counts the choices in use', async () => {
     answerLists({ clubs: [CLUB_1, CLUB_2] });
     await renderDiscover();
     await screen.findByText('İTÜ Yapay Zeka Kulübü');
@@ -539,21 +541,21 @@ describe('DiscoverScreen Filters dropdown and saved selection', () => {
     expect(inList(button)).toBe(false);
     expect(inList(screen.getByRole('tab', { name: 'Clubs' }))).toBe(false);
     expect(inList(screen.getByLabelText('Search clubs and project teams...'))).toBe(true);
-    expect(button).toBeCollapsed();
 
     await fireEvent.press(button);
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeExpanded();
+    expect(screen.getByRole('header', { name: 'Filters' })).toBeOnTheScreen();
+    // Nothing chosen yet, so nothing to reset
+    expect(screen.queryByRole('button', { name: 'Reset these filters' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Type: Project teams' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Category: Engineering' }));
     await waitFor(() =>
       expect(requestedPaths()).toContain('GET /discover/clubs?category=engineering&kind=project_team&page=1'),
     );
 
-    // Done closes the dropdown; the button says what is chosen, and Reset stays on the page
-    await fireEvent.press(screen.getByRole('button', { name: 'Done, hide the filter options' }));
+    // The sheet's button says how many are left and closes it; Reset filters is on the page too
+    await fireEvent.press(await screen.findByRole('button', { name: 'Show 2 clubs' }));
     expect(screen.queryByRole('button', { name: /^(Type|Category): / })).toBeNull();
     const closed = screen.getByRole('button', { name: 'Filters, 2 selected: Project teams, Engineering' });
-    expect(closed).toBeCollapsed();
     expect(within(closed).getByText('2')).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Reset active Discover filters' }));
@@ -561,7 +563,46 @@ describe('DiscoverScreen Filters dropdown and saved selection', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
   });
 
-  it('remembers the tab and the dropdown choices for the next visit, but not the search word', async () => {
+  it('resets only what is in the sheet, and keeps the search word', async () => {
+    answerLists({ clubs: [CLUB_1] });
+    await renderDiscover();
+    await fireEvent.changeText(await screen.findByLabelText('Search clubs and project teams...'), 'yapay');
+    await openFilters();
+    await fireEvent.press(screen.getByRole('button', { name: 'Category: Technology' }));
+    expect(await screen.findByRole('button', { name: 'Show 1 club' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset these filters' }));
+
+    expect(screen.getByRole('button', { name: 'Category: All' })).toBeSelected();
+    expect(screen.getByLabelText('Search clubs and project teams...')).toHaveDisplayValue('yapay');
+  });
+
+  it('says how many results there are only while something is searched or filtered', async () => {
+    answerLists({ clubs: [CLUB_1, CLUB_2] });
+    await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+    expect(screen.queryByText('2 results')).toBeNull();
+
+    await fireEvent.changeText(screen.getByLabelText('Search clubs and project teams...'), 'itu');
+    expect(await screen.findByText('2 results')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset active Discover filters' }));
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+    expect(screen.queryByText(/results$/)).toBeNull();
+  });
+
+  it('does not show the old number of results while a typed word waits to be searched', async () => {
+    answerLists({ clubs: [CLUB_1, CLUB_2] });
+    await render(<DiscoverScreen onSessionEnded={jest.fn()} searchDebounceMs={40} />);
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+
+    await fireEvent.changeText(screen.getByLabelText('Search clubs and project teams...'), 'yapay');
+    answerLists({ clubs: [CLUB_1] });
+    expect(screen.queryByText('2 results')).toBeNull();
+    expect(await screen.findByText('1 result')).toBeOnTheScreen();
+  });
+
+  it('remembers the tab and the choices of the sheet for the next visit, but not the search word', async () => {
     answerLists({ clubs: [CLUB_1], events: [EVENT_1] });
     const first = await render(<DiscoverScreen onSessionEnded={jest.fn()} searchDebounceMs={0} />);
     await screen.findByText('İTÜ Yapay Zeka Kulübü');
@@ -667,7 +708,30 @@ describe('DiscoverScreen staying up to date, and for a Platform Administrator', 
     await act(async () => announcePostDeleted(POST_1.id));
 
     expect(screen.queryByText('Rover passed its outdoor test!')).toBeNull();
-    expect(screen.getByText('0 results')).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'No popular posts yet' })).toBeOnTheScreen();
+  });
+
+  it("shows a like given on the post's own page (FR-68)", async () => {
+    fetchMock.mockImplementation(async (input) =>
+      String(input).includes('/discover/posts') ? onePage('posts', [POST_1]) : onePage('clubs', [CLUB_1]),
+    );
+    await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+    await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
+    await screen.findByText('Rover passed its outdoor test!');
+
+    await act(async () => announcePostLiked(POST_1.id, true, 65));
+
+    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team. 65 likes' })).toBeSelected();
+  });
+
+  it('closes the keyboard when the results are scrolled', async () => {
+    fetchMock.mockImplementation(async () => onePage('clubs', [CLUB_1]));
+    await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+
+    const lists = screen.container.queryAll((node) => node.type === 'RCTScrollView');
+    expect(lists.map((list) => list.props.keyboardDismissMode)).toContain('on-drag');
   });
 
   it('shows an administrator the like count of a post without a Like button (FR-40)', async () => {
@@ -696,5 +760,143 @@ describe('DiscoverScreen staying up to date, and for a Platform Administrator', 
     const other = StyleSheet.flatten(screen.getByRole('tab', { name: 'Events' }).props.style);
     expect(other.backgroundImage).toBeUndefined();
     expect(other.backgroundColor).toBe(colors.surface);
+  });
+});
+
+describe('DiscoverScreen loading, errors and opening cards', () => {
+  const onePage = (key: 'clubs' | 'events' | 'posts', items: unknown[]) =>
+    jsonResponse(200, { [key]: items, total: items.length, page: 1, per_page: 20, total_pages: 1, has_next: false });
+
+  type Handler = () => Response | Promise<Response>;
+  let routes: Record<string, Handler>;
+
+  beforeEach(() => {
+    routes = {
+      'GET /discover/clubs?page=1': () => onePage('clubs', [CLUB_1]),
+      'GET /discover/events?page=1': () => onePage('events', [EVENT_1]),
+      'GET /discover/posts?page=1': () => onePage('posts', [POST_1]),
+    };
+    fetchMock.mockImplementation(async (input, init) => {
+      const key = `${init?.method ?? 'GET'} ${String(input).replace(process.env.EXPO_PUBLIC_API_URL ?? '', '')}`;
+      const handler = routes[key];
+      if (!handler) throw new Error(`Unexpected request in test: ${key}`);
+      return handler();
+    });
+  });
+
+  function makeCallbacks() {
+    return { onSessionEnded: jest.fn(), onOpenClub: jest.fn(), onOpenEvent: jest.fn(), onOpenPost: jest.fn() };
+  }
+
+  it('shows placeholders while the first list loads', async () => {
+    let release!: (response: Response) => void;
+    routes['GET /discover/clubs?page=1'] = () =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    await renderDiscover();
+
+    expect(await screen.findByLabelText('Loading Discover results')).toBeBusy();
+    await waitFor(() => expect(requestedPaths()).toEqual(['GET /discover/clubs?page=1']));
+
+    await act(async () => release(onePage('clubs', [CLUB_1])));
+    expect(await screen.findByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading Discover results')).toBeNull();
+  });
+
+  it("shows the server's reason when the list cannot be loaded, and Try again loads it", async () => {
+    routes['GET /discover/clubs?page=1'] = () => jsonResponse(500, { error: 'Discover is not available right now.' });
+    await renderDiscover();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Discover is not available right now.');
+    // A failed list is not an empty one
+    expect(screen.queryByRole('header', { name: 'No clubs available yet' })).toBeNull();
+
+    routes['GET /discover/clubs?page=1'] = () => onePage('clubs', [CLUB_1]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+    expect(screen.queryByText('Discover is not available right now.')).toBeNull();
+  });
+
+  it('keeps the clubs shown when the next page fails, and loads it on the next press (FR-79)', async () => {
+    routes['GET /discover/clubs?page=1'] = () =>
+      jsonResponse(200, { clubs: [CLUB_1], total: 2, page: 1, per_page: 1, total_pages: 2, has_next: true });
+    routes['GET /discover/clubs?page=2'] = () => jsonResponse(500, { error: 'Discover is not available right now.' });
+    await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Discover is not available right now.')).toBeOnTheScreen();
+    expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+
+    routes['GET /discover/clubs?page=2'] = () =>
+      jsonResponse(200, { clubs: [CLUB_2], total: 2, page: 2, per_page: 1, total_pages: 2, has_next: false });
+    await fireEvent.press(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('ITU Robotics Team')).toBeOnTheScreen();
+    expect(screen.queryByText('Discover is not available right now.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+  });
+
+  it('leaves the club unfollowed and says why when Follow fails (FR-49)', async () => {
+    routes['POST /clubs/1/follow'] = () => jsonResponse(500, { error: 'Could not follow this club.' });
+    const { onSessionEnded } = await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Follow İTÜ Yapay Zeka Kulübü' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not follow this club.');
+    const follow = screen.getByRole('button', { name: 'Follow İTÜ Yapay Zeka Kulübü' });
+    expect(follow).toBeEnabled();
+    expect(follow).not.toBeSelected();
+    expect(screen.getByText('120 members · 84 followers')).toBeOnTheScreen();
+    expect(onSessionEnded).not.toHaveBeenCalled();
+
+    // A follow that works takes the old message away
+    routes['POST /clubs/1/follow'] = () => jsonResponse(201, { club_id: 1, is_following: true });
+    await fireEvent.press(follow);
+    expect(await screen.findByRole('button', { name: 'Unfollow İTÜ Yapay Zeka Kulübü' })).toBeOnTheScreen();
+    expect(screen.queryByText('Could not follow this club.')).toBeNull();
+  });
+
+  it('ends the session when Follow answers 401 (FR-15)', async () => {
+    routes['POST /clubs/1/follow'] = () => jsonResponse(401, { error: 'Your session has ended. Please log in again.' });
+    const { onSessionEnded } = await renderDiscover();
+    await screen.findByText('İTÜ Yapay Zeka Kulübü');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Follow İTÜ Yapay Zeka Kulübü' }));
+
+    await waitFor(() => expect(onSessionEnded).toHaveBeenCalledWith('Your session has ended. Please log in again.'));
+  });
+
+  it('opens a club, an event, the club of an event and a post from their cards', async () => {
+    const callbacks = makeCallbacks();
+    await render(<DiscoverScreen {...callbacks} searchDebounceMs={0} />);
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'İTÜ Yapay Zeka Kulübü' }));
+    expect(callbacks.onOpenClub.mock.calls).toEqual([[1]]);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Events' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'LLM & RAG Architecture Talk' }));
+    expect(callbacks.onOpenEvent.mock.calls).toEqual([[101]]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open İTÜ Yapay Zeka Kulübü' }));
+    expect(callbacks.onOpenClub.mock.calls).toEqual([[1], [1]]);
+
+    await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Open post: Rover passed its outdoor test!' }));
+    expect(callbacks.onOpenPost.mock.calls).toEqual([[201]]);
+    await fireEvent.press(screen.getByRole('link', { name: /^ITU Robotics Team, / }));
+    expect(callbacks.onOpenClub.mock.calls).toEqual([[1], [1], [2]]);
+    // Opening a card is not a follow or a like
+    expect(requestedPaths().every((path) => path.startsWith('GET '))).toBe(true);
+  });
+
+  it('shows a Platform Administrator the clubs without Follow (FR-40)', async () => {
+    routes['GET /discover/clubs?page=1'] = () => onePage('clubs', [{ ...CLUB_1, my_role: 'admin' }]);
+    await render(<DiscoverScreen {...makeCallbacks()} searchDebounceMs={0} isAdmin />);
+
+    expect(await screen.findByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+    expect(screen.getByText('120 members · 84 followers')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /^(Follow|Unfollow) / })).toBeNull();
   });
 });

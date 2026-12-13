@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, userEvent, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { ClubCard, ClubVisibility, MyClubs, UserProfile } from '../src/api/users';
@@ -187,7 +187,8 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     // Each count in its own colour: clubs teal, following blue, waiting terracotta
     expect(within(screen.getByLabelText('2 clubs')).getByText('2')).toHaveStyle({ color: categoryColors.other });
     expect(within(screen.getByLabelText('1 following')).getByText('1')).toHaveStyle({ color: categoryColors.tech });
-    expect(within(screen.getByLabelText('0 waiting')).getByText('0')).toHaveStyle({ color: categoryColors.arts });
+    // Nothing is waiting, so this one goes nowhere and is grey
+    expect(within(screen.getByLabelText('0 waiting')).getByText('0')).toHaveStyle({ color: colors.text });
     // No photo: initials take its place, hidden from screen readers next to the name
     expect(screen.getByText('EY', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.queryByText('EY')).toBeNull();
@@ -233,13 +234,13 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     expect(await screen.findByRole('header', { name: 'My clubs' })).toBeOnTheScreen();
     expect(screen.getByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
     expect(screen.getByText('Captain')).toBeOnTheScreen();
-    expect(screen.getAllByText('Club, Technology, since 2026')).toHaveLength(2);
+    expect(screen.getAllByText('Club · Technology')).toHaveLength(2);
     expect(screen.getByText('ITU Chess Club')).toBeOnTheScreen();
     expect(screen.getByText('Member')).toBeOnTheScreen();
     // Edit profile is a button on the tab's header (app/(app)/(tabs)/profile.tsx), not on the card
     expect(screen.queryByRole('button', { name: 'Edit profile' })).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'İTÜ Yapay Zeka Kulübü, Captain' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'İTÜ Yapay Zeka Kulübü, Club, Technology, Captain' }));
     expect(onOpenClub).toHaveBeenCalledWith(1);
 
     // Following summary expands to list each followed club
@@ -250,6 +251,46 @@ describe('ProfileScreen profile card (FR-20, FR-48, WBS-5.2)', () => {
     await fireEvent.press(toggle);
     expect(screen.getByRole('button', { name: 'Hide followed clubs' })).toBeExpanded();
     expect(screen.getByText('Technology')).toBeOnTheScreen();
+  });
+});
+
+describe('ProfileScreen counts', () => {
+  const place = (element: TestInstance, y: number) => fireEvent(element, 'layout', { nativeEvent: { layout: { x: 0, y, width: 360, height: 200 } } });
+  // The block that a list's title is in, which reports where it starts
+  function blockOf(title: string): TestInstance {
+    let node: TestInstance | null = screen.getByRole('header', { name: title });
+    while (node && !node.props.onLayout) node = node.parent;
+    if (!node) throw new Error(`Nothing measures ${title}`);
+    return node;
+  }
+
+  it('go to their lists, and take a screen reader to the title', async () => {
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    const focus = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+    const waiting = { request_id: 31, status: 'pending', created_at: null, club: MY_CLUBS.following[0].club } as const;
+    answer(profileRoutes(PROFILE, { ...MY_CLUBS, pending_requests: [waiting] }));
+    await render(<ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} />);
+    await screen.findByRole('header', { name: 'My clubs' });
+    await place(blockOf('My clubs'), 380);
+    await place(blockOf('Following 1 club'), 700);
+    await place(blockOf('1 request waiting'), 860);
+
+    for (const [count, y] of [['2 clubs', 380], ['1 following', 700], ['1 waiting', 860]] as const) {
+      scrollTo.mockClear();
+      focus.mockClear();
+      await fireEvent.press(screen.getByRole('button', { name: count }));
+      expect(scrollTo).toHaveBeenCalledWith({ y, animated: true });
+      expect(focus).toHaveBeenCalledWith(expect.anything(), 'focus');
+    }
+  });
+
+  it('is no button when nothing is waiting, and says "1 club" for one', async () => {
+    answer(profileRoutes(PROFILE, { ...MY_CLUBS, memberships: MY_CLUBS.memberships.slice(0, 1) }));
+    await render(<ProfileScreen onLogout={onLogout} onSessionEnded={onSessionEnded} />);
+
+    expect(await screen.findByRole('button', { name: '1 club' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('0 waiting')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: '0 waiting' })).toBeNull();
   });
 });
 
@@ -352,7 +393,7 @@ describe('ProfileScreen Find a club button', () => {
     const button = await screen.findByRole('button', { name: FIND });
     expect(button).toHaveStyle({ backgroundColor: colors.accent });
     // Said only to someone without clubs
-    expect(screen.queryAllByText('You are not in a club yet.')).toHaveLength(clubs.memberships.length === 0 ? 1 : 0);
+    expect(screen.queryAllByText('You are not in a club yet')).toHaveLength(clubs.memberships.length === 0 ? 1 : 0);
 
     await fireEvent.press(button);
     expect(onExploreClubs).toHaveBeenCalledTimes(1);
@@ -360,7 +401,7 @@ describe('ProfileScreen Find a club button', () => {
 });
 
 describe('ProfileScreen waiting requests card (FR-48)', () => {
-  const MEMBERSHIP_SENT = 'Membership request sent. The captain will decide.';
+  const MEMBERSHIP_SENT = 'Membership request sent. The Captain or a Manager will decide.';
   const pending = (requestId: number, pendingClub: ClubCard): MyClubs['pending_requests'][number] => ({
     request_id: requestId,
     status: 'pending',

@@ -13,7 +13,7 @@ import TabHeader, { HeaderButton, TabPage } from '../components/TabHeader';
 import { Button } from '../components/ui';
 import { usePagedList } from '../hooks/usePagedList';
 import { SESSION_ENDED } from '../hooks/useRemoteData';
-import { usePostDeleted } from '../postEvents';
+import { usePostDeleted, usePostLiked } from '../postEvents';
 import { colors, contentMaxWidth, fontSize, spacing } from '../theme';
 
 type Props = {
@@ -50,13 +50,16 @@ export default function HomeFeedScreen({
     onSessionEnded,
   );
   // A post deleted on its own page leaves the feed at once, wherever it was in the list
-  const { setItems: setFeedItems } = feed;
-  usePostDeleted((postId) => setFeedItems((items) => items.filter((item) => item.id !== postId)));
+  const { refresh, setItems } = feed;
+  usePostDeleted((postId) => setItems((items) => items.filter((item) => item.id !== postId)));
+  // A like given here, on the post's own page or in another list shows here too
+  usePostLiked((postId, liked, likeCount) =>
+    setItems((posts) => posts.map((post) => (post.id === postId ? { ...post, liked, like_count: likeCount } : post))),
+  );
   const [canPost, setCanPost] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const firstKey = useRef(refreshKey);
   const shownPage = useRef(feed.page);
-  const { refresh, setItems } = feed;
   useLayoutEffect(() => {
     shownPage.current = feed.page;
   });
@@ -90,12 +93,6 @@ export default function HomeFeedScreen({
     setRefreshing(false);
   }
 
-  const updateLike = useCallback(
-    (postId: number, liked: boolean, likeCount: number) =>
-      setItems((posts) => posts.map((post) => (post.id === postId ? { ...post, liked, like_count: likeCount } : post))),
-    [setItems],
-  );
-
   const firstLoad = !feed.loaded && feed.loading;
   const empty = feed.loaded && !feed.error && feed.items.length === 0;
   // A failed refresh shows above the posts that are still there; other failures at the end
@@ -110,13 +107,13 @@ export default function HomeFeedScreen({
   ) : null;
 
   // The tab's banner: the logo, and for the Captain and Managers of a club a "New post" button
-  // drawn as a plus and a pencil on terracotta (FR-63); screen readers still hear "New post"
+  // with a pencil and the word Post (FR-63); screen readers hear "New post"
   const header = (
     <TabHeader
       title="Home"
       titleNode={<Logo size={30} tone="dark" />}
       subtitle="Posts from your clubs"
-      right={canPost ? <HeaderButton label="New post" icon={['plus', 'edit-3']} onPress={onNewPost} /> : undefined}
+      right={canPost ? <HeaderButton label="New post" icon="edit-3" title="Post" onPress={onNewPost} /> : undefined}
     />
   );
 
@@ -131,7 +128,7 @@ export default function HomeFeedScreen({
         // Each post fades in when it first appears: after the skeleton, and when more load
         renderItem={({ item }) => (
           <FadeIn>
-            <PostCard post={item} onOpen={onOpenPost} onOpenClub={onOpenClub} onSessionEnded={onSessionEnded} onLikeChange={updateLike} canLike={!isAdmin} />
+            <PostCard post={item} onOpen={onOpenPost} onOpenClub={onOpenClub} onSessionEnded={onSessionEnded} canLike={!isAdmin} />
           </FadeIn>
         )}
         ItemSeparatorComponent={Separator}

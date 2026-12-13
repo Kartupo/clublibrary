@@ -251,7 +251,7 @@ describe('publishing, editing and deleting posts (FR-63 to FR-66)', () => {
 
 describe('comments (FR-69, FR-70)', () => {
   it('lists with GET /posts/<id>/comments, 20 at a time', async () => {
-    const answer = { post_id: 201, comment_count: 1, page: 2, per_page: 20, total: 21, total_pages: 2, has_next: false, comments: [COMMENT] };
+    const answer = { post_id: 201, comment_count: 1, page: 2, per_page: 20, total_pages: 2, has_next: false, comments: [COMMENT] };
     fetchMock.mockResolvedValue(jsonResponse(200, answer));
 
     await expect(fetchComments(201, 2)).resolves.toEqual(answer);

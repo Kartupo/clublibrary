@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
-import { StateView } from '../src/components/Feedback';
+import { EmptyState, StateView } from '../src/components/Feedback';
 import { ClubPageSkeleton } from '../src/components/Skeleton';
 import type { RemoteState } from '../src/hooks/useRemoteData';
 import { colors } from '../src/theme';
@@ -21,6 +21,32 @@ const spinnersIn = (element: TestInstance) => element.queryAll((node) => node.ty
 // The shapes of a skeleton (Bone): views filled with the wash colour
 const shapesIn = (element: TestInstance) =>
   element.queryAll((node) => node.type === 'View' && StyleSheet.flatten(node.props.style)?.backgroundColor === colors.wash);
+
+describe('EmptyState', () => {
+  it('shows an icon in a soft circle, a title, a line of help and one action', async () => {
+    const onAction = jest.fn();
+    await render(
+      <EmptyState icon="users" title="No clubs yet" message="Join or follow clubs to see them here." actionLabel="Discover clubs" onAction={onAction} />,
+    );
+
+    expect(screen.getByRole('header', { name: 'No clubs yet' })).toBeOnTheScreen();
+    expect(screen.getByText('Join or follow clubs to see them here.')).toBeOnTheScreen();
+    const [circle] = shapesIn(screen.container);
+    expect(circle).toHaveStyle({ width: 52, height: 52 });
+    // The icon is decoration: the title says the same
+    expect(circle.queryAll((node) => node.type === 'Text' && node.props['aria-hidden'] === true)).toHaveLength(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Discover clubs' }));
+    expect(onAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be only a title', async () => {
+    await render(<EmptyState icon="eye-off" title="This user keeps their clubs private" />);
+
+    expect(screen.getAllByText(/./)).toHaveLength(1);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+});
 
 describe('StateView while loading', () => {
   it('shows the skeleton instead of a spinner, as one busy element named by the loading label', async () => {

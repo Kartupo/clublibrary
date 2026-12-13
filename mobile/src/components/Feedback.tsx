@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, type TextInstance } from 'react-native';
 
 import type { Feedback } from '../hooks/useAction';
 import type { RemoteState } from '../hooks/useRemoteData';
-import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
+import { colors, effects, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
 import { Skeleton } from './Skeleton';
 import { Button, DecorativeIcon, type FeatherIconName } from './ui';
 
@@ -57,25 +57,33 @@ export function StateView({ state, onRetry, loadingLabel, missingText, skeleton 
   );
 }
 
-// "Nothing here yet" with one way forward (skill: empty states show a message and an action)
+// "Nothing here yet" with one way forward: an icon in a soft circle, a title, a line of help and
+// an action. The one look of every empty screen and list (StyleGuide §4 "Empty state").
 export function EmptyState({
   icon,
   title,
   message,
   actionLabel,
   onAction,
+  titleRef,
 }: {
   icon: FeatherIconName;
   title: string;
-  message: string;
+  message?: string;
   actionLabel?: string;
   onAction?: () => void;
+  // To take a screen reader to it
+  titleRef?: Ref<TextInstance>;
 }) {
   return (
     <View style={styles.empty}>
-      <DecorativeIcon name={icon} size={32} color={colors.primary} />
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyMessage}>{message}</Text>
+      <View style={styles.emptyIcon}>
+        <DecorativeIcon name={icon} size={iconSize.md} color={colors.primary} />
+      </View>
+      <Text ref={titleRef} style={styles.emptyTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      {message ? <Text style={styles.emptyMessage}>{message}</Text> : null}
       {actionLabel && onAction ? <Button title={actionLabel} variant="outline" onPress={onAction} /> : null}
     </View>
   );
@@ -124,8 +132,17 @@ const styles = StyleSheet.create({
     borderColor: colors.hairline,
     borderRadius: radii.card,
   },
-  emptyTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.bold, color: colors.text, textAlign: 'center' },
-  emptyMessage: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
+  emptyIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+    backgroundColor: colors.wash,
+  },
+  emptyTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, textAlign: 'center' },
+  emptyMessage: { fontSize: fontSize.label, lineHeight: 20, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
   progressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   progressTrack: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.sand, overflow: 'hidden' },
   progressFill: { height: 6, borderRadius: radii.pill, backgroundColor: colors.primary },

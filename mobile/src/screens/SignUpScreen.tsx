@@ -128,6 +128,7 @@ export default function SignUpScreen({ onRegistered, onGoToLogin }: Props) {
                 value={password}
                 onChangeText={setPassword}
                 error={errors.password}
+                hint="At least 8 characters"
                 secureTextEntry
                 autoComplete="new-password"
                 textContentType="newPassword"

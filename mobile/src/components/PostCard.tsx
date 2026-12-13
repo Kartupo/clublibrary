@@ -5,6 +5,7 @@ import type { Post } from '../api/posts';
 import { formatPostDate } from '../display';
 import { useLike } from '../hooks/useLike';
 import { usePhotoShapes } from '../hooks/usePhotoShapes';
+import { announcePostLiked } from '../postEvents';
 import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 import { ClubBadge } from './ClubBadge';
 import { usePressScale } from './Motion';
@@ -23,8 +24,6 @@ type Props = {
   onSessionEnded: (message: string) => void;
   // Hides the club header inside the club's own feed
   showClub?: boolean;
-  // The server's answer to a like, so the list keeps it
-  onLikeChange?: (postId: number, liked: boolean, likeCount: number) => void;
   // false for a Platform Administrator, whose likes the server refuses (FR-40): the count only
   canLike?: boolean;
 };
@@ -41,10 +40,10 @@ function PostCard({
   onOpenClub,
   onSessionEnded,
   showClub = true,
-  onLikeChange,
   canLike = true,
 }: Props) {
-  const like = useLike(post, onSessionEnded, (liked, count) => onLikeChange?.(post.id, liked, count));
+  // The lists keep the server's answer themselves (usePostLiked)
+  const like = useLike(post, onSessionEnded, (liked, count) => announcePostLiked(post.id, liked, count));
 
   const { shapeOf, onPhotoLoad } = usePhotoShapes();
   const first = post.media[0];
@@ -84,7 +83,8 @@ function PostCard({
         style={({ pressed }) => pressed && styles.pressed}
       >
         {post.body ? (
-          <Text style={styles.body} numberOfLines={6}>
+          // Three lines: with a tall poster the likes are still on the first screen
+          <Text style={styles.body} numberOfLines={3}>
             {post.body}
           </Text>
         ) : null}
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   headText: { flex: 1 },
   clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
-  time: { fontSize: fontSize.small, color: colors.muted },
+  time: { fontSize: fontSize.caption, color: colors.muted },
   timeAlone: { marginBottom: -4 },
   body: { fontSize: fontSize.body, lineHeight: 23, color: colors.text },
   // Over the card's padding, so the photo touches both sides of the card

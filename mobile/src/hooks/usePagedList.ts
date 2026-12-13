@@ -94,5 +94,17 @@ export function usePagedList<T extends { id: number }>(
     setList((state) => ({ ...state, items: change(state.items) }));
   }, []);
 
-  return { ...list, refresh, loadNext, retry, setItems };
+  // Takes an item off the list once the server deleted it. Every later item then moves up one
+  // place, so the first one of the next page is now on the last shown page: that page is asked
+  // for again, or loadNext would skip the item.
+  const removeItem = useCallback(
+    (id: number) => {
+      const { page, hasNext } = current.current;
+      setItems((items) => items.filter((item) => item.id !== id));
+      if (hasNext) void load(page);
+    },
+    [load, setItems],
+  );
+
+  return { ...list, refresh, loadNext, retry, setItems, removeItem };
 }

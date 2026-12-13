@@ -21,6 +21,7 @@ import { ChoiceChips } from '../components/Badges';
 import { ClubBadge } from '../components/ClubBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { FeedbackText, ProgressBar, StateView } from '../components/Feedback';
+import FormSection from '../components/FormSection';
 import ScreenHeader from '../components/ScreenHeader';
 import { Button, DecorativeIcon, TextField } from '../components/ui';
 import { useLeaveGuard } from '../context/LeaveGuard';
@@ -251,79 +252,78 @@ export default function PostComposerScreen(props: Props) {
 
           {ready ? (
             <>
-              {clubs.length > 1 && props.mode === 'create' ? (
-                <ChoiceChips
-                  label="Posting as"
-                  choices={clubs.map((club) => ({ value: String(club.id), label: club.name }))}
-                  value={clubId === null ? null : String(clubId)}
-                  onChange={(value) => setClubId(Number(value))}
-                  error={triedPublish && clubId === null ? 'Choose the club to post as' : undefined}
-                  scroll
+              <FormSection title="The post" endsWithField>
+                {clubs.length > 1 && props.mode === 'create' ? (
+                  <ChoiceChips
+                    label="Posting as"
+                    choices={clubs.map((club) => ({ value: String(club.id), label: club.name }))}
+                    value={clubId === null ? null : String(clubId)}
+                    onChange={(value) => setClubId(Number(value))}
+                    error={triedPublish && clubId === null ? 'Choose the club to post as' : undefined}
+                    scroll
+                  />
+                ) : chosenClub ? (
+                  <View style={styles.postingAs}>
+                    <ClubBadge club={chosenClub} size={36} />
+                    <Text style={styles.postingAsText} numberOfLines={1}>
+                      Posting as <Text style={styles.strong}>{chosenClub.name}</Text>
+                    </Text>
+                  </View>
+                ) : null}
+
+                <TextField
+                  label="Text"
+                  value={body}
+                  onChangeText={(text) => {
+                    setBody(text);
+                    if (errors.body) setErrors((current) => ({ ...current, body: undefined }));
+                  }}
+                  placeholder="Share news, photos or videos with your members and followers"
+                  multiline
+                  textAlignVertical="top"
+                  style={styles.multiline}
+                  error={errors.body || (tooLong ? `At most ${POST_BODY_MAX} characters` : undefined)}
+                  max={POST_BODY_MAX}
+                  editable={!publishing}
                 />
-              ) : chosenClub ? (
-                <View style={styles.postingAs}>
-                  <ClubBadge club={chosenClub} size={36} />
-                  <Text style={styles.postingAsText} numberOfLines={1}>
-                    Posting as <Text style={styles.strong}>{chosenClub.name}</Text>
-                  </Text>
+              </FormSection>
+
+              <FormSection title="Photos and videos" note={`${entries.length}/${POST_MEDIA_MAX}`}>
+                <View style={styles.media}>
+                  <Text style={styles.hint}>Photos: JPEG, PNG or WebP up to 10 MB. Videos: MP4 or MOV up to 50 MB.</Text>
+
+                  {entries.length > 0 ? (
+                    <View style={styles.grid}>
+                      {entries.map((entry, index) => (
+                        <MediaTile
+                          key={entry.key}
+                          entry={entry}
+                          number={index + 1}
+                          progress={uploading?.key === entry.key ? uploading.progress : null}
+                          failed={failedKey === entry.key}
+                          disabled={publishing}
+                          onRemove={() => removeEntry(entry.key)}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+
+                  {errors.media ? (
+                    <Text style={styles.error} accessibilityLiveRegion="polite" role="alert">
+                      {errors.media}
+                    </Text>
+                  ) : null}
+
+                  <Button
+                    title={room > 0 ? 'Add photos or videos' : `You added the most (${POST_MEDIA_MAX})`}
+                    variant="outline"
+                    icon="image"
+                    disabled={room <= 0}
+                    waiting={publishing}
+                    onPress={() => void addMedia()}
+                  />
                 </View>
-              ) : null}
-
-              <TextField
-                label="Text"
-                value={body}
-                onChangeText={(text) => {
-                  setBody(text);
-                  if (errors.body) setErrors((current) => ({ ...current, body: undefined }));
-                }}
-                placeholder="Share news, photos or videos with your members and followers"
-                multiline
-                textAlignVertical="top"
-                style={styles.multiline}
-                error={errors.body || (tooLong ? `At most ${POST_BODY_MAX} characters` : undefined)}
-                editable={!publishing}
-              />
-              <Text style={[styles.counter, tooLong && styles.counterOver]}>
-                {body.trim().length}/{POST_BODY_MAX}
-              </Text>
-
-              <View style={styles.mediaHead}>
-                <Text style={styles.label}>Photos and videos</Text>
-                <Text style={styles.muted}>
-                  {entries.length}/{POST_MEDIA_MAX}
-                </Text>
-              </View>
-              <Text style={styles.hint}>Photos: JPEG, PNG or WebP up to 10 MB. Videos: MP4 or MOV up to 50 MB.</Text>
-
-              {entries.length > 0 ? (
-                <View style={styles.grid}>
-                  {entries.map((entry, index) => (
-                    <MediaTile
-                      key={entry.key}
-                      entry={entry}
-                      number={index + 1}
-                      progress={uploading?.key === entry.key ? uploading.progress : null}
-                      failed={failedKey === entry.key}
-                      disabled={publishing}
-                      onRemove={() => removeEntry(entry.key)}
-                    />
-                  ))}
-                </View>
-              ) : null}
-
-              {errors.media ? (
-                <Text style={styles.error} accessibilityLiveRegion="polite" role="alert">
-                  {errors.media}
-                </Text>
-              ) : null}
-
-              <Button
-                title={room > 0 ? 'Add photos or videos' : `You added the most (${POST_MEDIA_MAX})`}
-                variant="outline"
-                icon="image"
-                disabled={room <= 0 || publishing}
-                onPress={() => void addMedia()}
-              />
+              </FormSection>
 
               <FeedbackText feedback={action.feedback} />
             </>
@@ -398,16 +398,12 @@ function MediaTile({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
-  postingAs: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, marginBottom: spacing.xs },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
+  postingAs: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
   postingAsText: { flex: 1, fontSize: fontSize.subtitle, color: colors.muted },
   strong: { fontWeight: fontWeight.bold, color: colors.text },
   multiline: { minHeight: 160, paddingTop: 12 },
-  counter: { alignSelf: 'flex-end', marginTop: -spacing.sm, fontSize: fontSize.caption, color: colors.muted },
-  counterOver: { color: colors.error, fontWeight: fontWeight.bold },
-  mediaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: spacing.sm },
-  label: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
-  muted: { fontSize: fontSize.label, color: colors.muted },
+  media: { gap: 12 },
   hint: { fontSize: fontSize.caption, color: colors.muted },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tileWrap: { width: '31%', gap: 4 },

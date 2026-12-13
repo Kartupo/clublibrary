@@ -101,7 +101,7 @@ function Lines({ widths, height = 12, gap = spacing.sm }: { widths: DimensionVal
   );
 }
 
-// PostCard: club, three lines of text, a photo and the like and comment buttons
+// PostCard: club, two lines of text, a photo edge to edge and the like and comment buttons
 export function PostCardSkeleton({ showClub = true }: { showClub?: boolean }) {
   return (
     <View style={[styles.card, styles.postCard]}>
@@ -113,8 +113,8 @@ export function PostCardSkeleton({ showClub = true }: { showClub?: boolean }) {
           </View>
         </View>
       ) : null}
-      <Lines widths={['95%', '100%', '70%']} />
-      <Bone height="auto" radius={radii.control} style={styles.media} />
+      <Lines widths={['100%', '70%']} />
+      <Bone width="auto" height="auto" radius={0} style={styles.media} />
       <View style={styles.row}>
         <Bone width={72} height={48} radius={radii.pill} />
         <Bone width={72} height={48} radius={radii.pill} />
@@ -163,29 +163,30 @@ export function EventCardSkeleton() {
   );
 }
 
-// EventRow (date box, 72 px) and the club rows of the Clubs tab (badge, 64 px)
+// EventRow (date box) and the club rows of the Clubs tab (badge, with the role under the name)
 export function RowSkeleton({ leading = 'badge' }: { leading?: 'badge' | 'date' }) {
   return (
     <View style={[styles.listRow, leading === 'date' && styles.listRowDate]}>
       {leading === 'date' ? <Bone width={52} height={56} radius={radii.control} /> : <BadgeShape size={44} />}
       <View style={styles.flex}>
-        <Lines widths={leading === 'date' ? ['70%', '45%', '55%'] : ['60%', '40%']} gap={7} />
+        <Lines widths={leading === 'date' ? ['70%', '45%', '55%'] : ['60%', '40%', 56]} gap={7} />
       </View>
     </View>
   );
 }
 
-// The top card of a club page: band, logo, name, details and description
+// The top card of a club page: logo beside the facts, description, the Follow button
 export function ClubPageSkeleton() {
   return (
     <View style={[styles.card, styles.pageCard]}>
-      <BadgeShape size={72} />
-      <Bone width="65%" height={22} style={styles.title} />
-      <Bone width="45%" height={12} />
-      <View style={styles.paragraph}>
-        <Lines widths={['100%', '95%', '60%']} />
+      <View style={styles.head}>
+        <BadgeShape size={56} />
+        <View style={styles.flex}>
+          <Lines widths={['60%', '35%']} height={13} />
+        </View>
       </View>
-      <Bone height={48} radius={radii.md} style={styles.button} />
+      <Lines widths={['100%', '95%', '60%']} />
+      <Bone height={48} radius={radii.control} />
     </View>
   );
 }
@@ -212,16 +213,17 @@ const styles = StyleSheet.create({
   bone: { backgroundColor: colors.wash },
   card: { borderRadius: radii.card, backgroundColor: colors.surface, boxShadow: effects.cardShadow },
   postCard: { padding: spacing.md, gap: 12 },
-  discoverCard: { padding: 16, gap: 12 },
-  pageCard: { padding: 20, paddingTop: 36, gap: 8 },
-  eventPageCard: { padding: 20, gap: spacing.sm },
+  discoverCard: { padding: spacing.md, gap: 12 },
+  pageCard: { padding: spacing.md, gap: 12 },
+  eventPageCard: { padding: spacing.md, gap: spacing.sm },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   top: { alignItems: 'flex-start' },
   eventText: { gap: 7 },
   flex: { flex: 1 },
   row: { flexDirection: 'row', gap: spacing.sm },
   footer: { alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
-  media: { width: '100%', aspectRatio: 4 / 3, marginTop: 10 },
+  // Over the card's padding, as on PostCard. Square, between its tallest and its widest photo
+  media: { aspectRatio: 1, marginHorizontal: -spacing.md },
   listRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -236,5 +238,4 @@ const styles = StyleSheet.create({
   listRowDate: { minHeight: 72 },
   title: { marginTop: spacing.sm },
   paragraph: { marginTop: spacing.sm },
-  button: { marginTop: spacing.md },
 });

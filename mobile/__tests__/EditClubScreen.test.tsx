@@ -142,6 +142,19 @@ async function save() {
 }
 
 describe('EditClubScreen (FR-42)', () => {
+  it('puts the fields in a card of their own, under the card with the logo', async () => {
+    await renderEdit();
+
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['Edit club', 'About the club']);
+  });
+
+  it('counts the characters of the description', async () => {
+    await renderEdit();
+
+    await fireEvent.changeText(screen.getByLabelText('Description'), '  Robots  ');
+    expect(screen.getByText('6/5000')).toBeOnTheScreen();
+  });
+
   it('fills in the club and sends only the description when only it changed', async () => {
     const { onSaved } = await renderEdit();
     expect(screen.getByText('ITU Robotics Team')).toBeOnTheScreen();

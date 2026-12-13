@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import type { Post } from '../src/api/posts';
 import type { MyClubs } from '../src/api/users';
-import { announcePostDeleted } from '../src/postEvents';
+import { announcePostDeleted, announcePostLiked } from '../src/postEvents';
 import HomeFeedScreen from '../src/screens/HomeFeedScreen';
 
 // Home feed (M-06): posts of the joined and followed clubs, newest first (FR-72), 20 at a
@@ -213,7 +213,9 @@ describe('HomeFeedScreen (M-06)', () => {
     const callbacks = makeCallbacks();
     await render(feedScreen({}, callbacks));
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'New post' }));
+    const button = await screen.findByRole('button', { name: 'New post' });
+    expect(within(button).getByText('Post')).toBeOnTheScreen();
+    await fireEvent.press(button);
     expect(callbacks.onNewPost).toHaveBeenCalledTimes(1);
   });
 
@@ -363,6 +365,20 @@ describe('HomeFeedScreen for a Platform Administrator and after a delete', () =>
 
     expect(await screen.findByText('Posts of the clubs you follow show up here, newest first.')).toBeOnTheScreen();
     expect(screen.queryByText(/Join or follow/)).toBeNull();
+  });
+
+  it("shows a like given on the post's own page, also for a post on a later page (FR-68)", async () => {
+    routes[PAGE(1)] = () => jsonResponse(200, feedPage(1, [NEWEST], true));
+    routes[PAGE(2)] = () => jsonResponse(200, feedPage(2, [OLDER], false));
+    await render(feedScreen());
+    await screen.findByText(NEWEST.body as string);
+    await reachEnd();
+    await screen.findByText(OLDER.body as string);
+
+    await act(async () => announcePostLiked(OLDER.id, true, 5));
+
+    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team. 5 likes' })).toBeSelected();
+    expect(screen.getAllByRole('button', { name: 'Like post by ITU Robotics Team. 0 likes' })).toHaveLength(1);
   });
 
   it('drops a post deleted on its own page, also from a later page (FR-66)', async () => {

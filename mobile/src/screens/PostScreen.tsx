@@ -29,7 +29,8 @@ import {
 import Avatar from '../components/Avatar';
 import { ClubBadge } from '../components/ClubBadge';
 import ConfirmDialog from '../components/ConfirmDialog';
-import { cardShadowStyle, FeedbackText, StateView } from '../components/Feedback';
+import { cardShadowStyle, StateView } from '../components/Feedback';
+import HeaderMenu from '../components/HeaderMenu';
 import { FadeIn } from '../components/Motion';
 import { PostCardSkeleton } from '../components/Skeleton';
 import { CountButton, LikeButton } from '../components/PostCard';
@@ -41,9 +42,10 @@ import { useAction } from '../hooks/useAction';
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { useLike } from '../hooks/useLike';
 import { usePagedList } from '../hooks/usePagedList';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { announcePostDeleted } from '../postEvents';
+import { announcePostDeleted, announcePostLiked, usePostLiked } from '../postEvents';
 import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
@@ -94,7 +96,17 @@ export default function PostScreen({
 }: Props) {
   const insets = useSafeInsets();
   const keyboardVisible = useKeyboardVisible();
-  const { state, refreshing, refresh, reload, retry } = useRemoteData<PostPage>(`post-${postId}`, () => loadPost(postId), onSessionEnded);
+  const reduceMotion = useReducedMotion();
+  const { state, refreshing, refresh, reload, retry, update } = useRemoteData<PostPage>(`post-${postId}`, () => loadPost(postId), onSessionEnded);
+  // Also a like given in a list opened over this page, e.g. the club's
+  usePostLiked((likedId, liked, likeCount) => {
+    if (likedId === postId) update((data) => ({ ...data, post: { ...data.post, liked, like_count: likeCount } }));
+  });
+  // Shared by the comment box and the comments' delete buttons: both say how it went in the bar
+  // at the bottom, which is in view wherever the page is scrolled to
+  const commentAction = useAction(onSessionEnded);
+  const deletion = useAction(onSessionEnded);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [commentCount, setCommentCount] = useState<number | null>(null);
   const comments = usePagedList<Comment>(
     `comments-${postId}`,
@@ -133,23 +145,24 @@ export default function PostScreen({
     const shown = Keyboard.addListener('keyboardDidShow', () => {
       if (!atEndOnFocus.current) return;
       atEndOnFocus.current = false;
-      scrollRef.current?.scrollToEnd({ animated: true });
+      scrollRef.current?.scrollToEnd({ animated: !reduceMotion });
     });
     return () => {
       show.remove();
       hide.remove();
       shown.remove();
     };
-  }, []);
+  }, [reduceMotion]);
 
   function commentBoxFocused() {
     keyboardOpen.current = true;
     atEndOnFocus.current = scrollY.current + viewHeight.current >= contentHeight.current - END_SLACK;
   }
   const firstKey = useRef(refreshKey);
-  const shownCommentsPage = useRef(comments.page);
+  // Read once a request has answered, when the list may have changed since it was sent
+  const latestComments = useRef(comments);
   useLayoutEffect(() => {
-    shownCommentsPage.current = comments.page;
+    latestComments.current = comments;
   });
   const { refresh: refreshComments } = comments;
 
@@ -159,7 +172,7 @@ export default function PostScreen({
     if (refreshKey === firstKey.current) return;
     firstKey.current = refreshKey;
     void reload();
-    if (shownCommentsPage.current <= 1) void refreshComments();
+    if (latestComments.current.page <= 1) void refreshComments();
   }, [refreshKey, reload, refreshComments]);
 
   async function pullToRefresh() {
@@ -171,12 +184,31 @@ export default function PostScreen({
   const canInteract = page !== null && !isAdmin && page.role !== 'admin';
   const shownCount = commentCount ?? page?.post.comment_count ?? 0;
 
+  const canManage = page?.role === 'captain' || page?.role === 'manager';
+
+  async function removePost() {
+    const done = await deletion.run('delete', async () => {
+      await deletePost(postId);
+      return true;
+    });
+    if (!done) return;
+    setConfirmDelete(false);
+    announcePostDeleted(postId);
+    onDeleted();
+  }
+
+  function closeDelete() {
+    setConfirmDelete(false);
+    deletion.clearFeedback();
+  }
+
   // A new comment goes at the end (oldest first). When every comment is shown it is added
   // there and scrolled to; otherwise it appears once the remaining pages are loaded.
   function commentAdded(comment: Comment): string {
     setCommentCount((count) => (count ?? page?.post.comment_count ?? 0) + 1);
-    if (comments.loaded && !comments.hasNext && !comments.error) {
-      comments.setItems((items) => [...items, comment]);
+    const { loaded, hasNext, error, setItems } = latestComments.current;
+    if (loaded && !hasNext && !error) {
+      setItems((items) => [...items, comment]);
       scrollToEndNext.current = true;
       return 'Comment added.';
     }
@@ -185,7 +217,35 @@ export default function PostScreen({
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior="padding">
-      <ScreenHeader title="Post" onBack={onBack} />
+      <ScreenHeader
+        title="Post"
+        onBack={onBack}
+        right={
+          page && canManage ? (
+            <HeaderMenu
+              label="Post options"
+              actions={[
+                { label: 'Edit post', icon: 'edit-2', onPress: onEdit },
+                { label: 'Delete post', icon: 'trash-2', destructive: true, onPress: () => setConfirmDelete(true) },
+              ]}
+              confirm={
+                confirmDelete
+                  ? {
+                      title: 'Delete this post?',
+                      message: 'Its likes, comments, photos and videos are deleted too. This cannot be undone.',
+                      confirmLabel: 'Delete post',
+                      destructive: true,
+                      busy: deletion.busy !== null,
+                      error: deletion.feedback?.text,
+                      onConfirm: () => void removePost(),
+                      onCancel: closeDelete,
+                    }
+                  : null
+              }
+            />
+          ) : undefined
+        }
+      />
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
@@ -203,14 +263,14 @@ export default function PostScreen({
           // The keyboard took this much room from the bottom: slide the page up by as much, so
           // the comments that were above the comment box stay above it
           if (shrunk > 0 && keyboardOpen.current) {
-            scrollRef.current?.scrollTo({ y: scrollY.current + shrunk, animated: Platform.OS === 'ios' });
+            scrollRef.current?.scrollTo({ y: scrollY.current + shrunk, animated: Platform.OS === 'ios' && !reduceMotion });
           }
         }}
         onContentSizeChange={(_width, height) => {
           contentHeight.current = height;
           if (!scrollToEndNext.current) return;
           scrollToEndNext.current = false;
-          scrollRef.current?.scrollToEnd({ animated: true });
+          scrollRef.current?.scrollToEnd({ animated: !reduceMotion });
         }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={pullToRefresh} tintColor={colors.primary} colors={[colors.primary]} />
@@ -222,16 +282,14 @@ export default function PostScreen({
           <FadeIn style={styles.fadeGroup}>
             <PostDetail
               post={page.post}
-              canManage={page.role === 'captain' || page.role === 'manager'}
               canInteract={canInteract}
               comments={comments}
+              commentAction={commentAction}
               commentCount={shownCount}
               setCommentCount={(change) => setCommentCount((count) => change(count ?? page.post.comment_count))}
               onSessionEnded={onSessionEnded}
               onOpenClub={onOpenClub}
               onOpenUser={onOpenUser}
-              onEdit={onEdit}
-              onDeleted={onDeleted}
             />
           </FadeIn>
         ) : null}
@@ -240,7 +298,7 @@ export default function PostScreen({
         <CommentBar
           postId={page.post.id}
           bottomInset={keyboardVisible ? 0 : insets.bottom}
-          onSessionEnded={onSessionEnded}
+          action={commentAction}
           onAdded={commentAdded}
           onFocus={commentBoxFocused}
         />
@@ -254,29 +312,30 @@ export default function PostScreen({
 function CommentBar({
   postId,
   bottomInset,
-  onSessionEnded,
+  action,
   onAdded,
   onFocus,
 }: {
   postId: number;
   bottomInset: number;
-  onSessionEnded: (message: string) => void;
+  action: Action;
   // Returns what to tell the user about where the comment is
   onAdded: (comment: Comment) => string;
   // The box took focus: the keyboard is about to open
   onFocus: () => void;
 }) {
-  const action = useAction(onSessionEnded);
   const [draft, setDraft] = useState('');
   const [draftError, setDraftError] = useState('');
   const length = draft.trim().length;
   const tooLong = length > COMMENT_MAX;
   const sending = action.busy === 'comment';
-  const cannotSend = length === 0 || sending;
+  // Also while a comment is being deleted: only one of the two can run at a time
+  const cannotSend = length === 0 || action.busy !== null;
   const error = draftError || (tooLong ? `A comment can be at most ${COMMENT_MAX} characters` : '');
 
   async function send() {
     const body = draft.trim();
+    action.clearFeedback();
     if (!body) {
       setDraftError('Write a comment first');
       return;
@@ -295,17 +354,19 @@ function CommentBar({
   return (
     <View style={[styles.bar, { paddingBottom: bottomInset + spacing.sm }]}>
       <View style={styles.barInner}>
-        {error ? (
-          <Text style={styles.barError} accessibilityLiveRegion="polite" role="alert">
-            {error}
-          </Text>
-        ) : action.feedback ? (
+        {/* How the last send or delete went comes first; typing clears it, and shows what is wrong
+            with the draft again */}
+        {action.feedback ? (
           <Text
             style={action.feedback.kind === 'error' ? styles.barError : styles.barSuccess}
             accessibilityLiveRegion="polite"
             role={action.feedback.kind === 'error' ? 'alert' : undefined}
           >
             {action.feedback.text}
+          </Text>
+        ) : error ? (
+          <Text style={styles.barError} accessibilityLiveRegion="polite" role="alert">
+            {error}
           </Text>
         ) : null}
         <View style={styles.barRow}>
@@ -333,9 +394,17 @@ function CommentBar({
             accessibilityState={{ disabled: cannotSend, busy: sending }}
             disabled={cannotSend}
             onPress={() => void send()}
-            style={({ pressed }) => [styles.send, cannotSend && !sending && styles.sendIdle, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.send,
+              length === 0 ? styles.sendIdle : cannotSend && !sending && styles.sendWaiting,
+              pressed && styles.pressed,
+            ]}
           >
-            {sending ? <ActivityIndicator color={colors.onPrimary} /> : <DecorativeIcon name="send" color={colors.onPrimary} />}
+            {sending ? (
+              <ActivityIndicator color={colors.onPrimary} />
+            ) : (
+              <DecorativeIcon name="send" color={length === 0 ? colors.text : colors.onPrimary} />
+            )}
           </Pressable>
         </View>
         {/* The count shows only near the limit, where it helps */}
@@ -349,43 +418,38 @@ function CommentBar({
   );
 }
 
+type Action = ReturnType<typeof useAction>;
 type Comments = ReturnType<typeof usePagedList<Comment>>;
 
 function PostDetail({
   post,
-  canManage,
   canInteract,
   comments,
+  commentAction,
   commentCount,
   setCommentCount,
   onSessionEnded,
   onOpenClub,
   onOpenUser,
-  onEdit,
-  onDeleted,
 }: {
   post: Post;
-  canManage: boolean;
   canInteract: boolean;
   comments: Comments;
+  commentAction: Action;
   commentCount: number;
   setCommentCount: (change: (count: number) => number) => void;
   onSessionEnded: (message: string) => void;
   onOpenClub: (clubId: number) => void;
   onOpenUser: (userId: number) => void;
-  onEdit: () => void;
-  onDeleted: () => void;
 }) {
-  const like = useLike(post, onSessionEnded);
-  const action = useAction(onSessionEnded);
-  const [confirmPost, setConfirmPost] = useState(false);
+  const like = useLike(post, onSessionEnded, (liked, count) => announcePostLiked(post.id, liked, count));
   const [confirmComment, setConfirmComment] = useState<Comment | null>(null);
   const date = formatPostDate(post.created_at);
   const media = [...post.media].sort((a, b) => a.position - b.position);
 
   async function removeComment(comment: Comment) {
     // deleteComment resolves to nothing, so say "done" explicitly: undefined means it failed
-    const done = await action.run(
+    const done = await commentAction.run(
       `delete-comment-${comment.id}`,
       async () => {
         await deleteComment(post.id, comment.id);
@@ -395,19 +459,8 @@ function PostDetail({
     );
     setConfirmComment(null);
     if (!done) return;
-    comments.setItems((items) => items.filter((item) => item.id !== comment.id));
     setCommentCount((count) => Math.max(0, count - 1));
-  }
-
-  async function removePost() {
-    const done = await action.run('delete-post', async () => {
-      await deletePost(post.id);
-      return true;
-    });
-    setConfirmPost(false);
-    if (!done) return;
-    announcePostDeleted(post.id);
-    onDeleted();
+    comments.removeItem(comment.id);
   }
 
   return (
@@ -425,7 +478,7 @@ function PostDetail({
               <Text style={styles.clubName} numberOfLines={1}>
                 {post.club.name}
               </Text>
-              {date ? <Text style={styles.muted}>{date}</Text> : null}
+              {date ? <Text style={styles.time}>{date}</Text> : null}
             </View>
             <DecorativeIcon name="chevron-right" color={colors.muted} />
           </Pressable>
@@ -457,19 +510,7 @@ function PostDetail({
           </Text>
         ) : null}
 
-        {canManage ? (
-          <View style={styles.manage}>
-            <View style={styles.flex}>
-              <Button title="Edit post" variant="outline" icon="edit-2" onPress={onEdit} />
-            </View>
-            <View style={styles.flex}>
-              <Button title="Delete post" variant="danger" icon="trash-2" onPress={() => setConfirmPost(true)} />
-            </View>
-          </View>
-        ) : null}
       </View>
-
-      <FeedbackText feedback={action.feedback} />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle} accessibilityRole="header">
@@ -504,22 +545,13 @@ function PostDetail({
       </View>
 
       <ConfirmDialog
-        visible={confirmPost}
-        title="Delete this post?"
-        message="Its likes, comments, photos and videos are deleted too. This cannot be undone."
-        confirmLabel="Delete post"
-        destructive
-        busy={action.busy === 'delete-post'}
-        onConfirm={() => void removePost()}
-        onCancel={() => setConfirmPost(false)}
-      />
-      <ConfirmDialog
         visible={confirmComment !== null}
         title="Delete this comment?"
         message="This cannot be undone."
         confirmLabel="Delete comment"
         destructive
-        busy={confirmComment !== null && action.busy === `delete-comment-${confirmComment.id}`}
+        // Also while a comment is being sent: only one of the two can run at a time
+        busy={commentAction.busy !== null}
         onConfirm={() => confirmComment && void removeComment(confirmComment)}
         onCancel={() => setConfirmComment(null)}
       />
@@ -575,9 +607,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
   // Fades the post in as one block, keeping the gap of `content` between its parts
-  fadeGroup: { gap: spacing.md },
+  fadeGroup: { gap: spacing.lg },
   card: { padding: spacing.md, borderRadius: radii.card, backgroundColor: colors.surface, gap: 12 },
   club: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
@@ -586,7 +618,6 @@ const styles = StyleSheet.create({
   // Over the card's padding, so the photos touch both sides of the card
   media: { marginHorizontal: -spacing.md },
   footer: { flexDirection: 'row', gap: spacing.sm },
-  manage: { flexDirection: 'row', gap: spacing.sm, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.hairline },
   error: { fontSize: fontSize.label, color: colors.error, textAlign: 'center' },
   section: { gap: spacing.sm },
   sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
@@ -625,7 +656,10 @@ const styles = StyleSheet.create({
   barError: { fontSize: fontSize.label, color: colors.error },
   barSuccess: { fontSize: fontSize.label, color: colors.text },
   send: { width: 48, height: 48, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary },
-  sendIdle: { opacity: 0.45 },
+  // Nothing typed yet: sand with a dark icon, like every button that cannot be pressed
+  sendIdle: { backgroundColor: colors.sand },
+  // Only for the moment in which a comment is being deleted
+  sendWaiting: { opacity: 0.6 },
   counter: { fontSize: fontSize.caption, color: colors.muted, textAlign: 'right' },
   counterOver: { color: colors.error, fontWeight: fontWeight.bold },
   pressed: { opacity: 0.7 },

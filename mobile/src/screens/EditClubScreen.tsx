@@ -15,6 +15,7 @@ import {
 import type { PickedFile } from '../api/uploads';
 import { ClubBadge } from '../components/ClubBadge';
 import { FeedbackText, StateView } from '../components/Feedback';
+import FormSection from '../components/FormSection';
 import ScreenHeader from '../components/ScreenHeader';
 import { Button, TextField, TextLink } from '../components/ui';
 import { useLeaveGuard } from '../context/LeaveGuard';
@@ -128,49 +129,55 @@ export default function EditClubScreen({ clubId, onSaved, onCancel, onSessionEnd
           ) : null}
           {club && canManageClub(club.my_role) ? (
             <>
-              <Text style={styles.name}>{club.name}</Text>
-              <View style={styles.logoRow}>
-                {shownLogo ? (
-                  <Image source={{ uri: shownLogo }} style={styles.logo} accessibilityLabel="Club logo" />
-                ) : (
-                  <ClubBadge club={{ ...club, logo_url: null }} size={88} />
-                )}
-                <View style={styles.logoActions}>
-                  <TextLink title={shownLogo ? 'Change logo' : 'Choose a logo'} onPress={() => void chooseLogo()} />
+              <FormSection>
+                <Text style={styles.name}>{club.name}</Text>
+                <View style={styles.logoRow}>
                   {shownLogo ? (
-                    <TextLink
-                      title="Remove logo"
-                      onPress={() => {
-                        setLogo(null);
-                        setRemoveLogo(Boolean(club.logo_url));
-                      }}
-                    />
-                  ) : null}
-                  <Text style={styles.hint}>JPEG, PNG or WebP, at most 10 MB</Text>
+                    <Image source={{ uri: shownLogo }} style={styles.logo} accessibilityLabel="Club logo" />
+                  ) : (
+                    <ClubBadge club={{ ...club, logo_url: null }} size={88} />
+                  )}
+                  <View style={styles.logoActions}>
+                    <TextLink title={shownLogo ? 'Change logo' : 'Choose a logo'} onPress={() => void chooseLogo()} />
+                    {shownLogo ? (
+                      <TextLink
+                        title="Remove logo"
+                        onPress={() => {
+                          setLogo(null);
+                          setRemoveLogo(Boolean(club.logo_url));
+                        }}
+                      />
+                    ) : null}
+                    <Text style={styles.hint}>JPEG, PNG or WebP, at most 10 MB</Text>
+                  </View>
                 </View>
-              </View>
-              {logoError ? (
-                <Text style={styles.error} accessibilityLiveRegion="polite">
-                  {logoError}
-                </Text>
-              ) : null}
-              <TextField
-                label="Description"
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                textAlignVertical="top"
-                style={styles.multiline}
-                error={descriptionError}
-              />
-              <TextField
-                label="Contact information"
-                value={contact}
-                onChangeText={setContact}
-                placeholder="e.g. club@itu.edu.tr"
-                autoCapitalize="none"
-                error={contactError}
-              />
+                {logoError ? (
+                  <Text style={[styles.error, styles.logoError]} accessibilityLiveRegion="polite">
+                    {logoError}
+                  </Text>
+                ) : null}
+              </FormSection>
+
+              <FormSection title="About the club" endsWithField>
+                <TextField
+                  label="Description"
+                  value={description}
+                  onChangeText={setDescription}
+                  multiline
+                  textAlignVertical="top"
+                  style={styles.multiline}
+                  error={descriptionError}
+                  max={CLUB_DESCRIPTION_MAX}
+                />
+                <TextField
+                  label="Contact information"
+                  value={contact}
+                  onChangeText={setContact}
+                  placeholder="e.g. club@itu.edu.tr"
+                  autoCapitalize="none"
+                  error={contactError}
+                />
+              </FormSection>
               <FeedbackText feedback={action.feedback} />
             </>
           ) : null}
@@ -183,12 +190,13 @@ export default function EditClubScreen({ clubId, onSaved, onCancel, onSessionEnd
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
   name: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginVertical: spacing.sm },
+  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 12 },
   logo: { width: 88, height: 88, borderRadius: radii.large, backgroundColor: colors.wash },
   logoActions: { flex: 1, alignItems: 'flex-start' },
   hint: { fontSize: fontSize.caption, color: colors.muted },
   multiline: { minHeight: 140, paddingTop: 12 },
   error: { fontSize: fontSize.label, color: colors.error },
+  logoError: { marginTop: spacing.sm },
 });

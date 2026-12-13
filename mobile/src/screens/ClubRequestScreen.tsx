@@ -14,6 +14,7 @@ import { ApiError } from '../api/client';
 import { CLUB_CATEGORY_OPTIONS, type ClubCategory, type ClubKind } from '../api/discover';
 import { megabytes, type PickedFile } from '../api/uploads';
 import { FeedbackText, ProgressBar } from '../components/Feedback';
+import FormSection from '../components/FormSection';
 import ScreenHeader from '../components/ScreenHeader';
 import SelectField from '../components/SelectField';
 import SlideChoice from '../components/SlideChoice';
@@ -131,74 +132,77 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
           <Text style={styles.intro}>
             An administrator reviews each request. You become the Captain once it is approved.
           </Text>
-          <SlideChoice label="Type" choices={KIND_CHOICES} value={kind} onChange={setKind} disabled={sending} />
-          <TextField label="Name" value={name} onChangeText={setName} error={errors.name} maxLength={CLUB_NAME_MAX + 20} />
-          <SelectField
-            label="Category"
-            choices={CLUB_CATEGORY_OPTIONS}
-            value={category}
-            onChange={(value) => {
-              setCategory(value);
-              setErrors((current) => ({ ...current, category: undefined }));
-            }}
-            placeholder="Choose a category"
-            error={errors.category}
-          />
-          <TextField
-            label="Description"
-            value={description}
-            onChangeText={setDescription}
-            multiline
-            textAlignVertical="top"
-            style={styles.multiline}
-            error={errors.description}
-            placeholder="What the club does and who can join"
-          />
-          <TextField
-            label="Contact information (optional)"
-            value={contact}
-            onChangeText={setContact}
-            autoCapitalize="none"
-            error={errors.contact}
-            placeholder="e.g. club@itu.edu.tr"
-          />
+          <FormSection title="The club or team" endsWithField>
+            <SlideChoice label="Type" choices={KIND_CHOICES} value={kind} onChange={setKind} disabled={sending} />
+            <TextField label="Name" value={name} onChangeText={setName} error={errors.name} maxLength={CLUB_NAME_MAX + 20} />
+            <SelectField
+              label="Category"
+              choices={CLUB_CATEGORY_OPTIONS}
+              value={category}
+              onChange={(value) => {
+                setCategory(value);
+                setErrors((current) => ({ ...current, category: undefined }));
+              }}
+              placeholder="Choose a category"
+              error={errors.category}
+            />
+            <TextField
+              label="Description"
+              value={description}
+              onChangeText={setDescription}
+              multiline
+              textAlignVertical="top"
+              style={styles.multiline}
+              error={errors.description}
+              placeholder="What the club does and who can join"
+            />
+            <TextField
+              label="Contact information (optional)"
+              value={contact}
+              onChangeText={setContact}
+              autoCapitalize="none"
+              error={errors.contact}
+              placeholder="e.g. club@itu.edu.tr"
+            />
+          </FormSection>
 
-          <View style={styles.file}>
-            <Text style={styles.label}>Proof</Text>
-            {proof ? (
-              <View style={styles.fileCard}>
-                <View style={styles.fileIcon}>
-                  <DecorativeIcon name="file-text" color={categoryColors.arts} />
+          <FormSection title="Proof">
+            <View style={styles.file}>
+              {proof ? (
+                <View style={styles.fileCard}>
+                  <View style={styles.fileIcon}>
+                    <DecorativeIcon name="file-text" color={categoryColors.arts} />
+                  </View>
+                  <View style={styles.fileText}>
+                    <Text style={styles.fileName} numberOfLines={2}>
+                      {proof.name}
+                    </Text>
+                    {proof.size ? <Text style={styles.fileSize}>{megabytes(proof.size)}</Text> : null}
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${proof.name}`}
+                    disabled={sending}
+                    onPress={() => setProof(null)}
+                    style={({ pressed }) => [styles.fileRemove, (pressed || sending) && styles.faded]}
+                  >
+                    <DecorativeIcon name="x" color={colors.muted} />
+                  </Pressable>
                 </View>
-                <View style={styles.fileText}>
-                  <Text style={styles.fileName} numberOfLines={2}>
-                    {proof.name}
-                  </Text>
-                  {proof.size ? <Text style={styles.fileSize}>{megabytes(proof.size)}</Text> : null}
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Remove ${proof.name}`}
-                  disabled={sending}
-                  onPress={() => setProof(null)}
-                  style={({ pressed }) => [styles.fileRemove, (pressed || sending) && styles.faded]}
-                >
-                  <DecorativeIcon name="x" color={colors.muted} />
-                </Pressable>
-              </View>
-            ) : (
-              <Button title="Add proof" variant="accent" icon="paperclip" onPress={() => void chooseProof()} />
-            )}
-            <Text style={styles.hint}>
-              PDF, JPEG or PNG, at most 10 MB: for example an approval document or a letter from your advisor.
-            </Text>
-            {progress !== null && proof ? <ProgressBar fraction={progress} label={proof.name} /> : null}
-            {errors.proof ? (
-              <Text style={styles.error} accessibilityLiveRegion="polite">
-                {errors.proof}
+              ) : (
+                <Button title="Add proof" variant="accent" icon="paperclip" onPress={() => void chooseProof()} />
+              )}
+              <Text style={styles.hint}>
+                PDF, JPEG or PNG, at most 10 MB: for example an approval document or a letter from your advisor.
               </Text>
-            ) : null}
-          </View>
+              {progress !== null && proof ? <ProgressBar fraction={progress} label={proof.name} /> : null}
+              {errors.proof ? (
+                <Text style={styles.error} accessibilityLiveRegion="polite">
+                  {errors.proof}
+                </Text>
+              ) : null}
+            </View>
+          </FormSection>
 
           <FeedbackText feedback={action.feedback} />
           <Button title="Send request" loading={action.busy === 'send'} onPress={() => void send()} />
@@ -211,11 +215,10 @@ export default function ClubRequestScreen({ onSent, onCancel, onSessionEnded }: 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.xs },
-  intro: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, marginBottom: spacing.sm },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
+  intro: { fontSize: fontSize.subtitle, lineHeight: 22, color: colors.muted, marginBottom: -spacing.sm },
   multiline: { minHeight: 120, paddingTop: 12 },
-  file: { gap: 6, marginBottom: spacing.md },
-  label: { fontSize: fontSize.label, fontWeight: fontWeight.medium, color: colors.text },
+  file: { gap: spacing.sm },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',

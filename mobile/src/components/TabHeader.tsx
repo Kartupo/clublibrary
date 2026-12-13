@@ -10,6 +10,9 @@ type Props = {
   // Drawn instead of the title text (the Home tab shows the logo); it names itself for screen readers
   titleNode?: ReactNode;
   subtitle?: string;
+  // For a club, whose name is written nowhere else on its page: the whole title, on more lines
+  // and a little smaller when it is long
+  wrapTitle?: boolean;
   // Round buttons at the right end, e.g. Discover's Filters or the Calendar's Today
   right?: ReactNode;
   // Sits across the lower edge of the band, half on it (Discover's Clubs / Events / Posts)
@@ -24,6 +27,9 @@ type Props = {
   backDisabled?: boolean;
 };
 
+// More letters than this do not fit on two lines beside the header's buttons
+const LONG_TITLE = 24;
+
 // The top of each tab: the deep-teal scene of the log-in screen as a band with rounded lower
 // corners, a large white title, and the tab's own actions as round terracotta buttons. It stays in
 // place while the page scrolls under it. The status bar turns light over it (tabs layout).
@@ -31,6 +37,7 @@ export default function TabHeader({
   title,
   titleNode,
   subtitle,
+  wrapTitle = false,
   right,
   bottom,
   onBack,
@@ -61,9 +68,9 @@ export default function TabHeader({
             <View style={styles.titles}>
               {titleNode ?? (
                 <Text
-                  style={[styles.title, onBack ? styles.titleCompact : null]}
+                  style={[styles.title, onBack ? styles.titleCompact : null, wrapTitle && title.length > LONG_TITLE ? styles.titleLong : null]}
                   accessibilityRole="header"
-                  numberOfLines={1}
+                  numberOfLines={wrapTitle ? 4 : 1}
                   maxFontSizeMultiplier={1.4}
                 >
                   {title}
@@ -98,42 +105,37 @@ type HeaderButtonProps = {
   // What a screen reader says
   label: string;
   onPress: () => void;
-  // One icon, or several side by side in a pill (Home's New post: plus and pencil)
-  icon?: FeatherIconName | FeatherIconName[];
-  // Visible text, e.g. "Today"
+  icon?: FeatherIconName;
+  // Visible text, e.g. "Today"; makes the button a pill
   title?: string;
   // A count on the button's corner (e.g. filters in use); 0 hides it
   badge?: number;
-  // For a button that opens a panel
-  expanded?: boolean;
   hint?: string;
 };
 
-// A round terracotta button with white symbols on the teal band, 48 px to touch (NFR-13). It
-// turns teal with a white ring while the panel it opens is open.
-export function HeaderButton({ label, onPress, icon, title, badge = 0, expanded, hint }: HeaderButtonProps) {
-  const icons = icon === undefined ? [] : Array.isArray(icon) ? icon : [icon];
+// A round terracotta button with white symbols on the teal band, 48 px to touch (NFR-13).
+export function HeaderButton({ label, onPress, icon, title, badge = 0, hint }: HeaderButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={hint}
-      accessibilityState={expanded === undefined ? undefined : { expanded }}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        title || icons.length > 1 ? styles.textButton : null,
-        expanded ? styles.buttonOpen : null,
+        title ? styles.textButton : null,
         pressed && styles.pressed,
       ]}
     >
-      {icons.map((name) => (
-        <DecorativeIcon key={name} name={name} size={20} color={colors.onPrimary} />
-      ))}
-      {title ? <Text style={styles.buttonText}>{title}</Text> : null}
+      {icon ? <DecorativeIcon name={icon} size={20} color={colors.onPrimary} /> : null}
+      {title ? (
+        <Text style={styles.buttonText} maxFontSizeMultiplier={1.4}>
+          {title}
+        </Text>
+      ) : null}
       {badge > 0 ? (
-        <View style={[styles.badge, expanded ? styles.badgeOpen : null]}>
-          <Text style={[styles.badgeText, expanded ? styles.badgeTextOpen : null]}>{badge}</Text>
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badge}</Text>
         </View>
       ) : null}
     </Pressable>
@@ -146,8 +148,8 @@ const styles = StyleSheet.create({
   band: {
     overflow: 'hidden',
     paddingBottom: spacing.lg,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: radii.large,
+    borderBottomRightRadius: radii.large,
     backgroundColor: scene.background,
   },
   // Room for the half of `bottom` that lies on the band
@@ -167,6 +169,7 @@ const styles = StyleSheet.create({
   titles: { flex: 1, gap: 2 },
   title: { fontSize: fontSize.display, fontWeight: fontWeight.heavy, letterSpacing: -0.6, color: scene.text },
   titleCompact: { fontSize: fontSize.headline, letterSpacing: -0.4 },
+  titleLong: { fontSize: fontSize.heading, letterSpacing: -0.2 },
   // A see-through circle: navigation, unlike the terracotta action buttons
   back: {
     width: 48,
@@ -192,7 +195,6 @@ const styles = StyleSheet.create({
     boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.18)',
   },
   textButton: { flexDirection: 'row', gap: 6, paddingHorizontal: 18 },
-  buttonOpen: { backgroundColor: colors.primary, boxShadow: '0px 0px 0px 2px rgba(255, 255, 255, 0.9)' },
   buttonText: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.onPrimary },
   badge: {
     position: 'absolute',
@@ -208,9 +210,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.accent,
   },
-  badgeOpen: { borderColor: colors.primary },
   badgeText: { fontSize: fontSize.caption, fontWeight: fontWeight.heavy, color: colors.text },
-  badgeTextOpen: { color: colors.primary },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.4 },
 });

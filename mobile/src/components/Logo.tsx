@@ -19,7 +19,8 @@ export function Logo({ size = 28, tone = 'light' }: { size?: number; tone?: 'lig
   return (
     <View style={styles.row} accessible accessibilityRole="header" accessibilityLabel="Clublibrary">
       <LogoMark size={size} />
-      <Text maxFontSizeMultiplier={1.3} style={[styles.word, dark && styles.wordDark, { fontSize: size * 0.72 }]}>
+      {/* Smaller rather than under the button beside it (Home's Post) on a small phone with large text */}
+      <Text maxFontSizeMultiplier={1.3} numberOfLines={1} adjustsFontSizeToFit style={[styles.word, dark && styles.wordDark, { fontSize: size * 0.72 }]}>
         Club<Text style={dark ? styles.libraryDark : styles.library}>library</Text>
       </Text>
     </View>
@@ -28,7 +29,7 @@ export function Logo({ size = 28, tone = 'light' }: { size?: number; tone?: 'lig
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  word: { color: colors.text, fontWeight: fontWeight.heavy, letterSpacing: -0.5 },
+  word: { flexShrink: 1, color: colors.text, fontWeight: fontWeight.heavy, letterSpacing: -0.5 },
   wordDark: { color: scene.logoWord },
   library: { color: colors.primary },
   libraryDark: { color: colors.sand },

@@ -2,10 +2,11 @@ import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputInstance } from 'react-native';
 
 import { foldTurkish } from '../api/discover';
+import { INTERESTS_MAX } from '../api/users';
 import { interestList } from '../display';
 import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import { tagColorAt } from './InterestChips';
-import { DecorativeIcon } from './ui';
+import { CharacterCount, DecorativeIcon } from './ui';
 
 // Common interests to add with one tap. The next ones move up as these are taken.
 export const INTEREST_SUGGESTIONS = [
@@ -125,14 +126,18 @@ export default function InterestsField({ interests, onChange, draft, onChangeDra
             disabled={disabled || !hasDraft}
             hitSlop={TAG_HIT_SLOP}
             onPress={addDraft}
-            style={({ pressed }) => [styles.add, !hasDraft && styles.addInactive, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.add, !hasDraft ? styles.addInactive : disabled && styles.faded, pressed && styles.pressed]}
           >
-            <DecorativeIcon name="plus" size={16} color={colors.primary} />
-            <Text style={styles.addText}>Add</Text>
+            <DecorativeIcon name="plus" size={16} color={hasDraft ? colors.primary : colors.text} />
+            <Text style={[styles.addText, !hasDraft && styles.addTextInactive]}>Add</Text>
           </Pressable>
         </View>
       </Pressable>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={styles.below}>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {/* They are saved as one text, so the commas between them count too */}
+        <CharacterCount length={withInterests(interests, draft).join(', ').length} max={INTERESTS_MAX} />
+      </View>
 
       {suggestions.length > 0 ? (
         <>
@@ -203,9 +208,14 @@ const styles = StyleSheet.create({
     borderColor: colors.successEdge,
     backgroundColor: colors.successWash,
   },
-  addInactive: { opacity: 0.6 },
+  // Nothing typed yet: sand with dark text, like every button that cannot be pressed
+  addInactive: { backgroundColor: colors.sand, borderColor: colors.sand },
   addText: { fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.primary },
-  error: { marginTop: 4, fontSize: fontSize.small, color: colors.error },
+  addTextInactive: { color: colors.text },
+  // While the profile is saving
+  faded: { opacity: 0.6 },
+  below: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, marginTop: 4 },
+  error: { flexShrink: 1, fontSize: fontSize.small, color: colors.error },
   suggestionsTitle: { marginTop: spacing.md, marginBottom: spacing.sm, fontSize: fontSize.small, color: colors.muted },
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: TAG_ROW_GAP },
   suggestion: {

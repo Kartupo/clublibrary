@@ -1,13 +1,14 @@
 import {
   clubInitials,
   eventDateBadge,
+  eventTimes,
   eventYear,
   formatEventSchedule,
   formatPostDate,
   initials,
   interestList,
   studyYearLabel,
-  yearOf,
+  weekKeys,
 } from '../src/display';
 
 // How profile data is shown on the profile card (FR-20, WBS-5.2)
@@ -82,21 +83,6 @@ describe('interestList', () => {
   });
 });
 
-describe('yearOf', () => {
-  it('reads the UTC year from an ISO timestamp so time zones never shift Jan 1', () => {
-    expect(yearOf('2026-01-01T00:00:00Z')).toBe(2026);
-    expect(yearOf('2024-10-15T10:00:00Z')).toBe(2024);
-  });
-
-  it('returns null for missing or invalid dates', () => {
-    expect(yearOf(null)).toBeNull();
-    expect(yearOf(undefined)).toBeNull();
-    expect(yearOf('')).toBeNull();
-    expect(yearOf('not-a-date')).toBeNull();
-  });
-});
-
-// Event times in the device's time zone (FR-56, docs/design/StyleGuide.md §2)
 describe('formatEventSchedule and eventDateBadge', () => {
   it('shows weekday, day, month and 24-hour time in the device time zone', () => {
     // The tests run as a device in Istanbul, UTC+3 (jest.global-setup.js)
@@ -324,5 +310,35 @@ describe('clubInitials', () => {
 
   it('falls back to the raw words when every word is generic', () => {
     expect(clubInitials('ITU Club')).toBe('IC');
+  });
+});
+
+describe('weekKeys', () => {
+  it.each([
+    ['2026-12-07', 'a Monday'],
+    ['2026-12-10', 'a Thursday'],
+    ['2026-12-13', 'a Sunday'],
+  ])('gives Monday to Sunday around %s (%s)', (key) => {
+    expect(weekKeys(key)).toEqual(['07', '08', '09', '10', '11', '12', '13'].map((day) => `2026-12-${day}`));
+  });
+
+  it('goes over the end of a month and a year', () => {
+    expect(weekKeys('2027-01-01')).toEqual([
+      '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
+    ]);
+  });
+});
+
+describe('eventTimes', () => {
+  const ZONE = 'Europe/Istanbul';
+
+  it('gives the start and the end of one day', () => {
+    expect(eventTimes('2026-12-15T15:00:00Z', '2026-12-15T17:00:00Z', ZONE)).toEqual({ start: '18:00', end: '20:00', until: null });
+  });
+
+  it('names the day of an end on another day, and leaves out an end that is not set', () => {
+    expect(eventTimes('2026-12-15T18:00:00Z', '2026-12-15T22:00:00Z', ZONE)).toEqual({ start: '21:00', end: null, until: 'Wed 16 Dec, 01:00' });
+    expect(eventTimes('2026-12-15T18:00:00Z', null, ZONE)).toEqual({ start: '21:00', end: null, until: null });
+    expect(eventTimes(null)).toBeNull();
   });
 });

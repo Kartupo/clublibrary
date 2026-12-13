@@ -1,12 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { dayKey, monthTitle, spokenDay } from '../display';
-import { colors, fontSize, fontWeight, iconSize, radii } from '../theme';
+import { dayKey, keyToDate, monthTitle, spokenDay, todayKey, weekKeys } from '../display';
+import { colors, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
 import { DecorativeIcon } from './ui';
 
 export type DayMark = { count: number; going: boolean };
 
-type Props = {
+type MonthProps = {
   year: number;
   // 0 = January
   month: number;
@@ -23,22 +23,17 @@ type Props = {
 
 const WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
-// A month grid, Monday first (wireframe M-10). Each day is a 48 px button read out in full.
-export default function MonthCalendar({ year, month, selectedKey, marks = {}, minKey, minMonth, onSelect, onChangeMonth }: Props) {
-  const first = new Date(year, month, 1);
-  // Monday = 0 ... Sunday = 6
-  const lead = (first.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const todayKey = dayKey(new Date());
-  const cells: (string | null)[] = [];
-  for (let i = 0; i < lead; i++) cells.push(null);
-  for (let day = 1; day <= daysInMonth; day++) cells.push(dayKey(new Date(year, month, day)));
-  while (cells.length % 7 !== 0) cells.push(null);
-  // One row per week, not one grid that wraps: seven widths of 1/7 can add up to a little more
-  // than the row on some screens, and Sunday then moved down and every date to another weekday
-  const weeks: (string | null)[][] = [];
-  for (let start = 0; start < cells.length; start += 7) weeks.push(cells.slice(start, start + 7));
-
+// The month grid of the Date field, Monday first. Each day is a 48 px button read out in full.
+export default function MonthCalendar({
+  year,
+  month,
+  selectedKey,
+  marks = {},
+  minKey,
+  minMonth,
+  onSelect,
+  onChangeMonth,
+}: MonthProps) {
   const atMin = minMonth ? year < minMonth.year || (year === minMonth.year && month <= minMonth.month) : false;
 
   function step(delta: number) {
@@ -48,75 +43,205 @@ export default function MonthCalendar({ year, month, selectedKey, marks = {}, mi
 
   return (
     <View style={styles.calendar}>
+      <Header title={monthTitle(year, month)} unit="month" atMin={atMin} onStep={step} />
+      <WeekdayLetters />
+      <Weeks weeks={monthWeeks(year, month)} selectedKey={selectedKey} marks={marks} minKey={minKey} onSelect={onSelect} />
+    </View>
+  );
+}
+
+type SwitchingProps = {
+  // The week or the month with this day is shown
+  selectedKey: string;
+  marks?: Record<string, DayMark>;
+  monthOpen: boolean;
+  onToggle: () => void;
+  // Already at the earliest week or month
+  atMin: boolean;
+  onSelect: (key: string) => void;
+  // One week, or one month while it is open, back (-1) or forward (1)
+  onStep: (delta: number) => void;
+};
+
+// The calendar tab's: only the week of the chosen day, which leaves the screen to its events, and
+// the whole month once its title is pressed (wireframe M-10). One component for both, so the
+// pressed button stays where it is for the keyboard and for screen readers.
+export function SwitchingCalendar({ selectedKey, marks = {}, monthOpen, onToggle, atMin, onSelect, onStep }: SwitchingProps) {
+  const day = keyToDate(selectedKey);
+  const [year, month] = [day.getFullYear(), day.getMonth()];
+  return (
+    <View style={styles.calendar}>
+      <Header
+        title={monthTitle(year, month)}
+        unit={monthOpen ? 'month' : 'week'}
+        atMin={atMin}
+        onStep={onStep}
+        toggle={{ open: monthOpen, onPress: onToggle }}
+      />
+      <WeekdayLetters />
+      <Weeks weeks={monthOpen ? monthWeeks(year, month) : [weekKeys(selectedKey)]} selectedKey={selectedKey} marks={marks} onSelect={onSelect} />
+    </View>
+  );
+}
+
+// The weeks of a month, Monday first; null before the 1st and after the last day. One row per
+// week, not one grid that wraps: seven widths of 1/7 can add up to a little more than the row on
+// some screens, and Sunday then moved down and every date to another weekday.
+function monthWeeks(year: number, month: number): (string | null)[][] {
+  const weeks: (string | null)[][] = [];
+  const last = dayKey(new Date(year, month + 1, 0));
+  for (let key = dayKey(new Date(year, month, 1)); key <= last; ) {
+    const week = weekKeys(key);
+    weeks.push(week.map((each) => (keyToDate(each).getMonth() === month ? each : null)));
+    const sunday = keyToDate(week[6]);
+    key = dayKey(new Date(sunday.getFullYear(), sunday.getMonth(), sunday.getDate() + 1));
+  }
+  return weeks;
+}
+
+type WeeksProps = {
+  weeks: (string | null)[][];
+  selectedKey: string | null;
+  marks: Record<string, DayMark>;
+  minKey?: string;
+  onSelect: (key: string) => void;
+};
+
+function Weeks({ weeks, ...row }: WeeksProps) {
+  return (
+    <View>
+      {weeks.map((week) => (
+        // Named by its Monday: the same row in the week and in the month
+        <WeekRow key={weekKeys(week.find((key) => key !== null) ?? '')[0]} week={week} {...row} />
+      ))}
+    </View>
+  );
+}
+
+function Header({
+  title,
+  unit,
+  atMin,
+  onStep,
+  toggle,
+}: {
+  title: string;
+  unit: 'month' | 'week';
+  atMin: boolean;
+  onStep: (delta: number) => void;
+  // On the calendar tab the title switches between one week and the whole month
+  toggle?: { open: boolean; onPress: () => void };
+}) {
+  const previous = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Previous ${unit}`}
+      disabled={atMin}
+      onPress={() => onStep(-1)}
+      style={({ pressed }) => [styles.arrow, atMin && styles.disabled, pressed && styles.pressed]}
+    >
+      <DecorativeIcon name="chevron-left" size={iconSize.md} color={colors.text} />
+    </Pressable>
+  );
+  const next = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Next ${unit}`}
+      onPress={() => onStep(1)}
+      style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
+    >
+      <DecorativeIcon name="chevron-right" size={iconSize.md} color={colors.text} />
+    </Pressable>
+  );
+
+  if (toggle) {
+    return (
       <View style={styles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Previous month"
-          disabled={atMin}
-          onPress={() => step(-1)}
-          style={({ pressed }) => [styles.arrow, atMin && styles.disabled, pressed && styles.pressed]}
+          accessibilityLabel={title}
+          accessibilityHint={toggle.open ? 'Shows one week' : 'Shows the whole month'}
+          accessibilityLiveRegion="polite"
+          aria-expanded={toggle.open}
+          onPress={toggle.onPress}
+          style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
         >
-          <DecorativeIcon name="chevron-left" size={iconSize.md} color={colors.text} />
+          <Text style={styles.title}>{title}</Text>
+          <DecorativeIcon name={toggle.open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.muted} />
         </Pressable>
-        <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
-          {monthTitle(year, month)}
+        <View style={styles.arrows}>
+          {previous}
+          {next}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.header}>
+      {previous}
+      <Text style={[styles.title, styles.titleCentred]} accessibilityRole="header" accessibilityLiveRegion="polite">
+        {title}
+      </Text>
+      {next}
+    </View>
+  );
+}
+
+function WeekdayLetters() {
+  return (
+    <View style={styles.row} aria-hidden>
+      {WEEKDAY_LETTERS.map((letter, index) => (
+        <Text key={index} style={styles.weekday}>
+          {letter}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Next month"
-          onPress={() => step(1)}
-          style={({ pressed }) => [styles.arrow, pressed && styles.pressed]}
-        >
-          <DecorativeIcon name="chevron-right" size={iconSize.md} color={colors.text} />
-        </Pressable>
-      </View>
+      ))}
+    </View>
+  );
+}
 
-      <View style={styles.row} aria-hidden>
-        {WEEKDAY_LETTERS.map((letter, index) => (
-          <Text key={index} style={styles.weekday}>
-            {letter}
-          </Text>
-        ))}
-      </View>
-
-      <View>
-        {weeks.map((week, weekIndex) => (
-          <View key={weekIndex} style={styles.row}>
-            {week.map((key, index) => {
-              if (!key) return <View key={`blank-${index}`} style={styles.cell} />;
-              const mark = marks[key];
-              const selected = key === selectedKey;
-              const disabled = minKey ? key < minKey : false;
-              const label = [
-                spokenDay(key),
-                key === todayKey ? 'today' : null,
-                mark ? `${mark.count} ${mark.count === 1 ? 'event' : 'events'}` : null,
-                mark?.going ? 'you are going' : null,
-              ]
-                .filter(Boolean)
-                .join(', ');
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected, disabled }}
-                  disabled={disabled}
-                  onPress={() => onSelect(key)}
-                  style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
-                >
-                  <View style={[styles.dayCircle, key === todayKey && styles.today, selected && styles.selected]}>
-                    <Text style={[styles.dayText, disabled && styles.dayDisabled, selected && styles.dayTextSelected]}>
-                      {Number(key.slice(8))}
-                    </Text>
-                  </View>
-                  {mark ? <View style={[styles.dot, mark.going && styles.dotGoing]} /> : <View style={styles.dotSpace} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        ))}
-      </View>
+// Seven days; null leaves a blank (before the 1st and after the last day of a month)
+function WeekRow({
+  week,
+  selectedKey,
+  marks,
+  minKey,
+  onSelect,
+}: Omit<WeeksProps, 'weeks'> & { week: (string | null)[] }) {
+  const today = todayKey();
+  return (
+    <View style={styles.row}>
+      {week.map((key, index) => {
+        if (!key) return <View key={`blank-${index}`} style={styles.cell} />;
+        const mark = marks[key];
+        const selected = key === selectedKey;
+        const disabled = minKey ? key < minKey : false;
+        const label = [
+          spokenDay(key),
+          key === today ? 'today' : null,
+          mark ? `${mark.count} ${mark.count === 1 ? 'event' : 'events'}` : null,
+          mark?.going ? 'you are going' : null,
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected, disabled }}
+            disabled={disabled}
+            onPress={() => onSelect(key)}
+            style={({ pressed }) => [styles.cell, pressed && styles.pressed]}
+          >
+            <View style={[styles.dayCircle, key === today && styles.today, selected && styles.selected]}>
+              <Text style={[styles.dayText, disabled && styles.dayDisabled, selected && styles.dayTextSelected]}>
+                {Number(key.slice(8))}
+              </Text>
+            </View>
+            {mark ? <View style={[styles.dot, mark.going && styles.dotGoing]} /> : <View style={styles.dotSpace} />}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -125,7 +250,11 @@ const styles = StyleSheet.create({
   calendar: { gap: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   arrow: { width: 48, height: 48, borderRadius: radii.control, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  arrows: { flexDirection: 'row' },
+  toggle: { flexShrink: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 4, paddingLeft: spacing.xs },
+  // Wraps with very large text, so the arrow to the next month stays on the screen
+  title: { flexShrink: 1, fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  titleCentred: { textAlign: 'center' },
   row: { flexDirection: 'row' },
   weekday: { flex: 1, textAlign: 'center', fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.muted },
   // An equal share of the row, like the weekday letters above

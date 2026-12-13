@@ -142,6 +142,12 @@ async function send() {
 }
 
 describe('ClubRequestScreen (M-17, FR-23, FR-24)', () => {
+  it('groups the fields into one card per topic', async () => {
+    await renderRequest();
+
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['New club or team', 'The club or team', 'Proof']);
+  });
+
   it('uploads the proof privately, then sends the request and leaves the form', async () => {
     const { onSent } = await renderRequest();
     expect(screen.getByRole('header', { name: 'New club or team' })).toBeOnTheScreen();

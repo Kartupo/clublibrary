@@ -88,7 +88,7 @@ export const EVENT_TYPE_OPTIONS: ReadonlyArray<FilterOption<EventType>> = [
 ];
 
 // The part of the Discover filters kept on the device between visits: the tab and the
-// dropdown choices. The typed search word is not kept.
+// choices of the sheet. The typed search word is not kept.
 export type SavedDiscoverFilters = Pick<DiscoverFilterState, 'tab' | 'category' | 'kind' | 'eventType'>;
 
 export function serializeDiscoverFilters(filters: DiscoverFilterState): string {
@@ -125,7 +125,7 @@ export function parseSavedDiscoverFilters(raw: string | null): SavedDiscoverFilt
   };
 }
 
-// How many dropdown choices narrow the current tab (the search word is not one of them)
+// How many choices of the sheet narrow the current tab (the search word is not one of them)
 export function countDropdownFilters(filters: DiscoverFilterState): number {
   let count = filters.category !== null ? 1 : 0;
   if (filters.tab === 'clubs' && filters.kind !== null) count += 1;

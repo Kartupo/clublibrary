@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
 import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import type { Choice } from './Badges';
@@ -13,6 +13,10 @@ type Props<T extends string> = {
   // Shown in the field while nothing is chosen, e.g. "Choose a type"
   placeholder?: string;
   error?: string;
+  // For a long list, such as the times of a day: the answer it opens at while nothing is chosen,
+  // and about how many answers are in view before it scrolls
+  openAt?: T;
+  rows?: number;
 };
 
 // One choice out of a list, as a dropdown: the field shows the chosen answer and a ▾, and
@@ -25,8 +29,20 @@ export default function SelectField<T extends string>({
   onChange,
   placeholder = 'Choose one',
   error,
+  openAt,
+  rows,
 }: Props<T>) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef<ScrollViewInstance>(null);
+  // Where the chosen answer (or `openAt`) is in the list, to open the list there
+  const startY = useRef(0);
+  const start = value ?? openAt;
+
+  // Two answers above it stay in view, so it is clear that the list goes on both ways
+  function scrollToStart() {
+    listRef.current?.scrollTo({ y: Math.max(0, startY.current - 2 * ROW_HEIGHT), animated: false });
+  }
+
   const chosen = choices.find((choice) => choice.value === value);
 
   return (
@@ -55,12 +71,30 @@ export default function SelectField<T extends string>({
               {label}
             </Text>
             {/* A long list (the years of study) scrolls on a small phone, with Cancel still in view */}
-            <ScrollView style={styles.options} role="radiogroup" aria-label={label} alwaysBounceVertical={false}>
+            <ScrollView
+              ref={listRef}
+              // Half an answer at the end shows that there are more
+              style={[styles.options, rows ? { maxHeight: (rows + 0.5) * ROW_HEIGHT } : null]}
+              role="radiogroup"
+              aria-label={label}
+              alwaysBounceVertical={false}
+              // The answers and the list report their place in no fixed order
+              // Only while open: iOS still draws the list as it fades away after a choice
+              onContentSizeChange={open ? scrollToStart : undefined}
+            >
               {choices.map((choice) => {
                 const selected = choice.value === value;
                 return (
                   <Pressable
                     key={choice.value}
+                    onLayout={
+                      open && choice.value === start
+                        ? (event) => {
+                            startY.current = event.nativeEvent.layout.y;
+                            scrollToStart();
+                          }
+                        : undefined
+                    }
                     role="radio"
                     aria-checked={selected}
                     accessibilityLabel={choice.label}
@@ -85,6 +119,9 @@ export default function SelectField<T extends string>({
     </View>
   );
 }
+
+// An answer is at least this tall (NFR-13)
+const ROW_HEIGHT = 48;
 
 const styles = StyleSheet.create({
   field: { marginBottom: 14, gap: 6 },
@@ -119,7 +156,7 @@ const styles = StyleSheet.create({
   title: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, marginBottom: spacing.xs },
   options: { flexGrow: 0, flexShrink: 1 },
   option: {
-    minHeight: 48,
+    minHeight: ROW_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,

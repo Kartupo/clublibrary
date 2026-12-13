@@ -84,8 +84,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   inputError: { borderColor: colors.error },
-  value: { fontSize: fontSize.body, color: colors.text },
-  placeholder: { fontSize: fontSize.body, color: colors.muted },
+  // Wraps inside the field when it is narrow: a date next year also names the year
+  value: { flexShrink: 1, fontSize: fontSize.body, color: colors.text },
+  placeholder: { flexShrink: 1, fontSize: fontSize.body, color: colors.muted },
   error: { color: colors.error, fontSize: fontSize.small },
   pressed: { opacity: 0.75 },
   backdrop: { flex: 1, justifyContent: 'center', padding: spacing.md, backgroundColor: 'rgba(15, 42, 40, 0.55)' },

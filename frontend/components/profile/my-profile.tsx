@@ -154,7 +154,7 @@ export function MyProfile() {
                   </span>
                   <div>
                     <Link href={`/clubs/${club.id}`} className="font-bold hover:underline">{club.name}</Link>
-                    <p className="text-[13.5px] text-muted-foreground">Membership request sent. The captain will decide.</p>
+                    <p className="text-[13.5px] text-muted-foreground">Membership request sent. The Captain or a Manager will decide.</p>
                   </div>
                 </li>
               ))}

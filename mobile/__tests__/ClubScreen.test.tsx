@@ -1,9 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import type { ReactElement } from 'react';
 import type { TestInstance } from 'test-renderer';
 
 import type { ClubDetail, ClubMember, ClubPageEvent, JoinRequest } from '../src/api/clubs';
 import type { MembershipRole } from '../src/api/discover';
 import type { Post } from '../src/api/posts';
+import { announcePostLiked } from '../src/postEvents';
 import ClubScreen, { type ClubTab } from '../src/screens/ClubScreen';
 
 // A club's page (M-14, FR-41): the actions the viewer's role allows (FR-40), its posts (FR-71),
@@ -171,6 +173,12 @@ async function renderClub(
   return callbacks;
 }
 
+// Opens the three dots in the header and presses one of its rows
+async function choose(action: string) {
+  await fireEvent.press(screen.getByRole('button', { name: 'Club options' }));
+  await fireEvent.press(screen.getByRole('button', { name: action }));
+}
+
 function confirmButton(name: string) {
   const buttons = screen.getAllByRole('button', { name });
   return buttons[buttons.length - 1];
@@ -186,20 +194,58 @@ describe('ClubScreen for a Student who is not a member (M-14, FR-41)', () => {
   it('shows who the club is, with Request to join and Follow only', async () => {
     const { onBack } = await renderClub('student');
 
-    expect(screen.getAllByRole('header', { name: 'ITU Robotics Team' })).toHaveLength(2);
-    expect(screen.getByText('Project team · Engineering · 4 members')).toBeOnTheScreen();
-    expect(screen.getByText('robotics@itu.edu.tr')).toBeOnTheScreen();
-    expect(screen.queryByText('Your role')).toBeNull();
+    // The name is said once, in the header, where it may take more lines
+    expect(screen.getByRole('header', { name: 'ITU Robotics Team' })).toHaveProp('numberOfLines', 4);
+    expect(screen.getAllByText('Project team · Engineering')).toHaveLength(2);
+    expect(screen.getByText('4 members')).toBeOnTheScreen();
+    expect(screen.queryByLabelText(/^Your role/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Follow ITU Robotics Team' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Club options' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New post' })).toBeNull();
     // Join requests are only loaded for the Captain and Managers
     await waitFor(() => expect(requests()).toEqual(['GET /clubs/2', POSTS_1]));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the whole description and the contact behind More', async () => {
+    await renderClub('student');
+    const description = screen.getByText('Autonomous mobile robots and international competitions.');
+    expect(description).toHaveProp('numberOfLines', 3);
+    expect(screen.queryByText('robotics@itu.edu.tr')).toBeNull();
+
+    const more = screen.getByRole('button', { name: 'More about the club' });
+    expect(more).toBeCollapsed();
+    await fireEvent.press(more);
+    expect(screen.getByText('robotics@itu.edu.tr')).toBeOnTheScreen();
+    expect(screen.getByText('Autonomous mobile robots and international competitions.').props.numberOfLines).toBeUndefined();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Less about the club' }));
+    expect(screen.queryByText('robotics@itu.edu.tr')).toBeNull();
+  });
+
+  it('offers More without a contact only when three lines cut the description', async () => {
+    await renderClub('student', { club: { contact_info: null } });
+    const [shown, full] = screen.getAllByText('Autonomous mobile robots and international competitions.', { includeHiddenElements: true });
+    const size = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
+
+    await fireEvent(shown, 'layout', size(44));
+    await fireEvent(full, 'layout', size(44));
+    expect(screen.queryByRole('button', { name: 'More about the club' })).toBeNull();
+
+    await fireEvent(shown, 'layout', size(66));
+    await fireEvent(full, 'layout', size(110));
+    expect(screen.getByRole('button', { name: 'More about the club' })).toBeOnTheScreen();
+  });
+
+  it('shows the contact at once when there is no description', async () => {
+    routes['GET /clubs/2'] = () => jsonResponse(200, { club: club('student', { description: null }) });
+    await render(<ClubScreen clubId={2} viewerId={ELIF.user_id} {...makeCallbacks()} />);
+
+    expect(await screen.findByText('robotics@itu.edu.tr')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'More about the club' })).toBeNull();
   });
 
   it('sends a join request and then says it was sent (FR-43)', async () => {
@@ -230,19 +276,24 @@ describe('ClubScreen for a Student who is not a member (M-14, FR-41)', () => {
     expect(screen.getByRole('button', { name: 'Request to join' })).toBeEnabled();
   });
 
-  it('follows and unfollows the club (FR-49)', async () => {
+  it('follows and unfollows the club, naming it for screen readers (FR-49, NFR-13)', async () => {
     routes['POST /clubs/2/follow'] = () => jsonResponse(201, { club_id: 2, is_following: true });
     routes['DELETE /clubs/2/follow'] = () => jsonResponse(200, { club_id: 2, is_following: false });
     await renderClub('student');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Follow' }));
+    const follow = screen.getByRole('button', { name: 'Follow ITU Robotics Team' });
+    expect(within(follow).getByText('Follow')).toBeOnTheScreen();
+    await fireEvent.press(follow);
     expect(
       await screen.findByText('You follow ITU Robotics Team. Its posts and public events now show in your feed and calendar.'),
     ).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Following' }));
+    const following = screen.getByRole('button', { name: 'Following ITU Robotics Team' });
+    expect(within(following).getByText('Following')).toBeOnTheScreen();
+    expect(following.props.accessibilityHint).toBe('Stops following the club');
+    await fireEvent.press(following);
     expect(await screen.findByText('You no longer follow ITU Robotics Team.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Follow' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Follow ITU Robotics Team' })).toBeOnTheScreen();
   });
 
   it('shows the teaser of a member-only event without its place, and it cannot be opened (FR-55)', async () => {
@@ -302,8 +353,9 @@ describe('ClubScreen for members (FR-40, FR-46)', () => {
       return jsonResponse(200, { message: 'You left the club.' });
     };
     await renderClub('member');
-    expect(screen.getByText('Your role')).toBeOnTheScreen();
+    expect(screen.getByLabelText('Your role: Member')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Club options' }));
     expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Leave club' }));
@@ -320,20 +372,33 @@ describe('ClubScreen for members (FR-40, FR-46)', () => {
     routes['POST /clubs/2/leave'] = () => jsonResponse(400, { error: 'You are not a member of this club.' });
     await renderClub('manager', { viewerId: MANAGER.user_id });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Leave club' }));
+    await choose('Leave club');
     await fireEvent.press(confirmButton('Leave club'));
 
+    // In the question itself, which is in view wherever the page is scrolled to
     expect(await screen.findByText('You are not a member of this club.')).toBeOnTheScreen();
-    expect(screen.queryByRole('header', { name: 'Leave ITU Robotics Team?' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Leave club' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Leave ITU Robotics Team?' })).toBeOnTheScreen();
+    expect(screen.getByLabelText('Your role: Manager', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  it('stays in the club when the Leave dialog is cancelled', async () => {
+    await renderClub('member');
+
+    await choose('Leave club');
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByRole('header', { name: 'Leave ITU Robotics Team?' })).toBeNull());
+    expect(screen.getByLabelText('Your role: Member')).toBeOnTheScreen();
+    expect(requests()).not.toContain('POST /clubs/2/leave');
   });
 
   it('gives the Captain Edit club, New post and New event, and explains how to leave', async () => {
     const callbacks = await renderClub('captain', { viewerId: CAPTAIN.user_id });
 
+    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Club options' }));
     expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
     expect(screen.getByText('To leave the club, hand over the Captain role to another member first.')).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Edit club' }));
     expect(callbacks.onEditClub).toHaveBeenCalledTimes(1);
@@ -356,11 +421,10 @@ describe('ClubScreen for members (FR-40, FR-46)', () => {
   it('shows a Platform Administrator the club without any member actions (FR-40)', async () => {
     await renderClub('admin');
 
-    expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Follow/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Request to join' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Leave club' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit club' })).toBeNull();
-    expect(screen.queryByText('Your role')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Club options' })).toBeNull();
+    expect(screen.queryByLabelText(/^Your role/)).toBeNull();
     expect(requests()).not.toContain('GET /clubs/2/membership-requests');
   });
 });
@@ -454,8 +518,25 @@ describe('ClubScreen members who keep their clubs private (T-05, FR-80)', () => 
 
     const members = panel('Members');
     expect(within(members).getByText(text)).toBeOnTheScreen();
-    // The total is the size of the club, not of the list
-    expect(within(members).getByRole('header', { name: `Members (${4 + hidden})` })).toBeOnTheScreen();
+    // The size of the club without the two listed above, not the length of the list
+    expect(within(members).getByRole('header', { name: `Members (${2 + hidden})` })).toBeOnTheScreen();
+  });
+
+  it('lists the Captain and Managers first, then the other members, each under its own title', async () => {
+    const { role: _role, ...noRole } = AYSE;
+    await renderClub('student', { initialTab: 'members', club: { members: [CAPTAIN, MANAGER, noRole, ELIF] } });
+
+    const inOrder = within(panel('Members'))
+      .getAllByText(/^(Captain and Managers|Members) \(|^(Mert Kaya|Zeynep Arslan|Ayşe Demir|Elif Yılmaz)/)
+      .map((text) => text.children.join(''));
+    // Someone who hides only the role is listed with the members
+    expect(inOrder).toEqual(['Captain and Managers (2)', 'Mert Kaya', 'Zeynep Arslan', 'Members (2)', 'Ayşe Demir', 'Elif Yılmaz (you)']);
+  });
+
+  it('names only the Captain, and no members, in a club of one', async () => {
+    await renderClub('student', { initialTab: 'members', club: { members: [CAPTAIN], member_count: 1 } });
+
+    expect(within(panel('Members')).getAllByRole('header').map((header) => header.props.children)).toEqual(['Captain']);
   });
 
   it.each([[0], [undefined]])('says nothing when nobody is hidden (%s)', async (hidden) => {
@@ -495,6 +576,9 @@ describe('ClubScreen join requests and member list for the Captain and Managers 
     routes['POST /clubs/2/membership-requests/61/approve'] = () => jsonResponse(200, { message: 'Approved.' });
     await renderClub('captain', { viewerId: CAPTAIN.user_id });
 
+    // The number on the pill is seen from every tab
+    expect(within(screen.getByRole('tab', { name: 'Members (4) · 1 waiting' })).getByText('1')).toBeOnTheScreen();
+    expect(within(screen.getByRole('tab', { name: 'Events (2)' })).getByText('2')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('tab', { name: 'Members (4) · 1 waiting' }));
     const members = panel('Members');
     expect(within(members).getByRole('header', { name: 'Join requests (1)' })).toBeOnTheScreen();
@@ -506,6 +590,13 @@ describe('ClubScreen join requests and member list for the Captain and Managers 
     expect(await screen.findByText('Can Öztürk is now a member.')).toBeOnTheScreen();
     await waitFor(() => expect(requests().filter((key) => key === 'GET /clubs/2')).toHaveLength(2));
     expect(requests()).toContain('POST /clubs/2/membership-requests/61/approve');
+  });
+
+  it('opens the profile of someone who wants to join, to decide about them', async () => {
+    const { onOpenUser } = await renderClub('manager', { viewerId: MANAGER.user_id, initialTab: 'members' });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Can Öztürk, Physics, 1st year' }));
+    expect(onOpenUser).toHaveBeenCalledWith(JOIN_REQUEST.user.id);
   });
 
   it('rejects a request and takes it off the list', async () => {
@@ -576,6 +667,67 @@ describe('ClubScreen loading and errors', () => {
     expect(requests()).toEqual(['GET /clubs/2']);
   });
 
+  it('shows a placeholder while the club loads', async () => {
+    let release!: (response: Response) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+    );
+    await render(<ClubScreen clubId={2} viewerId={7} {...makeCallbacks()} />);
+    expect(screen.getByLabelText('Loading the club')).toBeBusy();
+
+    await act(async () => release(jsonResponse(200, { club: club('student') })));
+    expect(await screen.findByRole('button', { name: 'Request to join' })).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading the club')).toBeNull();
+  });
+
+  it('offers Try again when the club cannot be loaded, which loads it', async () => {
+    routes['GET /clubs/2'] = () => jsonResponse(500, { error: 'The server is busy.' });
+    await render(<ClubScreen clubId={2} viewerId={7} {...makeCallbacks()} />);
+    expect(await screen.findByText('The server is busy.')).toBeOnTheScreen();
+
+    routes['GET /clubs/2'] = () => jsonResponse(200, { club: club('student') });
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('button', { name: 'Request to join' })).toBeOnTheScreen();
+    expect(screen.queryByText('The server is busy.')).toBeNull();
+  });
+
+  // The gesture itself is native; the test calls what it starts
+  async function pullToRefresh() {
+    const [list] = screen.container.queryAll((node) => node.type === 'RCTScrollView');
+    const refreshControl = list.props.refreshControl as ReactElement<{ onRefresh: () => Promise<void> }>;
+    await act(async () => refreshControl.props.onRefresh());
+  }
+
+  it('loads the club and its posts again when the page is pulled down', async () => {
+    await renderClub('student');
+    await screen.findByText('Rover passed its outdoor test!');
+
+    routes['GET /clubs/2'] = () => jsonResponse(200, { club: club('student', { member_count: 5 }) });
+    routes[POSTS_1] = () => jsonResponse(200, postsPage(1, [makePost(71, 'Our new sponsor')]));
+    await pullToRefresh();
+
+    expect(await screen.findByText('Our new sponsor')).toBeOnTheScreen();
+    expect(screen.getByRole('tab', { name: 'Members (5)' })).toBeOnTheScreen();
+    expect(screen.queryByText('Rover passed its outdoor test!')).toBeNull();
+  });
+
+  it('keeps the club on the screen and says why when pulling down fails', async () => {
+    await renderClub('student');
+    await screen.findByText('Rover passed its outdoor test!');
+
+    routes['GET /clubs/2'] = () => jsonResponse(500, { error: 'The server is busy.' });
+    await pullToRefresh();
+
+    expect(await screen.findByText('The server is busy.')).toBeOnTheScreen();
+    expect(screen.getByText('Autonomous mobile robots and international competitions.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Request to join' })).toBeOnTheScreen();
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+  });
+
   it('shows a failed posts page with Try again, which loads it again', async () => {
     routes[POSTS_1] = () => jsonResponse(500, { error: 'Posts are not available right now.' });
     await renderClub('member');
@@ -604,6 +756,33 @@ describe('ClubScreen loading and errors', () => {
     await waitFor(() => expect(screen.queryByText('Posts are not available right now.')).toBeNull());
     expect(requests().filter((key) => key === POSTS_1)).toHaveLength(3);
     expect(requests().some((key) => key.includes('?page=2'))).toBe(false);
+  });
+
+  it('keeps a like when the Posts tab is closed and opened again (FR-68)', async () => {
+    routes['POST /posts/70/like'] = () => jsonResponse(201, { post_id: 70, liked: true, like_count: 3 });
+    await renderClub('member');
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Like post by ITU Robotics Team. 2 likes' }));
+    const liked = await screen.findByRole('button', { name: 'Unlike post by ITU Robotics Team. 3 likes' });
+    await waitFor(() => expect(liked).not.toBeBusy());
+    await fireEvent.press(screen.getByRole('tab', { name: /^Members/ }));
+    await fireEvent.press(screen.getByRole('tab', { name: 'Posts' }));
+
+    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team. 3 likes' })).toBeSelected();
+    // Kept in the list, not loaded again
+    expect(requests().filter((key) => key === POSTS_1)).toHaveLength(1);
+  });
+
+  it("shows a like given on the post's own page (FR-68)", async () => {
+    await renderClub('member');
+    await screen.findByRole('button', { name: 'Like post by ITU Robotics Team. 2 likes' });
+
+    await act(async () => announcePostLiked(POST.id, true, 3));
+    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team. 3 likes' })).toBeSelected();
+
+    // Another post's like changes nothing here
+    await act(async () => announcePostLiked(999, false, 0));
+    expect(screen.getByRole('button', { name: 'Unlike post by ITU Robotics Team. 3 likes' })).toBeSelected();
   });
 
   it('loads the posts only when the Posts tab is shown', async () => {
