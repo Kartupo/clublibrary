@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import InterestsField, { INTEREST_SUGGESTIONS, withInterests } from '../src/components/InterestsField';
-import { tagColors } from '../src/theme';
+import { colors, tagColors } from '../src/theme';
 
 // InterestsField: interests as tags inside one field, with suggestions to tap (M-20, FR-21)
 
@@ -42,13 +42,25 @@ describe('InterestsField', () => {
   it('adds what was typed with Add, which waits until something is typed', async () => {
     const onChange = jest.fn();
     await render(<Field initial={['AI']} onChange={onChange} />);
+    // Sand, like every button that cannot be pressed
     expect(screen.getByRole('button', { name: 'Add interest' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add interest' })).toHaveStyle({ backgroundColor: colors.sand });
 
     await fireEvent.changeText(input(), ' Rocketry ');
+    expect(screen.getByRole('button', { name: 'Add interest' })).toHaveStyle({ backgroundColor: colors.successWash });
     await fireEvent.press(screen.getByRole('button', { name: 'Add interest' }));
 
     expect(onChange).toHaveBeenLastCalledWith(['AI', 'Rocketry']);
     expect(input()).toHaveDisplayValue('');
+  });
+
+  it('counts the one text they are saved as, with what is being typed', async () => {
+    await render(<Field initial={['AI', 'chess']} />);
+    // "AI, chess"
+    expect(screen.getByText('9/500')).toBeOnTheScreen();
+
+    await fireEvent.changeText(input(), 'film');
+    expect(screen.getByText('15/500')).toBeOnTheScreen();
   });
 
   it('adds with the Done key, and with a comma while typing goes on', async () => {

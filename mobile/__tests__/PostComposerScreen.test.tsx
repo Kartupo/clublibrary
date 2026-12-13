@@ -223,6 +223,13 @@ function confirmButton(name: string) {
 const signRequests = () => requests().filter((key) => key === 'POST /uploads/sign');
 
 describe('PostComposerScreen: new post (M-08, FR-63)', () => {
+  it('groups the text and the files into two cards, and counts the files beside the title', async () => {
+    await renderCreate();
+
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['New post', 'The post', 'Photos and videos']);
+    expect(screen.getByText('0/10')).toBeOnTheScreen();
+  });
+
   it('posts as the only club the user manages, and publishes text', async () => {
     const { onSaved } = await renderCreate();
 

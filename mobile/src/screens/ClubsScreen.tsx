@@ -1,17 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { fetchMyClubs, type ClubCard, type MyClubs } from '../api/users';
-import { Badge, RoleBadge } from '../components/Badges';
-import { ClubBadge } from '../components/ClubBadge';
+import { fetchMyClubs, type MyClubs } from '../api/users';
+import ClubRow from '../components/ClubRow';
 import { EmptyState, StateView } from '../components/Feedback';
 import { FadeIn } from '../components/Motion';
 import { Bone, RowSkeleton } from '../components/Skeleton';
 import TabHeader, { HeaderButton, TabPage } from '../components/TabHeader';
-import { DecorativeIcon } from '../components/ui';
-import { CATEGORY, KIND } from '../display';
 import { useRemoteData } from '../hooks/useRemoteData';
-import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
 
 type Props = {
   onSessionEnded: (message: string) => void;
@@ -119,12 +116,7 @@ export default function ClubsScreen({
         {clubs && clubs.memberships.length > 0 ? (
           <Section title="Joined">
             {clubs.memberships.map(({ club, role }) => (
-              <ClubRow
-                key={club.id}
-                club={club}
-                onPress={() => onOpenClub(club.id)}
-                trailing={<RoleBadge role={role} />}
-              />
+              <ClubRow key={club.id} club={club} role={role} onPress={() => onOpenClub(club.id)} />
             ))}
           </Section>
         ) : null}
@@ -140,13 +132,7 @@ export default function ClubsScreen({
         {clubs && clubs.pending_requests.length > 0 ? (
           <Section title="Waiting for approval">
             {clubs.pending_requests.map(({ request_id, club }) => (
-              <ClubRow
-                key={request_id}
-                club={club}
-                onPress={() => onOpenClub(club.id)}
-                trailing={<Badge label="Pending" tone="accent" />}
-                note="Membership request sent. The Captain or a Manager will decide."
-              />
+              <ClubRow key={request_id} club={club} pending onPress={() => onOpenClub(club.id)} />
             ))}
           </Section>
         ) : null}
@@ -167,40 +153,6 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function ClubRow({
-  club,
-  onPress,
-  trailing,
-  note,
-}: {
-  club: ClubCard;
-  onPress: () => void;
-  trailing?: React.ReactNode;
-  note?: string;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Opens the club page"
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <ClubBadge club={club} size={44} />
-      <View style={styles.rowText}>
-        <Text style={styles.clubName} numberOfLines={1}>
-          {club.name}
-        </Text>
-        <Text style={styles.meta} numberOfLines={1}>
-          {KIND[club.kind]} · {CATEGORY[club.category]?.label ?? club.category}
-        </Text>
-        {note ? <Text style={styles.meta}>{note}</Text> : null}
-      </View>
-      {trailing}
-      <DecorativeIcon name="chevron-right" color={colors.muted} />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
@@ -215,20 +167,4 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   list: { gap: spacing.sm },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    minHeight: 64,
-    padding: 12,
-    borderRadius: radii.row,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-    backgroundColor: colors.surface,
-  },
-  rowText: { flex: 1, gap: 2 },
-  clubName: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
-  meta: { fontSize: fontSize.label, color: colors.muted },
-  // Pressed rows turn the page colour, where grey text still reaches 4.5:1 (NFR-13); on wash it fell to 4.2:1
-  pressed: { backgroundColor: colors.background },
 });

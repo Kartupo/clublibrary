@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { EventType } from '../api/discover';
-import { eventDateBadge, EVENT_TYPE, formatEventSchedule } from '../display';
+import { eventDateBadge, eventTimes, EVENT_TYPE, formatEventSchedule } from '../display';
 import { colors, fontSize, fontWeight, radii, spacing } from '../theme';
 import { Badge } from './Badges';
 import { usePressScale } from './Motion';
@@ -33,6 +33,9 @@ type Props = {
   // A past event on the club page: page-colour fill and grey title instead of fading the
   // row, so the text keeps its contrast (NFR-13); the date carries the year
   ended?: boolean;
+  // In a list with the day as its title (the calendar): the box shows the time, and the date is
+  // not said again
+  underDay?: boolean;
 };
 
 // One upcoming event: date badge, title, type, time and place. A member-only event seen by
@@ -40,19 +43,36 @@ type Props = {
 // Memoised, so a long calendar does not redraw every row when one thing on the screen changes.
 export default memo(EventRow);
 
-function EventRow({ event, clubName, going, onPress, viewerCanJoin = true, ended = false }: Props) {
+function EventRow({ event, clubName, going, onPress, viewerCanJoin = true, ended = false, underDay = false }: Props) {
   const badge = eventDateBadge(event.starts_at);
   const schedule = formatEventSchedule(event.starts_at, event.is_teaser ? null : event.ends_at, undefined, ended);
+  const times = underDay ? eventTimes(event.starts_at, event.is_teaser ? null : event.ends_at) : null;
+  // Under its day, only an end on another day is left to say
+  const when = times ? times.until && `until ${times.until}` : schedule;
   const membersOnly = event.visibility === 'members';
   const teaser = Boolean(event.is_teaser);
   const press = usePressScale();
 
   const content = (
     <>
-      <View style={[styles.date, going && styles.dateGoing]} aria-hidden>
-        <Text style={[styles.day, going && styles.dateGoingText]}>{badge?.day ?? '–'}</Text>
-        <Text style={[styles.month, going && styles.dateGoingText]}>{badge?.month ?? ''}</Text>
-      </View>
+      {times ? (
+        // Read out, unlike the date below: the time is written nowhere else
+        <View style={[styles.date, styles.times, going && styles.dateGoing]}>
+          <Text style={[styles.start, going && styles.dateGoingText]} maxFontSizeMultiplier={1.4}>
+            {times.start}
+          </Text>
+          {times.end ? (
+            <Text style={[styles.end, going && styles.dateGoingText]} maxFontSizeMultiplier={1.4} accessibilityLabel={`until ${times.end}`}>
+              –{times.end}
+            </Text>
+          ) : null}
+        </View>
+      ) : (
+        <View style={[styles.date, going && styles.dateGoing]} aria-hidden>
+          <Text style={[styles.day, going && styles.dateGoingText]}>{badge?.day ?? '–'}</Text>
+          <Text style={[styles.month, going && styles.dateGoingText]}>{badge?.month ?? ''}</Text>
+        </View>
+      )}
       <View style={styles.body}>
         <Text style={[styles.title, ended && styles.endedTitle]} numberOfLines={2}>
           {event.title}
@@ -64,7 +84,7 @@ function EventRow({ event, clubName, going, onPress, viewerCanJoin = true, ended
         ) : null}
         <Text style={styles.meta}>
           {EVENT_TYPE[event.event_type] ?? event.event_type}
-          {schedule ? ` · ${schedule}` : ''}
+          {when ? ` · ${when}` : ''}
         </Text>
         {!teaser && event.location ? (
           <View style={styles.place}>
@@ -125,12 +145,16 @@ const styles = StyleSheet.create({
   // Pressed rows turn the page colour, where grey text still reaches 4.5:1 (NFR-13); on wash it fell to 4.2:1
   pressed: { backgroundColor: colors.background },
   date: {
-    width: 52,
+    minWidth: 52,
     paddingVertical: 6,
     borderRadius: radii.control,
     alignItems: 'center',
     backgroundColor: colors.wash,
   },
+  // Grows with large text, all rows alike: every time has five characters
+  times: { paddingVertical: 8, paddingHorizontal: 5 },
+  start: { fontSize: fontSize.subtitle, fontWeight: fontWeight.heavy, color: colors.text },
+  end: { fontSize: fontSize.caption, fontWeight: fontWeight.bold, color: colors.text },
   dateGoing: { backgroundColor: colors.accent },
   dateGoingText: { color: colors.onPrimary },
   day: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },

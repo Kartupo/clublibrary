@@ -136,8 +136,8 @@ describe('UserProfileScreen clubs (T-05, FR-80)', () => {
   const CLUBS_ONLY: PublicUser = { ...STUDENT, clubs: [AI_CLUB, ROBOTICS, TENNIS], clubs_hidden: false };
   const HIDDEN: PublicUser = { ...STUDENT, clubs: null, clubs_hidden: true };
 
-  const PRIVATE = 'This user keeps their clubs private.';
-  const NO_CLUBS = 'Not a member of any club yet.';
+  const PRIVATE = 'This user keeps their clubs private';
+  const NO_CLUBS = 'Not a member of any club yet';
   const ROLE_LABELS = ['Captain', 'Manager', 'Member'];
 
   // Opens clubs like the app's route does, unless onOpenClub is null
@@ -152,15 +152,15 @@ describe('UserProfileScreen clubs (T-05, FR-80)', () => {
     await showProfile(WITH_ROLES);
 
     expect(screen.getByRole('header', { name: 'Clubs' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'İTÜ Yapay Zeka Kulübü, Captain' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'ITU Robotics Team, Manager' })).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'ITU Tennis Club, Member' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'İTÜ Yapay Zeka Kulübü, Club, Technology, Captain' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'ITU Robotics Team, Project team, Engineering, Manager' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'ITU Tennis Club, Club, Sports, Member' })).toBeOnTheScreen();
     for (const label of ROLE_LABELS) {
       expect(screen.getByText(label)).toBeOnTheScreen();
     }
-    expect(screen.getByText('Club, Technology')).toBeOnTheScreen();
-    expect(screen.getByText('Project team, Engineering')).toBeOnTheScreen();
-    expect(screen.getByText('Club, Sports')).toBeOnTheScreen();
+    expect(screen.getByText('Club · Technology')).toBeOnTheScreen();
+    expect(screen.getByText('Project team · Engineering')).toBeOnTheScreen();
+    expect(screen.getByText('Club · Sports')).toBeOnTheScreen();
     expect(screen.queryByText(PRIVATE)).toBeNull();
     expect(screen.queryByText(NO_CLUBS)).toBeNull();
   });
@@ -168,10 +168,14 @@ describe('UserProfileScreen clubs (T-05, FR-80)', () => {
   it('shows the clubs with no role chip at all when the owner shows clubs only', async () => {
     await showProfile(CLUBS_ONLY);
 
-    for (const name of ['İTÜ Yapay Zeka Kulübü', 'ITU Robotics Team', 'ITU Tennis Club']) {
+    for (const [name, kind] of [
+      ['İTÜ Yapay Zeka Kulübü', 'Club, Technology'],
+      ['ITU Robotics Team', 'Project team, Engineering'],
+      ['ITU Tennis Club', 'Club, Sports'],
+    ]) {
       expect(screen.getByText(name)).toBeOnTheScreen();
-      // The card is read out by the club name alone, with no role after it
-      expect(screen.getByRole('button', { name })).toBeOnTheScreen();
+      // Read out with no role after it
+      expect(screen.getByRole('button', { name: `${name}, ${kind}` })).toBeOnTheScreen();
     }
     for (const label of ROLE_LABELS) {
       expect(screen.queryByText(label, { includeHiddenElements: true })).toBeNull();
@@ -212,8 +216,8 @@ describe('UserProfileScreen clubs (T-05, FR-80)', () => {
   });
 
   it.each<[string, PublicUser, string, number]>([
-    ['clubs and roles', WITH_ROLES, 'ITU Robotics Team, Manager', 2],
-    ['clubs only', CLUBS_ONLY, 'ITU Tennis Club', 3],
+    ['clubs and roles', WITH_ROLES, 'ITU Robotics Team, Project team, Engineering, Manager', 2],
+    ['clubs only', CLUBS_ONLY, 'ITU Tennis Club, Club, Sports', 3],
   ])('opens the pressed club by its id when the owner shows %s', async (_case, user, cardName, clubId) => {
     const onOpenClub = jest.fn();
     await showProfile(user, onOpenClub);

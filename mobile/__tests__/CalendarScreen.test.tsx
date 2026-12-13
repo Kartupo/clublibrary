@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
+import { AccessibilityInfo, AppState, ScrollView, type AppStateStatus } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
 import type { CalendarEvent } from '../src/api/events';
@@ -102,6 +103,9 @@ async function renderCalendar(callbacks = makeCallbacks()) {
   return { ...callbacks, view };
 }
 
+// The calendar opens with one week; its title opens the whole month
+const openMonth = (title = 'December 2026') => fireEvent.press(screen.getByRole('button', { name: title }));
+
 // The part of the page under a section header ("Coming up", or the chosen day)
 function section(header: string): TestInstance {
   const parent = screen.getByRole('header', { name: header }).parent;
@@ -112,9 +116,9 @@ function section(header: string): TestInstance {
 describe('CalendarScreen (M-10)', () => {
   it('marks the days that have events from GET /calendar, in the device time zone (FR-56, FR-60)', async () => {
     await renderCalendar();
-
     expect(requests()).toEqual(['GET /calendar']);
-    expect(screen.getByRole('header', { name: 'December 2026' })).toBeOnTheScreen();
+    await openMonth();
+
     expect(screen.getByRole('button', { name: 'Thursday 10 December 2026, today, 1 event' })).toBeSelected();
     // The late event falls on Saturday in Istanbul, not on Friday as in UTC
     expect(screen.getByRole('button', { name: 'Saturday 12 December 2026, 1 event' })).toBeOnTheScreen();
@@ -124,6 +128,7 @@ describe('CalendarScreen (M-10)', () => {
 
   it('says which days the user is going to something (FR-61)', async () => {
     await renderCalendar();
+    await openMonth();
 
     expect(screen.getByRole('button', { name: 'Tuesday 15 December 2026, 2 events, you are going' })).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: /^Saturday 12 December 2026.*you are going/ })).toBeNull();
@@ -153,8 +158,24 @@ describe('CalendarScreen (M-10)', () => {
     expect(within(comingUp).queryByText('Chess night')).toBeNull();
   });
 
+  it('shows six days with events, and six more with "Show more days"', async () => {
+    const days = Array.from({ length: 8 }, (_, index) =>
+      makeEvent({ id: 100 + index, title: `Evening ${index + 1}`, starts_at: `2026-12-${12 + index}T15:00:00Z` }),
+    );
+    calendarAnswer = () => jsonResponse(200, { events: [TODAY_EVENT, ...days] });
+    await renderCalendar();
+    expect(screen.getByText('Evening 6')).toBeOnTheScreen();
+    expect(screen.queryByText('Evening 7')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show more days' }));
+    expect(screen.getByText('Evening 8')).toBeOnTheScreen();
+    // Nothing is left to show
+    expect(screen.queryByRole('button', { name: 'Show more days' })).toBeNull();
+  });
+
   it('shows the events of a chosen day, and Coming up only lists the days after it', async () => {
     await renderCalendar();
+    await openMonth();
 
     await fireEvent.press(screen.getByRole('button', { name: /^Tuesday 15 December 2026/ }));
 
@@ -179,6 +200,7 @@ describe('CalendarScreen (M-10)', () => {
 
   it('hides Coming up when no later day has events', async () => {
     await renderCalendar();
+    await openMonth();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Tuesday 5 January 2027, 1 event' }));
@@ -199,20 +221,100 @@ describe('CalendarScreen (M-10)', () => {
 
   it('disables Previous month in the current month: the calendar only holds upcoming events (FR-60)', async () => {
     await renderCalendar();
+    await openMonth();
 
     const previous = screen.getByRole('button', { name: 'Previous month' });
     expect(previous).toBeDisabled();
     await fireEvent.press(previous);
-    expect(screen.getByRole('header', { name: 'December 2026' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
-    expect(screen.getByRole('header', { name: 'January 2027' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'January 2027' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Tuesday 5 January 2027, 1 event' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeEnabled();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Previous month' }));
-    expect(screen.getByRole('header', { name: 'December 2026' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+  });
+
+  it('opens with the week of today, and steps a week at a time', async () => {
+    await renderCalendar();
+    const days = () => screen.getAllByRole('button', { name: /day \d+ \w+ 20\d\d/ }).map((day) => String(day.props.accessibilityLabel));
+
+    // Monday to Sunday
+    expect(days()).toHaveLength(7);
+    expect(days()[0]).toBe('Monday 7 December 2026');
+    expect(days()[6]).toBe('Sunday 13 December 2026');
+    // Earlier weeks are always empty (FR-60)
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+
+    // Another week shows its Monday, with what comes after it
+    await fireEvent.press(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByRole('button', { name: 'Monday 14 December 2026' })).toBeSelected();
+    expect(within(section('Mon 14 Dec')).getByText('No events on this day.')).toBeOnTheScreen();
+    expect(within(section('Coming up')).getByText('ROS 2 Workshop')).toBeOnTheScreen();
+
+    // A week over the end of the year
+    await fireEvent.press(screen.getByRole('button', { name: 'Next week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Next week' }));
+    expect(days()[0]).toBe('Monday 28 December 2026');
+    expect(days()[6]).toBe('Sunday 3 January 2027');
+
+    // Back in this week, today is chosen again
+    for (let week = 0; week < 3; week += 1) await fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
+    expect(screen.getByRole('button', { name: /^Thursday 10 December 2026, today/ })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
+  });
+
+  it('opens the whole month from its title, and goes back to the week of the day chosen there', async () => {
+    await renderCalendar();
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeCollapsed();
+    expect(screen.queryByText('You are going', { includeHiddenElements: true })).toBeNull();
+
+    await openMonth();
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeExpanded();
+    expect(screen.getByText('You are going', { includeHiddenElements: true })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: /^Tuesday 15 December 2026/ }));
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeCollapsed();
+    expect(screen.getByRole('button', { name: /^Tuesday 15 December 2026/ })).toBeSelected();
+    expect(screen.queryByRole('button', { name: /^Thursday 10 December 2026/ })).toBeNull();
+
+    // The title closes it too, without choosing a day
+    await openMonth();
+    await openMonth();
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeOnTheScreen();
+  });
+
+  it('says the time of an event in its box, and its day only in the title', async () => {
+    await renderCalendar();
+
+    const workshop = within(screen.getByRole('button', { name: /ROS 2 Workshop/ }));
+    expect(workshop.getByText('18:00')).toBeOnTheScreen();
+    expect(workshop.getByText('–20:00')).toBeOnTheScreen();
+    expect(workshop.getByText('Workshop')).toBeOnTheScreen();
+    expect(workshop.queryByText(/Dec/)).toBeNull();
+    expect(screen.getAllByText('Tue 15 Dec')).toHaveLength(1);
+  });
+
+  it('moves the list of the day with the month: its first day, and today again in this month', async () => {
+    await renderCalendar();
+    await openMonth();
+    expect(screen.getByRole('header', { name: 'Today, Thu 10 Dec' })).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+    expect(screen.queryByRole('header', { name: 'Today, Thu 10 Dec' })).toBeNull();
+    expect(screen.queryByText('Chess night')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Friday 1 January 2027' })).toBeSelected();
+    expect(within(section('Fri 1 Jan 2027')).getByText('No events on this day.')).toBeOnTheScreen();
+    // The month's events follow, without those of December
+    expect(within(section('Coming up')).getByText('New year social')).toBeOnTheScreen();
+    expect(screen.queryByText('ROS 2 Workshop')).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous month' }));
+    expect(screen.getByRole('header', { name: 'Today, Thu 10 Dec' })).toBeOnTheScreen();
+    expect(screen.getByText('Chess night')).toBeOnTheScreen();
   });
 
   it('starts on the month of the device time zone, which can already be the next one in UTC terms (FR-56)', async () => {
@@ -222,8 +324,8 @@ describe('CalendarScreen (M-10)', () => {
     await render(calendar(makeCallbacks()));
     await screen.findByText('New year social');
 
-    expect(screen.getByRole('header', { name: 'January 2027' })).toBeOnTheScreen();
     expect(screen.getByRole('header', { name: 'Today, Fri 1 Jan' })).toBeOnTheScreen();
+    await openMonth('January 2027');
     // December is over on this device, so it cannot be reached
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled();
   });
@@ -284,22 +386,37 @@ describe('CalendarScreen (M-10)', () => {
 });
 
 describe('CalendarScreen Today button', () => {
-  it('goes back to this month and today each time Today is tapped in the header', async () => {
+  it('goes back to today each time Today is tapped in the header', async () => {
     const callbacks = makeCallbacks();
     const view = await render(<CalendarScreen {...callbacks} todayRequest={0} />);
     await screen.findByText('Chess night');
 
+    await openMonth();
     await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Tuesday 5 January 2027, 1 event' }));
-    expect(screen.getByRole('button', { name: 'Previous month' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeEnabled();
 
     await view.rerender(<CalendarScreen {...callbacks} todayRequest={1} />);
 
-    // Back in December, with today chosen again (5 January is only under Coming up now)
-    expect(screen.getByRole('button', { name: 'Previous month' })).toBeDisabled();
+    // Back in this week, with today chosen again (5 January is only under Coming up now)
+    expect(screen.getByRole('button', { name: 'Previous week' })).toBeDisabled();
     expect(screen.queryByRole('header', { name: 'Tue 5 Jan 2027' })).toBeNull();
     expect(screen.getByRole('header', { name: 'Today, Thu 10 Dec' })).toBeOnTheScreen();
     expect(screen.getByText('Chess night')).toBeOnTheScreen();
+  });
+
+  it('closes the month and scrolls up to the events of today', async () => {
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    const callbacks = makeCallbacks();
+    const view = await render(<CalendarScreen {...callbacks} todayRequest={0} />);
+    await screen.findByText('Chess night');
+    await openMonth();
+    scrollTo.mockClear();
+
+    await view.rerender(<CalendarScreen {...callbacks} todayRequest={1} />);
+
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeCollapsed();
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
   });
 
   it('does not ask an administrator to join clubs when the calendar is empty', async () => {
@@ -307,5 +424,79 @@ describe('CalendarScreen Today button', () => {
     await render(<CalendarScreen {...makeCallbacks()} isAdmin />);
 
     expect(await screen.findByText('Upcoming public events of the clubs you follow show up here.')).toBeOnTheScreen();
+  });
+});
+
+describe('CalendarScreen back in the app', () => {
+  // The listeners of AppState, to leave the app and come back
+  let comeBack: () => Promise<void>;
+  const addEventListener = jest.mocked(AppState.addEventListener);
+  const before = addEventListener.getMockImplementation();
+  beforeEach(() => {
+    const listeners = new Set<(status: AppStateStatus) => void>();
+    addEventListener.mockImplementation(((_event: string, listener: (status: AppStateStatus) => void) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    }) as unknown as typeof AppState.addEventListener);
+    comeBack = async () => act(async () => listeners.forEach((listener) => listener('active')));
+  });
+  // React Native's own mock again, for the other tests
+  afterEach(() => void addEventListener.mockImplementation(before));
+
+  it('loads the events again and moves on to the new day, if today was chosen', async () => {
+    await renderCalendar();
+
+    // Monday 14 December, 09:00 in Istanbul
+    jest.setSystemTime(new Date('2026-12-14T06:00:00Z'));
+    calendarAnswer = () => jsonResponse(200, { events: [MEETING, WORKSHOP] });
+    await comeBack();
+
+    expect(screen.getByRole('header', { name: 'Today, Mon 14 Dec' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Monday 14 December 2026, today' })).toBeSelected();
+    expect(requests()).toEqual(['GET /calendar', 'GET /calendar']);
+    expect(screen.queryByText('Chess night')).toBeNull();
+  });
+
+  it('keeps another chosen day that is still to come', async () => {
+    await renderCalendar();
+    await openMonth();
+    await fireEvent.press(screen.getByRole('button', { name: /^Tuesday 15 December 2026/ }));
+
+    await comeBack();
+
+    expect(screen.getByRole('button', { name: /^Tuesday 15 December 2026/ })).toBeSelected();
+  });
+});
+
+describe('CalendarScreen for a screen reader', () => {
+  it('says the day an arrow leads to, and names each day of Coming up as a heading', async () => {
+    const announce = jest.mocked(AccessibilityInfo.announceForAccessibility);
+    announce.mockClear();
+    await renderCalendar();
+    expect(announce).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next week' }));
+
+    expect(announce).toHaveBeenCalledWith('Monday 14 December 2026');
+
+    // The same day again, after another one was chosen
+    announce.mockClear();
+    await fireEvent.press(screen.getByRole('button', { name: 'Wednesday 16 December 2026' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Next week' }));
+    expect(announce).toHaveBeenLastCalledWith('Monday 14 December 2026');
+    expect(screen.getByRole('header', { name: 'Mon 14 Dec' })).toHaveProp('accessibilityLiveRegion', 'polite');
+    expect(screen.getByRole('header', { name: 'Tuesday 15 December 2026' })).toHaveTextContent('Tue 15 Dec');
+    expect(screen.getByLabelText('until 20:00')).toHaveTextContent('–20:00');
+  });
+
+  it('keeps the pressed title in place when the month opens', async () => {
+    await renderCalendar();
+    const title = screen.getByRole('button', { name: 'December 2026' });
+
+    await fireEvent.press(title);
+
+    // The same element, so the keyboard and screen readers stay on it
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBe(title);
   });
 });

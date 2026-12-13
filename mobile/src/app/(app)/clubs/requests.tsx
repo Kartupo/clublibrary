@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { useSession } from '../../../context/SessionContext';
-import { goBackOr } from '../../../hooks/useRouteHelpers';
+import { goBackOr, useFocusRefreshKey } from '../../../hooks/useRouteHelpers';
 import MyRequestsScreen from '../../../screens/MyRequestsScreen';
 
 // M-18 My requests (FR-26)
@@ -14,6 +14,8 @@ export default function MyRequestsRoute() {
       onBack={() => goBackOr('/clubs')}
       onSessionEnded={endSession}
       onRequestClub={() => router.push('/clubs/request')}
+      onOpenClub={(clubId) => router.push(`/clubs/${clubId}`)}
+      refreshKey={useFocusRefreshKey()}
     />
   );
 }

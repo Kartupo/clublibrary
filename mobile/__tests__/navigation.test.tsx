@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import {
   act,
   fireEvent,
@@ -9,10 +9,13 @@ import {
   testRouter,
   waitFor,
 } from 'expo-router/testing-library';
-import { AccessibilityInfo, ScrollView, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, ScrollView, StyleSheet } from 'react-native';
 
 import type { User } from '../src/api/auth';
 import { setAccessToken } from '../src/api/client';
+import type { ClubDetail } from '../src/api/clubs';
+import type { EventDetail } from '../src/api/events';
+import type { Post } from '../src/api/posts';
 import { loadSession, saveSession } from '../src/api/session';
 import type { MyClubs, UserProfile } from '../src/api/users';
 import { colors } from '../src/theme';
@@ -353,37 +356,175 @@ describe('links to a screen the app does not have', () => {
   });
 });
 
-describe('screens in the (app) group that are not tabs (FR-35)', () => {
-  // There is no club page yet. This stand-in is added to the real route files (with the real
-  // layouts) at (app)/club/[id], next to (tabs), where src/app/(app)/_layout.tsx says such
-  // screens go
-  const clubScreenDrawn = jest.fn<void, [string]>();
-  function ClubScreenStandIn() {
-    const { id } = useLocalSearchParams<{ id: string }>();
-    clubScreenDrawn(id);
-    return <Text accessibilityRole="header">Club {id}</Text>;
-  }
-  const APP_WITH_CLUB_SCREEN = { appDir: APP_DIR, overrides: { '(app)/club/[id]': ClubScreenStandIn } };
+describe('club, event and post pages over the tabs (FR-35)', () => {
+  const ROBOTICS = { id: 2, name: 'ITU Robotics Team', logo_url: null, kind: 'project_team', category: 'engineering' } as const;
+  const WORKSHOP = {
+    id: 21,
+    club_id: 2,
+    title: 'ROS 2 Workshop',
+    event_type: 'workshop',
+    // Far ahead, so the event is upcoming whenever the test runs
+    starts_at: '2099-12-15T15:00:00Z',
+    ends_at: '2099-12-15T17:00:00Z',
+    location: 'EEB 2104',
+    visibility: 'public',
+    description: null,
+  } as const;
+  const CLUB: ClubDetail = {
+    ...ROBOTICS,
+    description: 'Autonomous mobile robots.',
+    contact_info: null,
+    member_count: 1,
+    my_role: 'captain',
+    is_following: false,
+    has_pending_membership_request: false,
+    members: [],
+    upcoming_events: [{ ...WORKSHOP, is_teaser: false }],
+    past_events: [],
+  };
+  const EVENT: EventDetail = {
+    ...WORKSHOP,
+    club: ROBOTICS,
+    my_rsvp: null,
+    rsvp_counts: { going: 0, not_going: 0 },
+    going: [],
+    not_going: [],
+  };
+  const POST: Post = {
+    id: 7,
+    club_id: 2,
+    body: 'Rover passed its outdoor test!',
+    media: [],
+    like_count: 3,
+    comment_count: 0,
+    liked: false,
+    created_at: '2026-12-06T12:00:00Z',
+    updated_at: '2026-12-06T12:00:00Z',
+    club: ROBOTICS,
+  };
 
-  it('sends a logged-out user from /club/5 to the log in screen without drawing the club screen', async () => {
-    await renderRouter(APP_WITH_CLUB_SCREEN, { initialUrl: '/club/5' });
-
-    expect(await screen.findByRole('button', { name: 'Log in' })).toBeOnTheScreen();
-    expect(screen).toHavePathname('/login');
-    expect(clubScreenDrawn).not.toHaveBeenCalled();
-    expect(screen.queryByRole('header', { name: 'Club 5' })).toBeNull();
-    expect(testRouter.canGoBack()).toBe(false);
+  beforeEach(() => {
+    Object.assign(routes, {
+      'GET /clubs/2': ok({ club: CLUB }),
+      'GET /clubs/2/my-role': ok({ role: 'captain' }),
+      'GET /clubs/2/membership-requests': ok({ requests: [] }),
+      'GET /clubs/2/posts?page=1&per_page=20': ok({ ...EMPTY_FEED, posts: [POST], total: 1, total_pages: 1 }),
+      'GET /events/21': ok({ event: EVENT }),
+      'GET /posts/7': ok({ post: POST }),
+      'GET /posts/7/comments?page=1&per_page=20': ok({
+        comments: [],
+        comment_count: 0,
+        page: 1,
+        per_page: 20,
+        total_pages: 0,
+        has_next: false,
+      }),
+    });
   });
 
-  it('opens /club/5 for a logged-in user, inside the (app) group', async () => {
+  it.each(['/clubs/2', '/events/21', '/posts/7', '/posts/new?clubId=2'])(
+    'sends a logged-out user from %s to the log in screen without asking for its data',
+    async (url) => {
+      await renderRouter(APP_DIR, { initialUrl: url });
+
+      expect(await screen.findByRole('button', { name: 'Log in' })).toBeOnTheScreen();
+      expect(screen).toHavePathname('/login');
+      expect(testRouter.canGoBack()).toBe(false);
+      expect(requested().filter((key) => key !== 'GET /health')).toEqual([]);
+    },
+  );
+
+  it('opens /clubs/2 on its posts, and Back leads to the Clubs tab when the link opened it directly', async () => {
     await saveSession('saved-token', USER);
+    await renderRouter(APP_DIR, { initialUrl: '/clubs/2' });
 
-    await renderRouter(APP_WITH_CLUB_SCREEN, { initialUrl: '/club/5' });
+    expect(await screen.findByText('Autonomous mobile robots.')).toBeOnTheScreen();
+    expect(screen).toHaveSegments(['(app)', 'clubs', '[id]']);
+    expect(screen.getByRole('tab', { name: 'Posts' })).toBeSelected();
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(testRouter.canGoBack()).toBe(false);
 
-    expect(await screen.findByRole('header', { name: 'Club 5' })).toBeOnTheScreen();
-    expect(screen).toHavePathname('/club/5');
-    expect(screen).toHaveSegments(['(app)', 'club', '[id]']);
-    expect(clubScreenDrawn).toHaveBeenLastCalledWith('5');
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen).toHavePathname('/clubs');
+    expect(await screen.findByRole('button', { name: 'Clubs, tab, 4 of 5' })).toBeSelected();
+  });
+
+  it('opens /clubs/2?tab=events on its events, an event from there, and Back returns to the same tab', async () => {
+    await saveSession('saved-token', USER);
+    await renderRouter(APP_DIR, { initialUrl: '/clubs/2?tab=events' });
+
+    expect(await screen.findByRole('tab', { name: 'Events (1)' })).toBeSelected();
+    await fireEvent.press(screen.getByRole('button', { name: /ROS 2 Workshop/ }));
+
+    expect(await screen.findByRole('radio', { name: /Not going$/ })).toBeOnTheScreen();
+    expect(screen).toHavePathname('/events/21');
+    expect(screen).toHaveSegments(['(app)', 'events', '[id]']);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen).toHavePathname('/clubs/2');
+    expect(screen.getByRole('tab', { name: 'Events (1)' })).toBeSelected();
+  });
+
+  it('opens /posts/7, and its club from there', async () => {
+    await saveSession('saved-token', USER);
+    await renderRouter(APP_DIR, { initialUrl: '/posts/7' });
+
+    expect(await screen.findByText('Rover passed its outdoor test!')).toBeOnTheScreen();
+    expect(screen).toHaveSegments(['(app)', 'posts', '[id]']);
+
+    await fireEvent.press(screen.getByRole('link', { name: /Open the club$/ }));
+    expect(await screen.findByText('Autonomous mobile robots.')).toBeOnTheScreen();
+    expect(screen).toHavePathname('/clubs/2');
+  });
+
+  it('posts as the club of /posts/new?clubId=2, and the new post takes the place of the form', async () => {
+    const AI = { id: 1, name: 'İTÜ Yapay Zeka Kulübü', logo_url: null, kind: 'club', category: 'technology' } as const;
+    routes['GET /users/me/clubs'] = ok({
+      ...NO_CLUBS,
+      memberships: [
+        { club: AI, role: 'manager', joined_at: null },
+        { club: ROBOTICS, role: 'captain', joined_at: null },
+      ],
+    });
+    routes['POST /clubs/2/posts'] = async () => jsonResponse(201, { post: { id: 7 } });
+    await saveSession('saved-token', USER);
+    await renderRouter(APP_DIR, { initialUrl: '/clubs/2' });
+    await screen.findByText('Rover passed its outdoor test!');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'New post' }));
+    const text = await screen.findByLabelText('Text');
+    expect(screen).toHavePathname('/posts/new');
+
+    await fireEvent.changeText(text, 'Rover passed its outdoor test!');
+    await fireEvent.press(screen.getByRole('button', { name: 'Publish' }));
+
+    // The club came from the address, although this user manages two
+    expect(await screen.findByLabelText('Add a comment')).toBeOnTheScreen();
+    expect(lastRequest('POST /clubs/2/posts').body).toEqual({ body: 'Rover passed its outdoor test!', media: [] });
+    expect(screen).toHavePathname('/posts/7');
+
+    // Back does not return to the sent form
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen).toHavePathname('/clubs/2');
+  });
+});
+
+describe('club requests (FR-23, FR-26)', () => {
+  it('loads My requests again on Back from the request form', async () => {
+    const request = { id: 81, name: 'ITU Drone Team', status: 'pending', kind: 'project_team', category: 'engineering', description: null };
+    routes['GET /club-requests/mine'] = ok({ requests: [] });
+    await saveSession('saved-token', USER);
+    await renderRouter(APP_DIR, { initialUrl: '/clubs/requests' });
+    expect(await screen.findByText('No club requests yet')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Request a new club' }));
+    expect(screen).toHavePathname('/clubs/request');
+    routes['GET /club-requests/mine'] = ok({ requests: [request] });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+
+    expect(screen).toHavePathname('/clubs/requests');
+    expect(await screen.findByText('ITU Drone Team')).toBeOnTheScreen();
   });
 });
 
@@ -468,7 +609,7 @@ describe('editing profile and viewing user profiles (WBS-5.2, FR-21, FR-22)', ()
     await renderRouter(APP_DIR, { initialUrl: '/profile' });
     await fireEvent.press(await screen.findByRole('button', { name: 'Who can see my clubs: Clubs and roles' }));
 
-    const section = (await screen.findByRole('header', { name: 'Who can see my clubs' })).parent!;
+    const section = (await screen.findByRole('header', { name: 'Who can see my clubs' })).parent!.parent!;
     expect(screen).toHavePathname('/profile/edit');
     expect(screen).toHaveSearchParams({ section: 'visibility' });
 

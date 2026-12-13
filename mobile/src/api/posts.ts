@@ -21,7 +21,8 @@ export type Comment = {
   can_delete: boolean;
 };
 
-export type CommentsPage = PaginationMeta & { comments: Comment[]; comment_count: number };
+// The number of comments comes as `comment_count`; this endpoint sends no `total`
+export type CommentsPage = Omit<PaginationMeta, 'total'> & { comments: Comment[]; comment_count: number };
 
 export const FEED_PAGE_SIZE = 20; // FR-73
 export const POST_BODY_MAX = 10000;

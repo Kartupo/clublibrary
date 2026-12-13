@@ -24,6 +24,17 @@ describe('EventRow teaser', () => {
     expect(screen.getByText('Only members see the details.')).toBeOnTheScreen();
     expect(screen.queryByText('Join the club to see details.')).toBeNull();
   });
+
+  it('never shows the place or the end time, even if the server sends them by mistake (FR-55)', async () => {
+    await render(<EventRow event={{ ...TEASER, location: 'EEB 2104 Robotics Lab' }} onPress={jest.fn()} />);
+
+    // 16:00 UTC is 19:00 in Istanbul; TEASER also carries an end, which stays hidden
+    expect(screen.getByText('Meeting · Thu 17 Dec, 19:00')).toBeOnTheScreen();
+    expect(screen.queryByText(/22:00|21:00/)).toBeNull();
+    expect(screen.queryByText(/EEB 2104/)).toBeNull();
+    // It cannot be opened either
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });
 
 const PAST: EventRowData = {
@@ -59,5 +70,25 @@ describe('EventRow for an ended event', () => {
     await render(<EventRow event={PAST} onPress={jest.fn()} />);
 
     expect(screen.getByText('Workshop · Mon 10 Mar, 12:00–15:00')).toBeOnTheScreen();
+  });
+});
+
+describe('EventRow in a list under its day (the calendar)', () => {
+  const event = { id: 5, title: 'Film night', event_type: 'social', location: 'Culture centre', visibility: 'public' } as const;
+
+  it('shows only the start of an event without an end', async () => {
+    await render(<EventRow event={{ ...event, starts_at: '2026-12-15T18:00:00Z', ends_at: null }} underDay />);
+
+    expect(screen.getByText('21:00')).toBeOnTheScreen();
+    expect(screen.queryByText(/–/)).toBeNull();
+    expect(screen.getByText('Social')).toBeOnTheScreen();
+  });
+
+  it('says the day of an end that is not on the same day', async () => {
+    // 21:00 to 01:00 in Istanbul
+    await render(<EventRow event={{ ...event, starts_at: '2026-12-15T18:00:00Z', ends_at: '2026-12-15T22:00:00Z' }} underDay />);
+
+    expect(screen.getByText('21:00')).toBeOnTheScreen();
+    expect(screen.getByText('Social · until Wed 16 Dec, 01:00')).toBeOnTheScreen();
   });
 });

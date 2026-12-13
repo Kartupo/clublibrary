@@ -3,13 +3,14 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 
 import { ApiError } from '../api/client';
 import { fetchUserProfile, type PublicUser } from '../api/users';
+import ClubRow from '../components/ClubRow';
+import { EmptyState } from '../components/Feedback';
 import { FadeIn } from '../components/Motion';
-import { ProfileClubCard } from '../components/ProfileClubCard';
 import { ProfileCardSkeleton, ProfileHeaderCard } from '../components/ProfileHeaderCard';
 import TabHeader from '../components/TabHeader';
 import { Button } from '../components/ui';
 import { useSafeInsets } from '../hooks/useSafeInsets';
-import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
+import { colors, contentMaxWidth, fontSize, fontWeight, spacing } from '../theme';
 
 type Props = {
   userId: number;
@@ -161,17 +162,15 @@ function ClubsSection({ user, onOpenClub }: { user: PublicUser; onOpenClub?: (cl
         Clubs
       </Text>
       {user.clubs_hidden || user.clubs === null ? (
-        <View style={styles.dashedCard}>
-          <Text style={styles.emptyText}>This user keeps their clubs private.</Text>
-        </View>
+        <EmptyState icon="eye-off" title="This user keeps their clubs private" />
       ) : user.clubs.length === 0 ? (
-        <View style={styles.dashedCard}>
-          <Text style={styles.emptyText}>Not a member of any club yet.</Text>
-        </View>
+        <EmptyState icon="users" title="Not a member of any club yet" />
       ) : (
-        user.clubs.map((club) => (
-          <ProfileClubCard key={club.id} club={club} role={club.role} onOpenClub={onOpenClub} />
-        ))
+        <View style={styles.clubRows}>
+          {user.clubs.map((club) => (
+            <ClubRow key={club.id} club={club} role={club.role} onPress={onOpenClub && (() => onOpenClub(club.id))} />
+          ))}
+        </View>
       )}
     </View>
   );
@@ -185,22 +184,15 @@ const styles = StyleSheet.create({
     maxWidth: contentMaxWidth,
     alignSelf: 'center',
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.lg,
   },
   // Fades the profile in as one block after its skeleton, keeping the gap of `content`
-  fadeGroup: { gap: spacing.md },
+  fadeGroup: { gap: spacing.lg },
   messageBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   notFound: { fontSize: fontSize.subtitle, color: colors.muted, textAlign: 'center' },
   error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
-  // Same section title and dashed card as the clubs on your own profile (ProfileScreen)
+  // The same as My clubs on your own profile (ProfileScreen)
   section: { gap: 12 },
-  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
-  dashedCard: {
-    borderRadius: radii.card,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.hairline,
-    padding: 18,
-  },
-  emptyText: { fontSize: fontSize.label, fontWeight: fontWeight.semibold, color: colors.muted, textAlign: 'center' },
+  clubRows: { gap: spacing.sm },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
 });

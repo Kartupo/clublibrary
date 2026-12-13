@@ -470,7 +470,7 @@ describe('EditProfileScreen summary of what others see (T-05, FR-80)', () => {
     await renderEdit();
     await screen.findByDisplayValue('Elif Yılmaz');
 
-    const section = screen.getByRole('header', { name: 'Who can see my clubs' }).parent!;
+    const section = screen.getByRole('header', { name: 'Who can see my clubs' }).parent!.parent!;
     expect(within(section).getByText(text)).toBeOnTheScreen();
     expect(screen.getAllByText(/^Other students see/)).toHaveLength(1);
   });
@@ -499,7 +499,7 @@ describe('EditProfileScreen opened at the club visibility section (T-05, FR-80)'
   // Jest draws nothing, so the tests report the layout as React Native does once the form is
   // drawn: the section's place in the page
   function section(): TestInstance {
-    const found = screen.getByRole('header', { name: 'Who can see my clubs' }).parent;
+    const found = screen.getByRole('header', { name: 'Who can see my clubs' }).parent?.parent;
     if (!found) throw new Error('The "Who can see my clubs" header is not in a section');
     return found;
   }

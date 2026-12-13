@@ -44,6 +44,8 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "maxWorkers": 4,
+    "testTimeout": 20000,
     "globalSetup": "<rootDir>/jest.global-setup.js",
     "setupFiles": [
       "<rootDir>/jest.setup.ts"

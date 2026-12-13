@@ -223,6 +223,36 @@ describe('usePagedList', () => {
     expect(loadPage).toHaveBeenCalledTimes(1);
   });
 
+  it('asks for the last shown page again after an item is removed, so the next page skips nothing', async () => {
+    loadPage.mockResolvedValueOnce({ items: [item(1), item(2)], hasNext: true });
+    loadPage.mockResolvedValueOnce({ items: [item(3), item(4)], hasNext: true });
+    const { result } = await renderList();
+    await settle();
+    await act(async () => result.current.loadNext());
+
+    // On the server 5 moves from page 3 to page 2 once 1 is gone
+    loadPage.mockResolvedValueOnce({ items: [item(4), item(5)], hasNext: true });
+    await act(async () => result.current.removeItem(1));
+    expect(ids(result.current.items)).toEqual([2, 3, 4, 5]);
+    expect(result.current).toMatchObject({ page: 2, hasNext: true });
+
+    loadPage.mockResolvedValueOnce({ items: [item(6)], hasNext: false });
+    await act(async () => result.current.loadNext());
+    expect(ids(result.current.items)).toEqual([2, 3, 4, 5, 6]);
+    expect(loadPage.mock.calls.map(([pageNumber]) => pageNumber)).toEqual([1, 2, 2, 3]);
+  });
+
+  it('only takes the item away when every page is already shown', async () => {
+    loadPage.mockResolvedValueOnce({ items: [item(1), item(2)], hasNext: false });
+    const { result } = await renderList();
+    await settle();
+
+    await act(async () => result.current.removeItem(1));
+
+    expect(ids(result.current.items)).toEqual([2]);
+    expect(loadPage).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing with an answer that arrives after the list is gone', async () => {
     const late = deferred<Page<Item>>();
     loadPage.mockReturnValueOnce(late.promise);

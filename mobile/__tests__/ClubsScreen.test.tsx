@@ -99,8 +99,18 @@ describe('ClubsScreen (M-13, FR-48)', () => {
     expect(within(waiting).getByText(MUSIC.name)).toBeOnTheScreen();
     expect(within(waiting).getByText('Pending')).toBeOnTheScreen();
     expect(
-      within(waiting).getByText('Membership request sent. The Captain or a Manager will decide.'),
+      within(waiting).getByText('Waiting for the club to answer'),
     ).toBeOnTheScreen();
+  });
+
+  it('puts the role under the name, which gets the full width and a second line', async () => {
+    await renderClubs();
+
+    const row = screen.getByRole('button', { name: `${AI.name}, Club, Technology, Captain` });
+    const texts = within(row).getAllByText(/./).map((text) => text.children.join(''));
+    expect(texts).toEqual([AI.name, 'Club · Technology', 'Captain']);
+    expect(within(row).getByText(AI.name)).toHaveProp('numberOfLines', 2);
+    expect(screen.getByRole('button', { name: `${MUSIC.name}, Club, Music, Waiting for the club to answer` })).toBeOnTheScreen();
   });
 
   it('opens the club page of a row that is pressed', async () => {
@@ -150,7 +160,7 @@ describe('ClubsScreen (M-13, FR-48)', () => {
 
     expect(await screen.findByText('No clubs yet')).toBeOnTheScreen();
     expect(screen.getByText('Join or follow clubs and project teams to see them here.')).toBeOnTheScreen();
-    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['Clubs']);
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(['Clubs', 'No clubs yet']);
     expect(screen.getByRole('button', { name: 'My requests' })).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Discover clubs' }));

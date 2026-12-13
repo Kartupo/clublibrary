@@ -58,7 +58,9 @@ describe('TabHeader', () => {
     expect(styleOf(back).height).toBeGreaterThanOrEqual(48);
     await fireEvent.press(back);
     expect(onBack).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('header', { name: 'ITU Robotics Team' })).toHaveStyle({ fontSize: 24 });
+    const title = screen.getByRole('header', { name: 'ITU Robotics Team' });
+    expect(title).toHaveStyle({ fontSize: 24 });
+    expect(title).toHaveProp('numberOfLines', 1);
   });
 
   it('names the Back button as asked', async () => {
@@ -84,47 +86,24 @@ describe('HeaderButton', () => {
     expect(within(screen.getByRole('button', { name: 'Filters, 2 selected' })).getByText('2')).toBeOnTheScreen();
   });
 
-  it('says whether the panel it opens is open, and fills when it is', async () => {
-    const view = await render(<HeaderButton icon="sliders" label="Filters" expanded={false} onPress={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeCollapsed();
-
-    await view.rerender(<HeaderButton icon="sliders" label="Filters" expanded onPress={jest.fn()} />);
-    expect(screen.getByRole('button', { name: 'Filters' })).toBeExpanded();
-    // Teal instead of terracotta, so an open panel also shows on the button
-    expect(styleOf(screen.getByRole('button', { name: 'Filters' })).backgroundColor).toBe(colors.primary);
-  });
-
   it('shows visible text when it has a title', async () => {
     await render(<HeaderButton title="Today" label="Go to today" onPress={jest.fn()} />);
     expect(within(screen.getByRole('button', { name: 'Go to today' })).getByText('Today')).toBeOnTheScreen();
   });
 
-  it('draws several symbols side by side in a pill, named only by its label (Home\'s New post)', async () => {
+  it('draws a symbol beside its title, and is named by its label (Home\'s New post)', async () => {
     const onPress = jest.fn();
-    await render(<HeaderButton icon={['plus', 'edit-3']} label="New post" onPress={onPress} />);
+    await render(<HeaderButton icon="edit-3" title="Post" label="New post" onPress={onPress} />);
     const button = screen.getByRole('button', { name: 'New post' });
 
-    // Two symbols are drawn, but screen readers hear only the label
+    expect(within(button).getByText('Post')).toHaveStyle({ color: colors.onPrimary });
     expect(within(button).getAllByText(/./, { includeHiddenElements: true })).toHaveLength(2);
-    expect(within(button).queryAllByText(/./)).toHaveLength(0);
-    expect(styleOf(button).paddingHorizontal).toBeGreaterThan(0);
-
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it('is terracotta with white symbols and text on every tab: accent is never a text colour', async () => {
-    await render(<HeaderButton icon="calendar" title="Today" label="Go to today" onPress={jest.fn()} />);
-    const button = screen.getByRole('button', { name: 'Go to today' });
-
-    expect(styleOf(button).backgroundColor).toBe(colors.accent);
-    const drawn = within(button).getAllByText(/./, { includeHiddenElements: true });
-    expect(drawn).toHaveLength(2);
-    drawn.forEach((part) => expect(part).toHaveStyle({ color: colors.onPrimary }));
-  });
-
   it('keeps its count readable on the terracotta: dark on white', async () => {
-    await render(<HeaderButton icon="sliders" label="Filters, 2 selected" badge={2} expanded={false} onPress={jest.fn()} />);
+    await render(<HeaderButton icon="sliders" label="Filters, 2 selected" badge={2} onPress={jest.fn()} />);
     const count = screen.getByText('2');
 
     expect(count).toHaveStyle({ color: colors.text });

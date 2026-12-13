@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { canManageClub, fetchClub } from '../api/clubs';
 import { EVENT_TYPE_OPTIONS, type EventType } from '../api/discover';
@@ -17,6 +17,7 @@ import { fetchMyClubRole } from '../api/posts';
 import SelectField from '../components/SelectField';
 import DateField from '../components/DateField';
 import { FeedbackText, StateView } from '../components/Feedback';
+import FormSection from '../components/FormSection';
 import ScreenHeader from '../components/ScreenHeader';
 import { Button, TextField, TextLink } from '../components/ui';
 import { dayKey, dayKeyOf, formatClock, keyToDate } from '../display';
@@ -41,7 +42,25 @@ const VISIBILITY_CHOICES = [
   { value: 'public', label: 'Everyone' },
 ] as const;
 
-const TIME = /^([01]?\d|2[0-3])[:.]([0-5]\d)$/;
+// 00:00, 00:15, … 23:45
+const TIMES = Array.from(
+  { length: 24 * 4 },
+  (_, quarter) => `${String(Math.floor(quarter / 4)).padStart(2, '0')}:${String((quarter % 4) * 15).padStart(2, '0')}`,
+);
+
+// An event saved at another minute, e.g. 18:10, keeps its time as one more answer, also after
+// another one was chosen
+function timeChoices(saved: string | null | undefined) {
+  const own = saved ? formatClock(new Date(saved)) : null;
+  const times = own && !TIMES.includes(own) ? [...TIMES, own].sort() : TIMES;
+  return times.map((time) => ({ value: time, label: time }));
+}
+
+// Where the list of end times opens: about an hour after the start
+function hourAfter(time: string) {
+  const upToStart = TIMES.filter((each) => each <= time).length;
+  return TIMES[Math.min(TIMES.length, upToStart + 4) - 1];
+}
 
 // The day key `days` days after `key` (before it when negative)
 function shiftDay(key: string, days: number): string {
@@ -56,11 +75,11 @@ function daysBetween(from: string, to: string): number {
 }
 
 // "18:00" + a day key -> the moment in the device's time zone (FR-56), or null
-function combine(key: string | null, time: string): Date | null {
-  const match = TIME.exec(time.trim());
-  if (!key || !match) return null;
+function combine(key: string | null, time: string | null): Date | null {
+  if (!key || !time) return null;
+  const [hours, minutes] = time.split(':').map(Number);
   const date = keyToDate(key);
-  date.setHours(Number(match[1]), Number(match[2]), 0, 0);
+  date.setHours(hours, minutes, 0, 0);
   return date;
 }
 
@@ -96,14 +115,18 @@ export default function EventFormScreen(props: Props) {
   const key = props.mode === 'create' ? `event-new-${props.clubId}` : `event-edit-${props.eventId}`;
   const { state, retry } = useRemoteData<Loaded>(key, () => load(props), onSessionEnded);
   const action = useAction(onSessionEnded);
+  const { fontScale } = useWindowDimensions();
+  // Wide enough for their text: side by side where both fit, else under each other
+  const dateCol = { flexGrow: 3, flexBasis: 140 * fontScale };
+  const timeCol = { flexGrow: 2, flexBasis: 108 * fontScale };
 
   const [title, setTitle] = useState('');
   const [type, setType] = useState<EventType | null>(null);
   const [startDate, setStartDate] = useState<string | null>(null);
-  const [startTime, setStartTime] = useState('');
+  const [startTime, setStartTime] = useState<string | null>(null);
   const [hasEnd, setHasEnd] = useState(false);
   const [endDate, setEndDate] = useState<string | null>(null);
-  const [endTime, setEndTime] = useState('');
+  const [endTime, setEndTime] = useState<string | null>(null);
   const [location, setLocation] = useState('');
   const [visibility, setVisibility] = useState<EventVisibility | null>('members');
   const [description, setDescription] = useState('');
@@ -148,12 +171,12 @@ export default function EventFormScreen(props: Props) {
     else if (title.trim().length > EVENT_TITLE_MAX) next.title = `At most ${EVENT_TITLE_MAX} characters`;
     if (!type) next.type = 'Choose the type';
     if (!startDate) next.startDate = 'Choose the date';
-    if (!TIME.test(startTime.trim())) next.startTime = 'Enter the start time, e.g. 18:00';
+    if (!startTime) next.startTime = 'Choose the time';
     const start = combine(startDate, startTime);
     if (start && start.getTime() <= Date.now()) next.startTime = 'The start must be in the future';
     let end: Date | null = null;
     if (hasEnd) {
-      if (!TIME.test(endTime.trim())) next.endTime = 'Enter the end time, e.g. 20:00';
+      if (!endTime) next.endTime = 'Choose the time';
       end = combine(endDate ?? startDate, endTime);
       if (start && end && end.getTime() < start.getTime()) next.endTime = 'The end cannot be before the start';
     }
@@ -216,74 +239,84 @@ export default function EventFormScreen(props: Props) {
           {ready ? (
             <>
               <Text style={styles.club}>{loaded.clubName}</Text>
-              <TextField label="Title" value={title} onChangeText={setTitle} error={errors.title} />
-              <SelectField label="Type" choices={EVENT_TYPE_OPTIONS} value={type} onChange={setType} placeholder="Choose a type" error={errors.type} />
-              <View style={styles.row}>
-                <View style={styles.dateCol}>
-                  <DateField label="Date" value={startDate} onChange={changeStartDate} minKey={dayKey(new Date())} error={errors.startDate} />
+              <FormSection title="The event" endsWithField>
+                <TextField label="Title" value={title} onChangeText={setTitle} error={errors.title} />
+                <SelectField label="Type" choices={EVENT_TYPE_OPTIONS} value={type} onChange={setType} placeholder="Choose a type" error={errors.type} />
+              </FormSection>
+
+              <FormSection title="Time and place" endsWithField>
+                <View style={styles.row}>
+                  <View style={dateCol}>
+                    <DateField label="Date" value={startDate} onChange={changeStartDate} minKey={dayKey(new Date())} error={errors.startDate} />
+                  </View>
+                  <View style={timeCol}>
+                    <SelectField
+                      label="Start"
+                      choices={timeChoices(original?.starts_at)}
+                      value={startTime}
+                      onChange={setStartTime}
+                      placeholder="Choose"
+                      openAt="18:00"
+                      rows={6}
+                      error={errors.startTime}
+                    />
+                  </View>
                 </View>
-                <View style={styles.timeCol}>
-                  <TextField
-                    label="Start"
-                    value={startTime}
-                    onChangeText={setStartTime}
-                    placeholder="18:00"
-                    keyboardType="numbers-and-punctuation"
-                    maxLength={5}
-                    error={errors.startTime}
+                {hasEnd ? (
+                  <View style={styles.row}>
+                    <View style={dateCol}>
+                      <DateField
+                        label="End date"
+                        value={endDate ?? startDate}
+                        onChange={setEndDate}
+                        minKey={startDate ?? dayKey(new Date())}
+                        error={errors.endDate}
+                      />
+                    </View>
+                    <View style={timeCol}>
+                      <SelectField
+                        label="End"
+                        choices={timeChoices(original?.ends_at)}
+                        value={endTime}
+                        onChange={setEndTime}
+                        placeholder="Choose"
+                        openAt={startTime ? hourAfter(startTime) : '20:00'}
+                        rows={6}
+                        error={errors.endTime}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+                <View style={styles.link}>
+                  <TextLink
+                    title={hasEnd ? 'Remove the end time' : 'Add an end time (optional)'}
+                    onPress={() => {
+                      setHasEnd(!hasEnd);
+                      setErrors((current) => ({ ...current, endTime: undefined, endDate: undefined }));
+                    }}
                   />
                 </View>
-              </View>
-              {hasEnd ? (
-                <View style={styles.row}>
-                  <View style={styles.dateCol}>
-                    <DateField
-                      label="End date"
-                      value={endDate ?? startDate}
-                      onChange={setEndDate}
-                      minKey={startDate ?? dayKey(new Date())}
-                      error={errors.endDate}
-                    />
-                  </View>
-                  <View style={styles.timeCol}>
-                    <TextField
-                      label="End"
-                      value={endTime}
-                      onChangeText={setEndTime}
-                      placeholder="20:00"
-                      keyboardType="numbers-and-punctuation"
-                      maxLength={5}
-                      error={errors.endTime}
-                    />
-                  </View>
-                </View>
-              ) : null}
-              <View style={styles.link}>
-                <TextLink
-                  title={hasEnd ? 'Remove the end time' : 'Add an end time (optional)'}
-                  onPress={() => {
-                    setHasEnd(!hasEnd);
-                    setErrors((current) => ({ ...current, endTime: undefined, endDate: undefined }));
-                  }}
+                <Text style={styles.hint}>Times are in your phone's time zone. A start time in the past is refused.</Text>
+                <TextField label="Place" value={location} onChangeText={setLocation} error={errors.location} placeholder="e.g. EEB building, room 3" />
+              </FormSection>
+
+              <FormSection title="Visibility and details" endsWithField>
+                <SelectField label="Visible to" choices={VISIBILITY_CHOICES} value={visibility} onChange={setVisibility} />
+                {losesAnswers ? (
+                  <Text style={styles.warning} accessibilityLiveRegion="polite">
+                    Changing to Members only removes the answers of people who are not members.
+                  </Text>
+                ) : null}
+                <TextField
+                  label="Details (optional)"
+                  value={description}
+                  onChangeText={setDescription}
+                  multiline
+                  textAlignVertical="top"
+                  style={styles.multiline}
+                  error={errors.description}
                 />
-              </View>
-              <TextField label="Place" value={location} onChangeText={setLocation} error={errors.location} placeholder="e.g. EEB building, room 3" />
-              <SelectField label="Visible to" choices={VISIBILITY_CHOICES} value={visibility} onChange={setVisibility} />
-              {losesAnswers ? (
-                <Text style={styles.warning} accessibilityLiveRegion="polite">
-                  Changing to Members only removes the answers of people who are not members.
-                </Text>
-              ) : null}
-              <TextField
-                label="Details (optional)"
-                value={description}
-                onChangeText={setDescription}
-                multiline
-                textAlignVertical="top"
-                style={styles.multiline}
-                error={errors.description}
-              />
-              <Text style={styles.hint}>Times are in your phone's time zone. A start time in the past is refused.</Text>
+              </FormSection>
               <FeedbackText feedback={action.feedback} />
             </>
           ) : null}
@@ -296,14 +329,13 @@ export default function EventFormScreen(props: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.xs },
-  club: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.muted, marginBottom: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.sm },
-  dateCol: { flex: 3 },
-  timeCol: { flex: 2 },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
+  // Whose event it is: close to the first card, which it belongs to
+  club: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.muted, marginBottom: -spacing.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm },
   link: { alignItems: 'flex-start', marginTop: -6, marginBottom: spacing.sm },
   multiline: { minHeight: 120, paddingTop: 12 },
-  warning: { fontSize: fontSize.label, color: colors.text, backgroundColor: colors.wash, padding: 10, borderRadius: radii.md, overflow: 'hidden', marginBottom: spacing.sm },
-  hint: { fontSize: fontSize.caption, color: colors.muted },
+  warning: { fontSize: fontSize.label, color: colors.text, backgroundColor: colors.wash, padding: 10, borderRadius: radii.md, overflow: 'hidden', marginBottom: 14 },
+  hint: { marginBottom: 14, fontSize: fontSize.caption, color: colors.muted },
   error: { fontSize: fontSize.subtitle, color: colors.error },
 });

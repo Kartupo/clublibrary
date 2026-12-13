@@ -12,8 +12,10 @@ import {
   FilterOption,
 } from '../api/discover';
 import { colors, fontSize, fontWeight, radii, sectionColors, spacing } from '../theme';
+import BottomSheet from './BottomSheet';
+import PillTabs from './PillTabs';
 import { HeaderButton } from './TabHeader';
-import { DecorativeIcon, type FeatherIconName } from './ui';
+import { Button, type FeatherIconName } from './ui';
 
 type SearchBarProps = {
   value: string;
@@ -58,42 +60,11 @@ type TabBarProps = {
 
 const TAB_ICONS: Record<DiscoverTab, FeatherIconName> = { clubs: 'users', events: 'calendar', posts: 'image' };
 
-// Clubs / Events / Posts as three separate pills, each with its own colour (theme sectionColors).
-// The chosen one fills with a gradient in its colour and white text; the others are white with
-// an icon in their colour. Selection is also told by the fill, not by colour alone.
+const TABS = DISCOVER_TAB_OPTIONS.map(({ value, label }) => ({ value, label, icon: TAB_ICONS[value], color: sectionColors[value] }));
+
+// Clubs / Events / Posts, across the lower edge of the header
 export function DiscoverTabBar({ activeTab, onSelectTab }: TabBarProps) {
-  return (
-    <View accessibilityRole="tablist" style={styles.tabBar}>
-      {DISCOVER_TAB_OPTIONS.map((option) => {
-        const selected = option.value === activeTab;
-        const color = sectionColors[option.value];
-        return (
-          <Pressable
-            key={option.value}
-            accessibilityRole="tab"
-            // Named by its text alone: the icon is decoration
-            accessibilityLabel={option.label}
-            accessibilityState={{ selected }}
-            onPress={() => onSelectTab(option.value)}
-            style={({ pressed }) => [
-              styles.tabButton,
-              selected
-                ? {
-                    backgroundColor: color.to,
-                    backgroundImage: `linear-gradient(135deg, ${color.from}, ${color.to})`,
-                    boxShadow: `0px 6px 14px ${color.glow}`,
-                  }
-                : null,
-              pressed && styles.pressed,
-            ]}
-          >
-            <DecorativeIcon name={TAB_ICONS[option.value]} color={selected ? colors.onPrimary : color.to} />
-            <Text style={[styles.tabLabel, selected ? styles.tabLabelSelected : null]}>{option.label}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
+  return <PillTabs tabs={TABS} selected={activeTab} onSelect={onSelectTab} />;
 }
 
 type FilterChipRowProps<T extends string> = {
@@ -102,7 +73,7 @@ type FilterChipRowProps<T extends string> = {
   selected: T | null;
   onSelect: (value: T | null) => void;
   allLabel?: string;
-  // Lays the chips out in lines that wrap (in the Filters dropdown) instead of one row that scrolls
+  // Lays the chips out in lines that wrap (in the Filters sheet) instead of one row that scrolls
   wrap?: boolean;
 };
 
@@ -173,7 +144,7 @@ export function FilterChipRow<T extends string>({
   );
 }
 
-// The labels of the dropdown choices in use, for the Filters button's spoken name
+// The labels of the choices in use, for the Filters button's spoken name
 function selectedLabels(value: DiscoverFilterState): string[] {
   const labels: string[] = [];
   const find = <T extends string>(options: ReadonlyArray<FilterOption<T>>, selected: T | null) =>
@@ -185,76 +156,98 @@ function selectedLabels(value: DiscoverFilterState): string[] {
   return labels;
 }
 
-// The round Filters button in Discover's header: its number is how many dropdown choices are
+// The round Filters button in Discover's header: its number is how many choices of the sheet are
 // in use, and its spoken name lists them
-export function DiscoverFilterButton({
-  value,
-  open,
-  onToggle,
-}: {
-  value: DiscoverFilterState;
-  open: boolean;
-  onToggle: () => void;
-}) {
+export function DiscoverFilterButton({ value, onPress }: { value: DiscoverFilterState; onPress: () => void }) {
   const labels = selectedLabels(value);
   return (
     <HeaderButton
       icon="sliders"
       label={`Filters${labels.length > 0 ? `, ${labels.length} selected: ${labels.join(', ')}` : ''}`}
-      hint={open ? 'Hides the filter options' : 'Shows the filter options'}
+      hint="Opens the filter options"
       badge={countDropdownFilters(value)}
-      expanded={open}
-      onPress={onToggle}
+      onPress={onPress}
     />
   );
 }
 
-// The dropdown under the header: the type, event type and category chips of the current tab
-export function DiscoverFilterPanel({
+const ONE: Record<DiscoverTab, string> = { clubs: 'club', events: 'event', posts: 'post' };
+
+// The filters of the current tab, in a sheet from the bottom. A choice works at once, and the
+// button says how many results it leaves.
+export function DiscoverFilterSheet({
+  visible,
   value,
   onChange,
   onClose,
+  resultCount,
 }: {
+  visible: boolean;
   value: DiscoverFilterState;
   onChange: (next: DiscoverFilterState) => void;
   onClose: () => void;
+  // undefined while the results load, or when they could not be loaded
+  resultCount?: number;
 }) {
+  // Only what is in the sheet; the search word stays
+  function reset() {
+    onChange({
+      ...value,
+      category: null,
+      kind: value.tab === 'clubs' ? null : value.kind,
+      eventType: value.tab === 'events' ? null : value.eventType,
+    });
+  }
+
   return (
-    <View style={styles.panel}>
-      {value.tab === 'clubs' ? (
+    <BottomSheet visible={visible} label="Filters" onClose={onClose} gap={12}>
+      <View style={styles.sheetHead}>
+        <Text style={styles.sheetTitle} accessibilityRole="header">
+          Filters
+        </Text>
+        {countDropdownFilters(value) > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reset these filters"
+            onPress={reset}
+            style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.sheetReset}>Reset</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} alwaysBounceVertical={false}>
+        {value.tab === 'clubs' ? (
+          <FilterChipRow
+            wrap
+            label="Type"
+            options={CLUB_KIND_OPTIONS}
+            selected={value.kind}
+            onSelect={(kind) => onChange({ ...value, kind })}
+          />
+        ) : null}
+        {value.tab === 'events' ? (
+          <FilterChipRow
+            wrap
+            label="Event type"
+            options={EVENT_TYPE_OPTIONS}
+            selected={value.eventType}
+            onSelect={(eventType) => onChange({ ...value, eventType })}
+          />
+        ) : null}
         <FilterChipRow
           wrap
-          label="Type"
-          options={CLUB_KIND_OPTIONS}
-          selected={value.kind}
-          onSelect={(kind) => onChange({ ...value, kind })}
+          label="Category"
+          options={CLUB_CATEGORY_OPTIONS}
+          selected={value.category}
+          onSelect={(category) => onChange({ ...value, category })}
         />
-      ) : null}
-      {value.tab === 'events' ? (
-        <FilterChipRow
-          wrap
-          label="Event type"
-          options={EVENT_TYPE_OPTIONS}
-          selected={value.eventType}
-          onSelect={(eventType) => onChange({ ...value, eventType })}
-        />
-      ) : null}
-      <FilterChipRow
-        wrap
-        label="Category"
-        options={CLUB_CATEGORY_OPTIONS}
-        selected={value.category}
-        onSelect={(category) => onChange({ ...value, category })}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Done, hide the filter options"
+      </ScrollView>
+      <Button
+        title={resultCount === undefined ? 'Show results' : `Show ${resultCount} ${ONE[value.tab]}${resultCount === 1 ? '' : 's'}`}
         onPress={onClose}
-        style={({ pressed }) => [styles.doneButton, pressed && styles.pressed]}
-      >
-        <Text style={styles.doneText}>Done</Text>
-      </Pressable>
-    </View>
+      />
+    </BottomSheet>
   );
 }
 
@@ -267,9 +260,9 @@ type DiscoverFiltersProps = {
 
 /**
  * Mobile Discover filter controls (WBS-18.2, M-09 Discover, FR-75..79), at the top of the list:
- * the search box (Clubs and Events) and the result count with "Reset filters". The tabs sit on
- * the header's edge and the other filters in the dropdown opened from the header's Filters
- * button (DiscoverTabBar, DiscoverFilterButton, DiscoverFilterPanel).
+ * the search box (Clubs and Events) and, only while something is searched or filtered, the result
+ * count with "Reset filters". The tabs sit on the header's edge and the other filters in the sheet
+ * opened by the header's Filters button (DiscoverTabBar, DiscoverFilterButton, DiscoverFilterSheet).
  */
 export default function DiscoverFilters({ value, onChange, onSubmitSearch, resultCount }: DiscoverFiltersProps) {
   const activeCount = countActiveDiscoverFilters(value);
@@ -297,23 +290,21 @@ export default function DiscoverFilters({ value, onChange, onSubmitSearch, resul
         />
       ) : null}
 
-      {activeCount > 0 || resultCount !== undefined ? (
+      {activeCount > 0 ? (
         <View style={styles.summaryRow}>
           <Text style={styles.summaryText}>
             {resultCount !== undefined
               ? `${resultCount} ${resultCount === 1 ? 'result' : 'results'}`
               : `${activeCount} active ${activeCount === 1 ? 'filter' : 'filters'}`}
           </Text>
-          {activeCount > 0 ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Reset active Discover filters"
-              onPress={handleResetFilters}
-              style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.resetText}>Reset filters</Text>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Reset active Discover filters"
+            onPress={handleResetFilters}
+            style={({ pressed }) => [styles.resetButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.resetText}>Reset filters</Text>
+          </Pressable>
         </View>
       ) : null}
     </View>
@@ -350,31 +341,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.small,
     fontWeight: fontWeight.semibold,
     color: colors.primary,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  // A pill of its own, 48 px tall (NFR-13), lifted off the header's edge by a soft shadow
-  tabButton: {
-    flex: 1,
-    minHeight: 48,
-    borderRadius: radii.pill,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.sm,
-    backgroundColor: colors.surface,
-    boxShadow: '0px 2px 8px rgba(59, 47, 38, 0.14)',
-  },
-  tabLabel: {
-    fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.bold,
-    color: colors.text,
-  },
-  tabLabelSelected: {
-    color: colors.onPrimary,
   },
   filterLabel: {
     fontSize: fontSize.caption,
@@ -435,32 +401,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: 48,
   },
-  // A square beside the tabs, as tall as their bar
-  // The number of filters in use, on the button's corner
-  panel: {
-    gap: spacing.sm,
-    padding: 12,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    boxShadow: '0px 6px 18px rgba(59, 47, 38, 0.12)',
-  },
-  doneButton: {
-    alignSelf: 'flex-end',
-    minHeight: 48,
-    minWidth: 88,
-    paddingHorizontal: 20,
-    borderRadius: radii.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-  },
-  doneText: {
-    fontSize: fontSize.subtitle,
-    fontWeight: fontWeight.semibold,
-    color: colors.onPrimary,
-  },
+  // As tall as Reset, so the sheet does not move when that appears
+  sheetHead: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  sheetTitle: { flexShrink: 1, fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
+  sheetReset: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.primary },
+  // The options scroll on a small phone or with large text, with the button always in view
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { gap: 12 },
   summaryText: {
     fontSize: fontSize.small,
     color: colors.muted,

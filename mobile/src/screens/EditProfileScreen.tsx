@@ -32,6 +32,7 @@ import {
   type UserProfile,
 } from '../api/users';
 import Avatar from '../components/Avatar';
+import FormSection from '../components/FormSection';
 import InterestsField, { withInterests } from '../components/InterestsField';
 import ScreenHeader from '../components/ScreenHeader';
 import SelectField from '../components/SelectField';
@@ -319,7 +320,7 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, f
             </View>
           ) : profile ? (
             <>
-              <View style={styles.card}>
+              <FormSection>
                 <View style={styles.photoSection}>
                   <Avatar
                     name={name || profile.name}
@@ -332,7 +333,7 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, f
                       title={shownPhoto ? 'Change photo' : 'Add photo'}
                       variant="soft"
                       icon="camera"
-                      disabled={saving}
+                      waiting={saving}
                       onPress={() => void handlePickPhoto()}
                     />
                     {shownPhoto ? (
@@ -340,7 +341,7 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, f
                         title="Remove photo"
                         variant="softDanger"
                         icon="trash-2"
-                        disabled={saving}
+                        waiting={saving}
                         onPress={() => {
                           setNewPhoto(null);
                           setRemovePhoto(true);
@@ -356,93 +357,76 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, f
                 >
                   {errors.photo ?? 'JPG, PNG or WebP, up to 10 MB.'}
                 </Text>
-              </View>
+              </FormSection>
 
-              <View
-                style={styles.section}
+              <FormSection
+                title="About you"
+                endsWithField
                 onLayout={(event) => {
                   sectionY.current.about = event.nativeEvent.layout.y;
                 }}
               >
-                <Text style={styles.sectionTitle} accessibilityRole="header">
-                  About you
-                </Text>
-                <View style={[styles.card, styles.fieldsCard]}>
-                  <TextField
-                    label="Full name"
-                    value={name}
-                    onChangeText={(value) => {
-                      setName(value);
-                      setErrors((current) => ({ ...current, name: undefined }));
-                    }}
-                    error={errors.name}
-                    autoCapitalize="words"
-                    autoComplete="name"
-                    textContentType="name"
-                  />
+                <TextField
+                  label="Full name"
+                  value={name}
+                  onChangeText={(value) => {
+                    setName(value);
+                    setErrors((current) => ({ ...current, name: undefined }));
+                  }}
+                  error={errors.name}
+                  autoCapitalize="words"
+                  autoComplete="name"
+                  textContentType="name"
+                />
 
-                  <TextField
-                    label="Department"
-                    value={department}
-                    onChangeText={(value) => {
-                      setDepartment(value);
-                      setErrors((current) => ({ ...current, department: undefined }));
-                    }}
-                    error={errors.department}
-                    placeholder="e.g. Computer Engineering"
-                  />
+                <TextField
+                  label="Department"
+                  value={department}
+                  onChangeText={(value) => {
+                    setDepartment(value);
+                    setErrors((current) => ({ ...current, department: undefined }));
+                  }}
+                  error={errors.department}
+                  placeholder="e.g. Computer Engineering"
+                />
 
-                  <SelectField
-                    label="Year of study"
-                    choices={YEAR_CHOICES}
-                    value={studyYear === null ? NO_YEAR : String(studyYear)}
-                    onChange={(value) => setStudyYear(value === NO_YEAR ? null : Number(value))}
-                  />
-                </View>
-              </View>
+                <SelectField
+                  label="Year of study"
+                  choices={YEAR_CHOICES}
+                  value={studyYear === null ? NO_YEAR : String(studyYear)}
+                  onChange={(value) => setStudyYear(value === NO_YEAR ? null : Number(value))}
+                />
+              </FormSection>
 
-              <View
-                style={styles.section}
+              <FormSection
+                title="Interests"
+                note={interests.length > 0 ? `${interests.length} ${interests.length === 1 ? 'tag' : 'tags'}` : undefined}
                 onLayout={(event) => {
                   sectionY.current.interests = event.nativeEvent.layout.y;
                 }}
               >
-                <View style={styles.sectionHeader}>
-                  <Text style={styles.sectionTitle} accessibilityRole="header">
-                    Interests
-                  </Text>
-                  {interests.length > 0 ? (
-                    <Text style={styles.sectionHint} accessibilityLiveRegion="polite">
-                      {`${interests.length} ${interests.length === 1 ? 'tag' : 'tags'}`}
-                    </Text>
-                  ) : null}
-                </View>
-                <View style={styles.card}>
-                  <InterestsField
-                    interests={interests}
-                    onChange={(value) => {
-                      setInterests(value);
-                      setErrors((current) => ({ ...current, interests: undefined }));
-                    }}
-                    draft={interestDraft}
-                    onChangeDraft={setInterestDraft}
-                    error={errors.interests}
-                    disabled={saving}
-                  />
-                </View>
-              </View>
+                <InterestsField
+                  interests={interests}
+                  onChange={(value) => {
+                    setInterests(value);
+                    setErrors((current) => ({ ...current, interests: undefined }));
+                  }}
+                  draft={interestDraft}
+                  onChangeDraft={setInterestDraft}
+                  error={errors.interests}
+                  disabled={saving}
+                />
+              </FormSection>
 
-              <View
-                style={styles.section}
+              <FormSection
+                title="Who can see my clubs"
+                titleRef={visibilityTitleRef}
                 onLayout={(event) => {
                   sectionY.current.visibility = event.nativeEvent.layout.y;
                   scrollToFocusSection();
                 }}
               >
-                <Text ref={visibilityTitleRef} style={styles.sectionTitle} accessibilityRole="header">
-                  Who can see my clubs
-                </Text>
-                <View style={[styles.card, styles.switchesCard]}>
+                <View style={styles.switches}>
                   <SwitchRow
                     label="Show my clubs on my profile"
                     value={showClubs}
@@ -466,7 +450,7 @@ export default function EditProfileScreen({ onSaved, onCancel, onSessionEnded, f
                     all their members.
                   </Text>
                 </View>
-              </View>
+              </FormSection>
             </>
           ) : null}
         </ScrollView>
@@ -533,20 +517,8 @@ const styles = StyleSheet.create({
   loadingBox: { paddingVertical: spacing.xl * 2, alignItems: 'center', justifyContent: 'center' },
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   loadError: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
-  card: {
-    borderRadius: radii.card,
-    backgroundColor: colors.surface,
-    padding: 18,
-    boxShadow: effects.cardShadow,
-  },
-  // Each field already leaves 14 px below itself
-  fieldsCard: { paddingBottom: spacing.xs },
-  switchesCard: { paddingTop: spacing.sm, gap: spacing.xs },
-  section: { gap: 12 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
-  // The headings of the Profile page
-  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
-  sectionHint: { fontSize: fontSize.small, fontWeight: fontWeight.semibold, color: colors.muted },
+  // A switch row is taller than its text, so the first one needs less room above it
+  switches: { marginTop: -spacing.sm, gap: spacing.xs },
   photoSection: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, marginBottom: 12 },
   avatar: {
     borderWidth: 4,

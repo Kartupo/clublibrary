@@ -100,8 +100,8 @@ export const radii = {
   md: 10, // text fields, primary buttons, message boxes
   control: 12, // outline buttons, photos inside a card, small tiles
   row: 14, // list rows and grouped lists
-  card: 18, // cards, dialogs and sheets
-  large: 24, // big tiles and logos
+  card: 18, // cards and dialogs
+  large: 24, // big tiles, logos and the upper corners of a sheet
   pill: 999,
 };
 

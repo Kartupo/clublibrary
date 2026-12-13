@@ -1,5 +1,5 @@
 import Feather from '@expo/vector-icons/Feather';
-import { render, screen, within } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import type { TestInstance } from 'test-renderer';
 
@@ -44,94 +44,60 @@ describe('ProfileHeaderCard', () => {
     expect(screen.queryByLabelText(/^Interests:/)).toBeNull();
   });
 
-  it('gives a count with an icon and a colour a tinted badge and a number in that colour', async () => {
+  it('draws each count as a tile in a pale shade of its colour, which goes to its list', async () => {
+    const toClubs = jest.fn();
     await render(
       <ProfileHeaderCard
         person={PERSON}
         stats={[
-          { value: 4, label: 'clubs', icon: 'users', color: categoryColors.tech },
-          { value: 12, label: 'following', icon: 'heart', color: categoryColors.arts },
+          { value: 4, label: 'clubs', icon: 'users', color: categoryColors.tech, onPress: toClubs },
+          { value: 12, label: 'following', icon: 'heart', color: categoryColors.arts, onPress: jest.fn() },
         ]}
       />,
     );
 
-    const clubs = screen.getByLabelText('4 clubs');
-    expect(clubs.props.accessible).toBe(true);
+    const clubs = screen.getByRole('button', { name: '4 clubs' });
+    expect(style(clubs)).toMatchObject({ backgroundColor: `${categoryColors.tech}14`, minHeight: 56, flex: 1 });
     expect(within(clubs).getByText('4')).toHaveStyle({ color: categoryColors.tech });
-    expect(within(clubs).getByText('clubs')).toHaveStyle({ color: colors.muted });
+    expect(within(clubs).getByText('clubs')).toHaveStyle({ color: colors.text });
     const [icon] = iconsIn(clubs);
     expect(icon.children[0]).toBe(glyph('users'));
-    expect(icon).toHaveStyle({ color: categoryColors.tech, fontSize: 16 });
-    // The badge: a 30px circle in the colour at 12% (1F)
-    expect(style(icon.parent as TestInstance)).toMatchObject({
-      width: 30,
-      height: 30,
-      backgroundColor: `${categoryColors.tech}1F`,
-    });
+    expect(icon).toHaveStyle({ color: categoryColors.tech });
 
-    const following = screen.getByLabelText('12 following');
-    expect(within(following).getByText('12')).toHaveStyle({ color: categoryColors.arts });
+    await fireEvent.press(clubs);
+    expect(toClubs).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps a count without an icon plain: no badge and the number in the text colour', async () => {
-    await render(
-      <ProfileHeaderCard
-        person={PERSON}
-        stats={[
-          { value: 2, label: 'waiting' },
-          // A colour without an icon is not enough for a badge
-          { value: 3, label: 'clubs', color: categoryColors.tech },
-        ]}
-      />,
-    );
+  it('draws a count without a list in grey, and not as a button', async () => {
+    await render(<ProfileHeaderCard person={PERSON} stats={[{ value: 0, label: 'waiting', icon: 'clock', color: categoryColors.arts }]} />);
 
-    const waiting = screen.getByLabelText('2 waiting');
-    expect(within(waiting).getByText('2')).toHaveStyle({ color: colors.text });
-    expect(within(waiting).getByText('waiting')).toBeOnTheScreen();
-    expect(iconsIn(waiting)).toHaveLength(0);
-
-    const clubs = screen.getByLabelText('3 clubs');
-    expect(within(clubs).getByText('3')).toHaveStyle({ color: colors.text });
-    expect(iconsIn(clubs)).toHaveLength(0);
-  });
-
-  it('spreads the counts across the card, wrapping on narrow screens', async () => {
-    await render(
-      <ProfileHeaderCard
-        person={PERSON}
-        stats={[
-          { value: 1, label: 'clubs', icon: 'users', color: categoryColors.tech },
-          { value: 2, label: 'following', icon: 'heart', color: categoryColors.arts },
-          { value: 0, label: 'waiting', icon: 'clock', color: categoryColors.career },
-        ]}
-      />,
-    );
-
-    const row = screen.getByLabelText('1 clubs').parent as TestInstance;
-    expect(style(row)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' });
-    expect(screen.getByLabelText('0 waiting')).toBeOnTheScreen();
+    const waiting = screen.getByLabelText('0 waiting');
+    expect(waiting.props.accessible).toBe(true);
+    expect(within(waiting).getByText('0')).toHaveStyle({ color: colors.text });
+    expect(style(waiting).backgroundColor).toBe(colors.background);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('has no action buttons of its own: Edit profile lives in the screen header', async () => {
-    await render(<ProfileHeaderCard person={PERSON} stats={[{ value: 1, label: 'clubs' }]} />);
+    await render(<ProfileHeaderCard person={PERSON} />);
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });
 
 describe('ProfileCardSkeleton', () => {
-  it('draws a badge shape for each count while loading, and none when counts are left out', async () => {
-    const circlesOf30 = () =>
+  it('draws a tile for each count while loading, and none when counts are left out', async () => {
+    const tiles = () =>
       screen.container.queryAll(
-        (node) => node.type === 'View' && style(node).width === 30 && style(node).height === 30,
+        (node) => node.type === 'View' && style(node).flex === 1 && style(node).height === 62,
       );
 
     await render(<ProfileCardSkeleton />);
     expect(screen.getByLabelText('Loading your profile')).toBeBusy();
-    expect(circlesOf30()).toHaveLength(3);
+    expect(tiles()).toHaveLength(3);
 
     await render(<ProfileCardSkeleton label="Loading profile" showStats={false} />);
     expect(screen.getByLabelText('Loading profile')).toBeBusy();
-    expect(circlesOf30()).toHaveLength(0);
+    expect(tiles()).toHaveLength(0);
   });
 });

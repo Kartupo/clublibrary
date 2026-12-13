@@ -97,18 +97,20 @@ export default function ManageMemberScreen({ clubId, userId, viewerId, onBack, o
         {club && !member ? <Text style={styles.muted}>This person is no longer a member of {club.name}.</Text> : null}
         {club && member ? (
           <>
-            <View style={styles.person}>
-              <Avatar name={member.name} photoUrl={member.photo_url} size={64} />
-              <View style={styles.personText}>
-                <Text style={styles.name}>{member.name}</Text>
-                <View style={styles.roleRow}>
-                  <Text style={styles.muted}>Current role</Text>
-                  {member.role ? <RoleBadge role={member.role} /> : null}
+            <View style={styles.about}>
+              <View style={styles.person}>
+                <Avatar name={member.name} photoUrl={member.photo_url} size={64} />
+                <View style={styles.personText}>
+                  <Text style={styles.name}>{member.name}</Text>
+                  <View style={styles.roleRow}>
+                    <Text style={styles.muted}>Current role</Text>
+                    {member.role ? <RoleBadge role={member.role} /> : null}
+                  </View>
                 </View>
               </View>
-            </View>
 
-            <Button title="View profile" icon="user" variant="outline" onPress={() => onOpenProfile(member.user_id)} />
+              <Button title="View profile" icon="user" variant="outline" onPress={() => onOpenProfile(member.user_id)} />
+            </View>
 
             <FeedbackText feedback={action.feedback} />
 
@@ -175,12 +177,13 @@ export default function ManageMemberScreen({ clubId, userId, viewerId, onBack, o
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
+  about: { gap: spacing.md },
   person: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   personText: { flex: 1, alignItems: 'flex-start', gap: 4 },
   name: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
   roleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   muted: { fontSize: fontSize.label, color: colors.muted },
   group: { gap: spacing.xs },
-  danger: { marginTop: spacing.md, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.hairline },
+  danger: { paddingTop: spacing.lg, borderTopWidth: 1, borderTopColor: colors.hairline },
 });

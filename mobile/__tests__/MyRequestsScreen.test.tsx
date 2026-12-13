@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 function makeCallbacks() {
-  return { onBack: jest.fn(), onSessionEnded: jest.fn(), onRequestClub: jest.fn() };
+  return { onBack: jest.fn(), onSessionEnded: jest.fn(), onRequestClub: jest.fn(), onOpenClub: jest.fn() };
 }
 
 describe('MyRequestsScreen (M-18, FR-26)', () => {
@@ -87,6 +87,17 @@ describe('MyRequestsScreen (M-18, FR-26)', () => {
       screen.getByLabelText('İTÜ Kahve Kulübü, Rejected. Club, Social. sent 30 min ago. Reason: The proof is not signed by an advisor.'),
     ).toBeOnTheScreen();
     expect(screen.getByLabelText('İTÜ Drone Takımı, Pending. Project team, Engineering. sent 2d ago')).toBeOnTheScreen();
+  });
+
+  it('opens the club of an approved request, and only of that one', async () => {
+    const callbacks = makeCallbacks();
+    await render(<MyRequestsScreen {...callbacks} />);
+    await screen.findByText(APPROVED.name);
+
+    expect(screen.getAllByRole('button', { name: /^Open club/ })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: `Open club ${APPROVED.name}` }));
+    // The request became the club, so they have the same id
+    expect(callbacks.onOpenClub).toHaveBeenCalledWith(APPROVED.id);
   });
 
   it('confirms a request that was just sent', async () => {
@@ -139,6 +150,21 @@ describe('MyRequestsScreen (M-18, FR-26)', () => {
     answer = () => jsonResponse(200, { requests: [PENDING] });
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('İTÜ Drone Takımı')).toBeOnTheScreen();
+  });
+
+  it('loads the requests again, without the loading state, when the screen comes back into view', async () => {
+    answer = () => jsonResponse(200, { requests: [APPROVED] });
+    const callbacks = makeCallbacks();
+    const view = await render(<MyRequestsScreen {...callbacks} refreshKey={0} />);
+    expect(await screen.findByText('İTÜ Yapay Zeka Kulübü')).toBeOnTheScreen();
+
+    // A request was sent meanwhile
+    answer = () => jsonResponse(200, { requests: [PENDING, APPROVED] });
+    await view.rerender(<MyRequestsScreen {...callbacks} refreshKey={1} />);
+
+    expect(await screen.findByText('İTÜ Drone Takımı')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Loading your requests')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('ends the session for a 401 (FR-15), and goes back with Back', async () => {

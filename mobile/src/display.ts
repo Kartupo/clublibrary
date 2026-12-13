@@ -3,7 +3,7 @@
 import { AppState } from 'react-native';
 
 import type { ClubCategory, ClubKind, EventType } from './api/discover';
-import { categoryColors } from './theme';
+import { categoryColors, colors } from './theme';
 
 export type MembershipRole = 'member' | 'manager' | 'captain';
 
@@ -24,9 +24,9 @@ export const CATEGORY: Record<ClubCategory, { label: string; color: string }> = 
 };
 
 export const ROLE: Record<MembershipRole, { label: string; color: string }> = {
-  captain: { label: 'Captain', color: '#AD512B' },
-  manager: { label: 'Manager', color: '#1F5F5B' },
-  member: { label: 'Member', color: '#7A6B5E' },
+  captain: { label: 'Captain', color: colors.accent },
+  manager: { label: 'Manager', color: colors.primary },
+  member: { label: 'Member', color: colors.muted },
 };
 
 export const KIND: Record<ClubKind, string> = { club: 'Club', project_team: 'Project team' };
@@ -58,13 +58,6 @@ export function interestList(interests: string | null | undefined) {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-// Dates from the API are UTC ISO strings; read the UTC year so time zones never shift Jan 1
-export function yearOf(date: string | null | undefined): number | null {
-  if (!date) return null;
-  const parsed = new Date(date);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.getUTCFullYear();
 }
 
 // Club initials skip words every club has ("İTÜ", "Kulübü", "Team"...), so
@@ -104,6 +97,7 @@ function makeFormatters(timeZone?: string) {
     weekday: new Intl.DateTimeFormat('en-GB', { weekday: 'short', ...zone }),
     day: new Intl.DateTimeFormat('en-GB', { day: 'numeric', ...zone }),
     month: { format: (date: Date) => MONTHS[Number(monthNumber.format(date)) - 1] ?? '' },
+    monthNumber,
     year: new Intl.DateTimeFormat('en-GB', { year: 'numeric', ...zone }),
     clock: new Intl.DateTimeFormat('en-GB', { ...clock, ...zone }),
   };
@@ -174,6 +168,26 @@ export function formatEventSchedule(
   return `${startLabel} – ${f.weekday.format(end)} ${dayOf(end)}, ${f.clock.format(end)}`;
 }
 
+// The times of an event in a list under its day: "18:00" and, on the same day, "20:00". An event
+// that ends on another day has `until` instead: "Fri 18 Dec, 02:00".
+export function eventTimes(
+  startsAt: string | null | undefined,
+  endsAt?: string | null,
+  timeZone?: string,
+): { start: string; end: string | null; until: string | null } | null {
+  const start = parseUtcDate(startsAt);
+  if (!start) return null;
+  const f = formattersFor(timeZone);
+  const end = parseUtcDate(endsAt);
+  const dayOf = (date: Date) => `${f.day.format(date)} ${f.month.format(date)} ${f.year.format(date)}`;
+  const sameDay = end !== null && dayOf(start) === dayOf(end);
+  return {
+    start: f.clock.format(start),
+    end: end && sameDay ? f.clock.format(end) : null,
+    until: end && !sameDay ? formatEventSchedule(endsAt, null, timeZone) : null,
+  };
+}
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -215,12 +229,27 @@ export function dayKey(date: Date): string {
 // The local day an API time falls on, or null when it is not a valid time
 export function dayKeyOf(iso: string | null | undefined): string | null {
   const date = parseUtcDate(iso);
-  return date ? dayKey(date) : null;
+  if (!date) return null;
+  // The formatters the times come from, so both always agree on the time zone
+  const f = formattersFor();
+  return `${f.year.format(date)}-${f.monthNumber.format(date).padStart(2, '0')}-${f.day.format(date).padStart(2, '0')}`;
+}
+
+// The day it is now, in the time zone the events are shown in
+export function todayKey(): string {
+  return dayKeyOf(new Date().toISOString()) ?? dayKey(new Date());
 }
 
 export function keyToDate(key: string): Date {
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year, (month ?? 1) - 1, day ?? 1);
+}
+
+// The seven days of the week with this day, Monday first
+export function weekKeys(key: string): string[] {
+  const date = keyToDate(key);
+  const monday = date.getDate() - ((date.getDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, index) => dayKey(new Date(date.getFullYear(), date.getMonth(), monday + index)));
 }
 
 export function monthTitle(year: number, month: number) {

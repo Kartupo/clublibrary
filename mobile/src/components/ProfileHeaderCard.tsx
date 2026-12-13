@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { interestList, studyYearLabel } from '../display';
 import { colors, effects, fontSize, fontWeight, radii, spacing } from '../theme';
@@ -16,20 +16,28 @@ export type ProfilePerson = {
   photo_url: string | null;
 };
 
+type Stat = {
+  value: number;
+  label: string;
+  icon: FeatherIconName;
+  // #RRGGBB, as theme.ts writes them
+  color: string;
+  // Goes to the list with them; left out when there is none, and the tile is then grey
+  onPress?: () => void;
+};
+
 type Props = {
   person: ProfilePerson;
-  // With an icon and a colour (#RRGGBB, as theme.ts writes them) a count gets a round badge
-  // and a coloured number
-  stats?: { value: number; label: string; icon?: FeatherIconName; color?: string }[];
+  // Only on your own profile
+  stats?: Stat[];
 };
 
 const AVATAR_SIZE = 104;
-const STAT_BADGE_SIZE = 30;
 
 // The top card of a profile (own profile or another student's public profile), drawn
 // like frontend/components/profile/profile-header.tsx: dotted band, avatar, name,
-// department and year, interest tags and optional counts. Actions such as Edit profile
-// live in the screen's header, not on the card.
+// department and year, interest tags and optional counts, each a tile that goes to its list.
+// Actions such as Edit profile live in the screen's header, not on the card.
 export function ProfileHeaderCard({ person, stats }: Props) {
   const details = [person.department, studyYearLabel(person.study_year)].filter(Boolean).join(', ');
 
@@ -47,31 +55,45 @@ export function ProfileHeaderCard({ person, stats }: Props) {
 
       {stats && stats.length > 0 ? (
         <View style={styles.stats}>
-          {stats.map(({ value, label, icon, color }) => {
-            const badge = icon && color ? { icon, color } : null;
-            return (
-              <View
-                key={label}
-                style={badge ? styles.badgedStat : undefined}
-                accessible
-                accessibilityLabel={`${value} ${label}`}
-              >
-                {/* 12% of the colour behind the icon, as on ProfileClubCard's cover */}
-                {badge ? (
-                  <View style={[styles.statBadge, { backgroundColor: `${badge.color}1F` }]}>
-                    <DecorativeIcon name={badge.icon} size={16} color={badge.color} />
-                  </View>
-                ) : null}
-                <View>
-                  <Text style={[styles.statValue, badge && { color: badge.color }]}>{value}</Text>
-                  <Text style={styles.statLabel}>{label}</Text>
-                </View>
-              </View>
-            );
-          })}
+          {stats.map((stat) => (
+            <StatTile key={stat.label} {...stat} />
+          ))}
         </View>
       ) : null}
     </View>
+  );
+}
+
+function StatTile({ value, label, icon, color, onPress }: Stat) {
+  const content = (
+    <>
+      <View style={styles.statNumber}>
+        <DecorativeIcon name={icon} size={15} color={onPress ? color : colors.muted} />
+        <Text style={[styles.statValue, onPress && { color }]}>{value}</Text>
+      </View>
+      <Text style={styles.statLabel} maxFontSizeMultiplier={1.3} numberOfLines={1}>
+        {label}
+      </Text>
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View style={styles.stat} accessible accessibilityLabel={`${value} ${label}`}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${value} ${label}`}
+      accessibilityHint="Goes to the list below"
+      onPress={onPress}
+      // 8% of its colour: text in that colour and in the dark text colour stays above 4.5:1
+      style={({ pressed }) => [styles.stat, { backgroundColor: `${color}14` }, pressed && styles.statPressed]}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -94,14 +116,8 @@ export function ProfileCardSkeleton({
         {showStats ? (
           <View style={styles.stats}>
             {[0, 1, 2].map((index) => (
-              // Badge, number and label, about as tall as a real count
-              <View key={index} style={styles.badgedStat}>
-                <Bone width={STAT_BADGE_SIZE} height={STAT_BADGE_SIZE} radius={radii.pill} />
-                <View style={styles.skeletonStatText}>
-                  <Bone width={28} height={22} />
-                  <Bone width={52} height={14} />
-                </View>
-              </View>
+              // As tall as a real count
+              <Bone key={index} height={62} radius={radii.control} style={styles.statBone} />
             ))}
           </View>
         ) : null}
@@ -113,9 +129,9 @@ export function ProfileCardSkeleton({
 const styles = StyleSheet.create({
   card: {
     overflow: 'hidden',
-    paddingHorizontal: 20,
+    padding: spacing.md,
+    // The avatar lies half on the dotted band
     paddingTop: 40,
-    paddingBottom: spacing.lg,
     borderRadius: radii.card,
     backgroundColor: colors.surface,
     boxShadow: effects.cardShadow,
@@ -134,26 +150,24 @@ const styles = StyleSheet.create({
   },
   details: { marginTop: spacing.xs, fontSize: fontSize.subtitle, color: colors.muted },
   chips: { marginTop: 12 },
-  // The counts spread across the card and wrap onto a second line on narrow screens
-  stats: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    columnGap: spacing.md,
-    rowGap: 12,
-    marginTop: 20,
-  },
-  badgedStat: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  statBadge: {
-    width: STAT_BADGE_SIZE,
-    height: STAT_BADGE_SIZE,
-    borderRadius: radii.pill,
+  // A little over the card's padding, so three tiles fit side by side on a small phone
+  stats: { flexDirection: 'row', gap: spacing.sm, marginTop: 20, marginHorizontal: -spacing.xs },
+  stat: {
+    flex: 1,
+    minHeight: 56,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    gap: 2,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: radii.control,
+    backgroundColor: colors.background,
   },
+  statPressed: { opacity: 0.7 },
+  statNumber: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   statValue: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, color: colors.text },
-  statLabel: { fontSize: fontSize.small, color: colors.muted },
+  statLabel: { fontSize: fontSize.small, color: colors.text },
+  statBone: { flex: 1 },
   skeletonName: { marginTop: spacing.md },
   skeletonDetails: { marginTop: spacing.sm },
-  skeletonStatText: { gap: spacing.xs },
 });

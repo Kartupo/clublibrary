@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  AccessibilityInfo,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type ScrollViewInstance,
+  type TextInstance,
+} from 'react-native';
 
 import { ApiError } from '../api/client';
 import {
@@ -12,11 +23,13 @@ import {
   type UserProfile,
 } from '../api/users';
 import { ClubBadge, ClubRing } from '../components/ClubBadge';
+import ClubRow from '../components/ClubRow';
+import { EmptyState } from '../components/Feedback';
 import { FadeIn } from '../components/Motion';
-import { ProfileClubCard } from '../components/ProfileClubCard';
 import { ProfileCardSkeleton, ProfileHeaderCard } from '../components/ProfileHeaderCard';
 import { Button, DecorativeIcon, type FeatherIconName } from '../components/ui';
 import { CATEGORY } from '../display';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 import {
   categoryColors,
   colors,
@@ -49,6 +62,9 @@ type State =
   // refreshError: a later refresh failed, so the card shows the last profile that loaded
   | { status: 'ready'; profile: UserProfile; clubs: MyClubs; refreshError?: string };
 
+// The lists under the card, which its counts go to
+type Section = 'clubs' | 'following' | 'waiting';
+
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 
 // Your own profile (M-19, WBS-5.2, FR-20, FR-48): photo, name, department and year,
@@ -69,6 +85,13 @@ export default function ProfileScreen({
   const [state, setState] = useState<State>({ status: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const reduceMotion = useReducedMotion();
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  // Where the three lists start, and their titles, for the counts on the card
+  const sectionY = useRef<Partial<Record<Section, number>>>({});
+  const clubsTitle = useRef<TextInstance>(null);
+  const followingTitle = useRef<TextInstance>(null);
+  const waitingTitle = useRef<TextInstance>(null);
   const mounted = useRef(true);
   const onProfileLoadedRef = useRef(onProfileLoaded);
   // Only the newest request may change the screen: an older one that finishes later
@@ -126,6 +149,20 @@ export default function ProfileScreen({
     void load();
   }
 
+  const placeOf = (section: Section) => (event: LayoutChangeEvent) => {
+    sectionY.current[section] = event.nativeEvent.layout.y;
+  };
+
+  function goTo(section: Section) {
+    // Measured inside the block that starts below the page's padding, so this leaves as much
+    // room above the title
+    const y = sectionY.current[section];
+    if (y !== undefined) scrollRef.current?.scrollTo({ y, animated: !reduceMotion });
+    // A screen reader would otherwise stay on the count. react-native-web has no such method
+    const title = { clubs: clubsTitle, following: followingTitle, waiting: waitingTitle }[section].current;
+    if (title) AccessibilityInfo.sendAccessibilityEvent?.(title, 'focus');
+  }
+
   async function handleLogout() {
     setLoggingOut(true);
     try {
@@ -137,6 +174,7 @@ export default function ProfileScreen({
 
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.screen}
       contentContainerStyle={[styles.content, { paddingBottom: spacing.md + bottomInset }]}
       scrollIndicatorInsets={{ bottom: bottomInset }}
@@ -168,24 +206,50 @@ export default function ProfileScreen({
           <ProfileHeaderCard
             person={state.profile}
             stats={[
-              { value: state.clubs.memberships.length, label: 'clubs', icon: 'users', color: categoryColors.other },
-              { value: state.clubs.following.length, label: 'following', icon: 'heart', color: categoryColors.tech },
-              { value: state.clubs.pending_requests.length, label: 'waiting', icon: 'clock', color: categoryColors.arts },
+              {
+                value: state.clubs.memberships.length,
+                label: state.clubs.memberships.length === 1 ? 'club' : 'clubs',
+                icon: 'users',
+                color: categoryColors.other,
+                onPress: () => goTo('clubs'),
+              },
+              {
+                value: state.clubs.following.length,
+                label: 'following',
+                icon: 'heart',
+                color: categoryColors.tech,
+                onPress: () => goTo('following'),
+              },
+              {
+                value: state.clubs.pending_requests.length,
+                label: 'waiting',
+                icon: 'clock',
+                color: categoryColors.arts,
+                // Without a request there is no such list
+                onPress: state.clubs.pending_requests.length > 0 ? () => goTo('waiting') : undefined,
+              },
             ]}
           />
 
-          <MyClubsSection
-            memberships={state.clubs.memberships}
-            clubVisibility={state.profile.club_visibility}
-            onEditClubVisibility={onEditClubVisibility}
-            onOpenClub={onOpenClub}
-            onExploreClubs={onExploreClubs}
-          />
+          <View onLayout={placeOf('clubs')}>
+            <MyClubsSection
+              titleRef={clubsTitle}
+              memberships={state.clubs.memberships}
+              clubVisibility={state.profile.club_visibility}
+              onEditClubVisibility={onEditClubVisibility}
+              onOpenClub={onOpenClub}
+              onExploreClubs={onExploreClubs}
+            />
+          </View>
 
-          <FollowingSection following={state.clubs.following} onOpenClub={onOpenClub} />
+          <View onLayout={placeOf('following')}>
+            <FollowingSection titleRef={followingTitle} following={state.clubs.following} onOpenClub={onOpenClub} />
+          </View>
 
           {state.clubs.pending_requests.length > 0 ? (
-            <WaitingSection requests={state.clubs.pending_requests} onOpenClub={onOpenClub} />
+            <View onLayout={placeOf('waiting')}>
+              <WaitingSection titleRef={waitingTitle} requests={state.clubs.pending_requests} onOpenClub={onOpenClub} />
+            </View>
           ) : null}
         </FadeIn>
       )}
@@ -199,12 +263,14 @@ export default function ProfileScreen({
 }
 
 function MyClubsSection({
+  titleRef,
   memberships,
   clubVisibility,
   onEditClubVisibility,
   onOpenClub,
   onExploreClubs,
 }: {
+  titleRef: Ref<TextInstance>;
   memberships: MyClubs['memberships'];
   clubVisibility: ClubVisibility;
   onEditClubVisibility?: () => void;
@@ -214,17 +280,23 @@ function MyClubsSection({
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
+        <Text ref={titleRef} style={styles.sectionTitle} accessibilityRole="header">
           My clubs
         </Text>
         <ClubVisibilityPill visibility={clubVisibility} onPress={onEditClubVisibility} />
       </View>
 
-      {memberships.map(({ club, role, joined_at }) => (
-        <ProfileClubCard key={club.id} club={club} role={role} joinedAt={joined_at} onOpenClub={onOpenClub} />
-      ))}
-
-      {memberships.length === 0 ? <Text style={styles.noClubs}>You are not in a club yet.</Text> : null}
+      {memberships.length > 0 ? (
+        <View style={styles.clubRows}>
+          {memberships.map(({ club, role }) => (
+            <ClubRow key={club.id} club={club} role={role} onPress={onOpenClub && (() => onOpenClub(club.id))} />
+          ))}
+        </View>
+      ) : null}
+      {memberships.length === 0 ? (
+        // No button of its own: the one below does it
+        <EmptyState icon="users" title="You are not in a club yet" message="Find one that fits you." />
+      ) : null}
       {/* Opens Discover */}
       {onExploreClubs ? (
         <Button title="Find a club to join" variant="accent" icon="plus" onPress={onExploreClubs} />
@@ -288,6 +360,7 @@ function ClubVisibilityPill({ visibility, onPress }: { visibility: ClubVisibilit
 function ClubStackCard({
   clubs,
   heading,
+  titleRef,
   dimmed = false,
   showLabel,
   hideLabel,
@@ -295,6 +368,7 @@ function ClubStackCard({
 }: {
   clubs: ClubCard[];
   heading: string;
+  titleRef: Ref<TextInstance>;
   // Faded rings for requests not answered yet
   dimmed?: boolean;
   // What a screen reader hears for the toggle ("See all" while closed, "Hide" while open)
@@ -327,7 +401,7 @@ function ClubStackCard({
 
       <View style={styles.clubsCardSummary}>
         <View style={styles.clubsSummary}>
-          <Text style={styles.cardHeading} accessibilityRole="header">
+          <Text ref={titleRef} style={styles.cardHeading} accessibilityRole="header">
             {heading}
           </Text>
           <Text style={styles.mutedBody} numberOfLines={1}>
@@ -352,25 +426,28 @@ function ClubStackCard({
 }
 
 function FollowingSection({
+  titleRef,
   following,
   onOpenClub,
 }: {
+  titleRef: Ref<TextInstance>;
   following: MyClubs['following'];
   onOpenClub?: (clubId: number) => void;
 }) {
   if (following.length === 0) {
     return (
-      <View style={styles.clubsCard}>
-        <Text style={styles.cardHeading} accessibilityRole="header">
-          Following no clubs yet
-        </Text>
-        <Text style={styles.mutedBody}>Follow a club to see its posts and events in your feed.</Text>
-      </View>
+      <EmptyState
+        titleRef={titleRef}
+        icon="heart"
+        title="Following no clubs yet"
+        message="Follow a club to see its posts and events in your feed."
+      />
     );
   }
 
   return (
     <ClubStackCard
+      titleRef={titleRef}
       clubs={following.map(({ club }) => club)}
       heading={`Following ${following.length} ${following.length === 1 ? 'club' : 'clubs'}`}
       showLabel="See all followed clubs"
@@ -393,16 +470,19 @@ function FollowingSection({
   );
 }
 
-// Join requests the captain has not answered yet: a summary until opened, like Following
+// Join requests nobody has answered yet: a summary until opened, like Following
 function WaitingSection({
+  titleRef,
   requests,
   onOpenClub,
 }: {
+  titleRef: Ref<TextInstance>;
   requests: MyClubs['pending_requests'];
   onOpenClub?: (clubId: number) => void;
 }) {
   return (
     <ClubStackCard
+      titleRef={titleRef}
       clubs={requests.map(({ club }) => club)}
       heading={`${requests.length} ${requests.length === 1 ? 'request' : 'requests'} waiting`}
       dimmed
@@ -420,7 +500,7 @@ function WaitingSection({
           <ClubBadge club={club} size={34} style={styles.dimmed} />
           <View style={styles.waitingText}>
             <Text style={styles.waitingClubName}>{club.name}</Text>
-            <Text style={styles.mutedBody}>Membership request sent. The captain will decide.</Text>
+            <Text style={styles.mutedBody}>Membership request sent. The Captain or a Manager will decide.</Text>
           </View>
         </Pressable>
       ))}
@@ -442,9 +522,10 @@ const styles = StyleSheet.create({
   errorBox: { alignItems: 'center', gap: spacing.md, paddingVertical: spacing.xl },
   error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
   section: { gap: 12 },
+  clubRows: { gap: spacing.sm },
   // The pill moves below the title only with very large text, when both no longer fit
   sectionHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, rowGap: spacing.sm },
-  sectionTitle: { fontSize: fontSize.heading, fontWeight: fontWeight.heavy, letterSpacing: -0.4, color: colors.text },
+  sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   pill: {
     marginLeft: 'auto',
     alignSelf: 'center',
@@ -460,11 +541,10 @@ const styles = StyleSheet.create({
   pillStatic: { paddingRight: 9 },
   // Wraps inside the pill with very large text
   pillText: { flexShrink: 1, fontSize: fontSize.small, fontWeight: fontWeight.bold },
-  noClubs: { fontSize: fontSize.subtitle, color: colors.muted },
   clubsCard: {
     borderRadius: radii.card,
     backgroundColor: colors.surface,
-    padding: 18,
+    padding: spacing.md,
     boxShadow: effects.cardShadow,
   },
   ringStack: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },

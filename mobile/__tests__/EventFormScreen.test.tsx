@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, ScrollView } from 'react-native';
 
 import type { ClubDetail, MemberRole } from '../src/api/clubs';
 import type { EventDetail, EventInput } from '../src/api/events';
@@ -119,26 +119,28 @@ async function chooseDay(field: 'Date' | 'End date', day: string, months = 0) {
   await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${day}`) }));
 }
 
-// Picks an answer of a dropdown ("Type" or "Visible to"): opens its list, then taps the answer
-async function choose(field: 'Type' | 'Visible to', answer: string) {
+type Dropdown = 'Type' | 'Visible to' | 'Start' | 'End';
+
+// Picks an answer of a dropdown: opens its list, then taps the answer
+async function choose(field: Dropdown, answer: string) {
   await fireEvent.press(screen.getByRole('button', { name: new RegExp(`^${field}: `) }));
   await fireEvent.press(screen.getByRole('radio', { name: answer }));
 }
 
 // The dropdown shows its chosen answer in its name, e.g. "Visible to: Everyone"
-const chosen = (field: 'Type' | 'Visible to', answer: string) => screen.getByRole('button', { name: `${field}: ${answer}` });
+const chosen = (field: Dropdown, answer: string) => screen.getByRole('button', { name: `${field}: ${answer}` });
 
 async function fillRequiredFields(start = '18:00') {
   await fireEvent.changeText(screen.getByLabelText('Title'), '  Robot Arena Night  ');
   await choose('Type', 'Social');
   await chooseDay('Date', 'Tuesday 15 December 2026');
-  await fireEvent.changeText(screen.getByLabelText('Start'), start);
+  await choose('Start', start);
   await fireEvent.changeText(screen.getByLabelText('Place'), ' Ayazağa campus, EEB 2104 ');
 }
 
 async function addEndTime(end: string) {
   await fireEvent.press(screen.getByRole('link', { name: 'Add an end time (optional)' }));
-  await fireEvent.changeText(screen.getByLabelText('End'), end);
+  await choose('End', end);
 }
 
 async function save() {
@@ -148,7 +150,18 @@ async function save() {
 const sentAnything = () => requests().some((key) => key.startsWith('POST') || key.startsWith('PATCH'));
 
 describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
-  it('sends the event with the times typed in the device time zone converted to UTC', async () => {
+  it('groups the fields into one card per topic', async () => {
+    await renderCreate();
+
+    expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual([
+      'New event',
+      'The event',
+      'Time and place',
+      'Visibility and details',
+    ]);
+  });
+
+  it('sends the event with the times chosen in the device time zone converted to UTC', async () => {
     const { onSaved } = await renderCreate();
     expect(requests()).toEqual(['GET /clubs/2']);
     expect(screen.getByRole('header', { name: 'New event' })).toBeOnTheScreen();
@@ -192,7 +205,7 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     expect(screen.getByText('Enter a title')).toBeOnTheScreen();
     expect(screen.getByText('Choose the type')).toBeOnTheScreen();
     expect(screen.getByText('Choose the date')).toBeOnTheScreen();
-    expect(screen.getByText('Enter the start time, e.g. 18:00')).toBeOnTheScreen();
+    expect(screen.getByText('Choose the time')).toBeOnTheScreen();
     expect(screen.getByText('Enter the place')).toBeOnTheScreen();
     expect(sentAnything()).toBe(false);
     expect(onSaved).not.toHaveBeenCalled();
@@ -213,26 +226,40 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     expect(sentAnything()).toBe(false);
   });
 
-  it.each(['25:00', '18', '1800', '18:60', '7:5', '6pm', '18:00:00'])(
-    'refuses the start time "%s", which is not HH:MM',
-    async (time) => {
-      await renderCreate();
-      await fillRequiredFields(time);
+  it('offers the times of a day every 15 minutes, and opens the list at 18:00', async () => {
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    await renderCreate();
+    expect(chosen('Start', 'not chosen')).toBeOnTheScreen();
 
-      await save();
+    await fireEvent.press(screen.getByRole('button', { name: /^Start: / }));
+    const times = screen.getAllByRole('radio').map((time) => time.props.accessibilityLabel);
+    expect(times).toHaveLength(96);
+    expect(times.slice(0, 3)).toEqual(['00:00', '00:15', '00:30']);
+    expect(times.at(-1)).toBe('23:45');
 
-      expect(screen.getByText('Enter the start time, e.g. 18:00')).toBeOnTheScreen();
-      expect(sentAnything()).toBe(false);
-    },
-  );
+    // With two earlier times still in view
+    scrollTo.mockClear();
+    await fireEvent(screen.getByRole('radio', { name: '18:00' }), 'layout', { nativeEvent: { layout: { x: 0, y: 72 * 48, width: 300, height: 48 } } });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 70 * 48, animated: false });
+  });
+
+  it('opens the end times about an hour after the start', async () => {
+    const scrollTo = ScrollView.prototype.scrollTo as jest.Mock;
+    await renderCreate();
+    await choose('Start', '09:30');
+    await fireEvent.press(screen.getByRole('link', { name: 'Add an end time (optional)' }));
+    await fireEvent.press(screen.getByRole('button', { name: /^End: / }));
+
+    scrollTo.mockClear();
+    await fireEvent(screen.getByRole('radio', { name: '10:30' }), 'layout', { nativeEvent: { layout: { x: 0, y: 42 * 48, width: 300, height: 48 } } });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 40 * 48, animated: false });
+  });
 
   it.each([
-    ['9:05', '2026-12-15T06:05:00.000Z'],
-    ['09:05', '2026-12-15T06:05:00.000Z'],
-    ['18.30', '2026-12-15T15:30:00.000Z'],
-    [' 23:59 ', '2026-12-15T20:59:00.000Z'],
-    ['0:00', '2026-12-14T21:00:00.000Z'],
-  ])('reads the start time "%s" as %s', async (time, startsAt) => {
+    ['00:00', '2026-12-14T21:00:00.000Z'],
+    ['09:15', '2026-12-15T06:15:00.000Z'],
+    ['23:45', '2026-12-15T20:45:00.000Z'],
+  ])('sends the start time %s as %s', async (time, startsAt) => {
     const { onSaved } = await renderCreate();
     await fillRequiredFields(time);
 
@@ -247,7 +274,7 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Lunch meeting');
     await choose('Type', 'Meeting');
     await chooseDay('Date', 'Thursday 10 December 2026');
-    await fireEvent.changeText(screen.getByLabelText('Start'), time);
+    await choose('Start', time);
     await fireEvent.changeText(screen.getByLabelText('Place'), 'EEB 2104');
 
     await save();
@@ -256,18 +283,18 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     expect(sentAnything()).toBe(false);
   });
 
-  it('accepts a start a minute from now', async () => {
+  it('accepts the next quarter of an hour', async () => {
     const { onSaved } = await renderCreate();
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Lunch meeting');
     await choose('Type', 'Meeting');
     await chooseDay('Date', 'Thursday 10 December 2026');
-    await fireEvent.changeText(screen.getByLabelText('Start'), '12:01');
+    await choose('Start', '12:15');
     await fireEvent.changeText(screen.getByLabelText('Place'), 'EEB 2104');
 
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(55));
-    expect(sentBody('POST /clubs/2/events')).toMatchObject({ starts_at: '2026-12-10T09:01:00.000Z', event_type: 'meeting' });
+    expect(sentBody('POST /clubs/2/events')).toMatchObject({ starts_at: '2026-12-10T09:15:00.000Z', event_type: 'meeting' });
   });
 
   it('offers no day before today in the date calendar', async () => {
@@ -283,13 +310,13 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
   it('refuses an end before the start, but accepts an end equal to the start (FR-52)', async () => {
     const { onSaved } = await renderCreate();
     await fillRequiredFields('18:00');
-    await addEndTime('17:59');
+    await addEndTime('17:45');
 
     await save();
     expect(screen.getByText('The end cannot be before the start')).toBeOnTheScreen();
     expect(sentAnything()).toBe(false);
 
-    await fireEvent.changeText(screen.getByLabelText('End'), '18:00');
+    await choose('End', '18:00');
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(55));
@@ -299,27 +326,17 @@ describe('EventFormScreen: new event (M-12, FR-51, FR-52)', () => {
     });
   });
 
-  it('refuses an end time that is not HH:MM', async () => {
-    await renderCreate();
-    await fillRequiredFields();
-    await addEndTime('8pm');
-
-    await save();
-
-    expect(screen.getByText('Enter the end time, e.g. 20:00')).toBeOnTheScreen();
-    expect(sentAnything()).toBe(false);
-  });
-
-  it('forgets the end time and its error when the end time is removed', async () => {
+  it('asks for an end time that was added but not chosen, and forgets it when it is removed', async () => {
     const { onSaved } = await renderCreate();
     await fillRequiredFields();
-    await addEndTime('8pm');
+    await fireEvent.press(screen.getByRole('link', { name: 'Add an end time (optional)' }));
     await save();
-    expect(screen.getByText('Enter the end time, e.g. 20:00')).toBeOnTheScreen();
+    expect(screen.getByText('Choose the time')).toBeOnTheScreen();
+    expect(sentAnything()).toBe(false);
 
     await fireEvent.press(screen.getByRole('link', { name: 'Remove the end time' }));
-    expect(screen.queryByText('Enter the end time, e.g. 20:00')).toBeNull();
-    expect(screen.queryByLabelText('End')).toBeNull();
+    expect(screen.queryByText('Choose the time')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^End: / })).toBeNull();
     await save();
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(55));
@@ -471,8 +488,8 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
     expect(screen.getByRole('header', { name: 'Edit event' })).toBeOnTheScreen();
     expect(chosen('Type', 'Workshop')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Date: Tuesday 15 December 2026' })).toBeOnTheScreen();
-    expect(screen.getByLabelText('Start')).toHaveDisplayValue('18:00');
-    expect(screen.getByLabelText('End')).toHaveDisplayValue('20:00');
+    expect(chosen('Start', '18:00')).toBeOnTheScreen();
+    expect(chosen('End', '20:00')).toBeOnTheScreen();
     expect(screen.getByLabelText('Place')).toHaveDisplayValue('EEB 2104');
     expect(chosen('Visible to', 'Everyone')).toBeOnTheScreen();
     expect(screen.getByLabelText('Details (optional)')).toHaveDisplayValue('Bring a laptop.');
@@ -518,6 +535,26 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
     expect(screen.queryByText(/removes the answers of people who are not members/)).toBeNull();
   });
 
+  it('keeps a time between two quarters, e.g. from the web, as one more answer', async () => {
+    // 18:10 in Istanbul
+    routes['GET /events/9'] = () => jsonResponse(200, { event: { ...EVENT, starts_at: '2026-12-15T15:10:00Z' } });
+    const { onSaved } = await renderEdit();
+    expect(chosen('Start', '18:10')).toBeOnTheScreen();
+
+    await fireEvent.press(chosen('Start', '18:10'));
+    const times = screen.getAllByRole('radio').map((time) => time.props.accessibilityLabel);
+    expect(times.slice(72, 75)).toEqual(['18:00', '18:10', '18:15']);
+    expect(screen.getByRole('radio', { name: '18:10' })).toBeChecked();
+
+    // Another time, and back to the first one
+    await fireEvent.press(screen.getByRole('radio', { name: '19:00' }));
+    await choose('Start', '18:10');
+
+    await save();
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(9));
+    expect(sentBody('PATCH /events/9')).toMatchObject({ starts_at: '2026-12-15T15:10:00.000Z' });
+  });
+
   it('can take the end time off an event, which sends ends_at null', async () => {
     const { onSaved } = await renderEdit();
 
@@ -533,7 +570,7 @@ describe('EventFormScreen: edit event (M-12, FR-53)', () => {
       jsonResponse(200, { event: { ...EVENT, starts_at: '2026-12-10T08:00:00Z', ends_at: null } });
     await render(<EventFormScreen mode="edit" eventId={9} {...makeCallbacks()} />);
     await screen.findByDisplayValue('ROS 2 Workshop');
-    expect(screen.getByLabelText('Start')).toHaveDisplayValue('11:00');
+    expect(chosen('Start', '11:00')).toBeOnTheScreen();
 
     await save();
 

@@ -8,14 +8,14 @@ import { fetchMyClubRole } from '../api/posts';
 import Avatar from '../components/Avatar';
 import { Badge } from '../components/Badges';
 import { ClubBadge } from '../components/ClubBadge';
-import ConfirmDialog from '../components/ConfirmDialog';
-import { cardShadowStyle, FeedbackText, StateView } from '../components/Feedback';
+import { cardShadowStyle, StateView } from '../components/Feedback';
+import HeaderMenu, { type MenuAction } from '../components/HeaderMenu';
 import { FadeIn } from '../components/Motion';
 import { EventPageSkeleton } from '../components/Skeleton';
 import ScreenHeader from '../components/ScreenHeader';
-import { Button, DecorativeIcon } from '../components/ui';
+import { DecorativeIcon } from '../components/ui';
 import { EVENT_TYPE, formatEventSchedule, studyYearLabel } from '../display';
-import { useAction } from '../hooks/useAction';
+import { useAction, type Feedback } from '../hooks/useAction';
 import { useRemoteData } from '../hooks/useRemoteData';
 import { useSafeInsets } from '../hooks/useSafeInsets';
 import { colors, contentMaxWidth, fontSize, fontWeight, radii, spacing } from '../theme';
@@ -68,6 +68,8 @@ export default function EventScreen({
     onSessionEnded,
   );
   const action = useAction(onSessionEnded);
+  // On its own, so a failed delete is answered in its question and not under the card
+  const deletion = useAction(onSessionEnded);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [openList, setOpenList] = useState<RsvpResponse | null>(null);
   const firstKey = useRef(refreshKey);
@@ -78,6 +80,18 @@ export default function EventScreen({
     void reload();
   }, [refreshKey, reload]);
 
+  // Draws the page again when the event starts, so the answers close while it is open
+  const [, redraw] = useState(0);
+  const startsAt = state.status === 'ready' ? state.data.event.starts_at : null;
+  useEffect(() => {
+    if (!startsAt) return;
+    const wait = new Date(startsAt).getTime() - Date.now();
+    // A timer cannot wait longer than this (about 24 days)
+    if (wait <= 0 || wait > 2 ** 31 - 1) return;
+    const timer = setTimeout(() => redraw((count) => count + 1), wait);
+    return () => clearTimeout(timer);
+  }, [startsAt]);
+
   const page = state.status === 'ready' ? state.data : null;
   const event = page?.event ?? null;
   const manager = page?.role === 'captain' || page?.role === 'manager';
@@ -85,11 +99,11 @@ export default function EventScreen({
   const canAnswer = page ? !isAdmin && page.role !== 'admin' : false;
 
   async function answer(response: RsvpResponse) {
-    if (!event || event.my_rsvp === response) return;
+    if (!event || event.my_rsvp === response || hasStarted(event)) return;
     const counts = await action.run(
       `rsvp-${response}`,
       () => setRsvp(event.id, response),
-      response === 'going' ? 'You are going. The event is highlighted in your calendar.' : 'You answered not going.',
+      response === 'going' ? 'You are going. It is highlighted in your calendar.' : 'You answered not going.',
     );
     if (!counts) return;
     update((data) => ({ ...data, event: { ...data.event, my_rsvp: response, rsvp_counts: counts } }));
@@ -99,19 +113,60 @@ export default function EventScreen({
 
   async function remove() {
     if (!event) return;
-    const done = await action.run('delete', async () => {
+    const done = await deletion.run('delete', async () => {
       await deleteEvent(event.id);
       return true;
     });
+    if (!done) return;
     setConfirmDelete(false);
-    if (done) onDeleted();
+    onDeleted();
   }
+
+  function closeDelete() {
+    setConfirmDelete(false);
+    deletion.clearFeedback();
+  }
+
+  // The answer is asked in a bar that stays in view; once the event has started it only says what it was
+  const answerBar = canAnswer && !started;
+
+  const menu: MenuAction[] = [
+    // A started event cannot be edited: the form and the API both refuse a past start
+    ...(started ? [] : [{ label: 'Edit event', icon: 'edit-2' as const, onPress: onEdit }]),
+    { label: 'Delete event', icon: 'trash-2', destructive: true, onPress: () => setConfirmDelete(true) },
+  ];
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Event" onBack={onBack} />
+      <ScreenHeader
+        title="Event"
+        onBack={onBack}
+        right={
+          event && manager ? (
+            <HeaderMenu
+              label="Event options"
+              actions={menu}
+              confirm={
+                confirmDelete
+                  ? {
+                      title: `Delete "${event.title}"?`,
+                      message: "Everyone's answers to it are deleted too. This cannot be undone.",
+                      confirmLabel: 'Delete event',
+                      destructive: true,
+                      busy: deletion.busy !== null,
+                      error: deletion.feedback?.text,
+                      onConfirm: () => void remove(),
+                      onCancel: closeDelete,
+                    }
+                  : null
+              }
+            />
+          ) : undefined
+        }
+      />
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.lg }]}
+        style={styles.page}
+        contentContainerStyle={[styles.content, { paddingBottom: (answerBar ? 0 : insets.bottom) + spacing.lg }]}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />
         }
@@ -151,54 +206,28 @@ export default function EventScreen({
               {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             </View>
 
-            <FeedbackText feedback={action.feedback} />
-
-            {canAnswer ? (
+            {canAnswer && started ? (
               <View style={styles.section}>
                 <Text style={styles.sectionTitle} accessibilityRole="header">
-                  Are you going?
+                  Your answer
                 </Text>
-                {started ? (
-                  <>
-                    <Button title="RSVP closed" disabled onPress={() => undefined} />
-                    <Text style={styles.muted}>Answers closed when the event started.</Text>
-                  </>
-                ) : (
-                  <View style={styles.answers} role="radiogroup" aria-label="Your answer">
-                    {(['going', 'not_going'] as const).map((response) => {
-                      const selected = event.my_rsvp === response;
-                      return (
-                        <Pressable
-                          key={response}
-                          role="radio"
-                          aria-checked={selected}
-                          aria-busy={action.busy === `rsvp-${response}`}
-                          disabled={action.busy !== null}
-                          onPress={() => void answer(response)}
-                          style={({ pressed }) => [
-                            styles.answer,
-                            selected && (response === 'going' ? styles.answerGoing : styles.answerNotGoing),
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          {selected ? <DecorativeIcon name="check" color={colors.onPrimary} /> : null}
-                          <Text style={[styles.answerText, selected && styles.answerTextSelected]}>
-                            {response === 'going' ? 'Going' : 'Not going'}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                )}
+                <View style={styles.closed}>
+                  {event.my_rsvp ? (
+                    <Badge label={event.my_rsvp === 'going' ? 'Going' : 'Not going'} tone={event.my_rsvp === 'going' ? 'accent' : 'neutral'} />
+                  ) : null}
+                  <Text style={[styles.muted, styles.closedText]}>
+                    {event.my_rsvp ? '' : 'You did not answer. '}Answers closed when the event started.
+                  </Text>
+                </View>
+                {/* The answer was on its way as the event started */}
+                {action.feedback?.kind === 'error' ? <Text style={styles.barError}>{action.feedback.text}</Text> : null}
               </View>
             ) : null}
 
             <View style={styles.section}>
-              <Text style={styles.counts} accessibilityRole="header">
-                {event.rsvp_counts.going} going · {event.rsvp_counts.not_going} not going
-              </Text>
               <AttendeeList
                 title="Going"
+                count={event.rsvp_counts.going}
                 people={event.going}
                 open={openList === 'going'}
                 onToggle={() => setOpenList(openList === 'going' ? null : 'going')}
@@ -206,46 +235,117 @@ export default function EventScreen({
               />
               <AttendeeList
                 title="Not going"
+                count={event.rsvp_counts.not_going}
                 people={event.not_going}
                 open={openList === 'not_going'}
                 onToggle={() => setOpenList(openList === 'not_going' ? null : 'not_going')}
                 onOpenUser={onOpenUser}
               />
             </View>
-
-            {manager ? (
-              <View style={[styles.section, styles.manage]}>
-                {/* A started event cannot be edited: the form and the API both refuse a past start */}
-                {!started ? <Button title="Edit event" variant="outline" icon="edit-2" onPress={onEdit} /> : null}
-                <Button title="Delete event" variant="danger" icon="trash-2" onPress={() => setConfirmDelete(true)} />
-              </View>
-            ) : null}
           </FadeIn>
         ) : null}
       </ScrollView>
 
-      <ConfirmDialog
-        visible={confirmDelete}
-        title={event ? `Delete "${event.title}"?` : 'Delete the event?'}
-        message="Everyone's answers to it are deleted too. This cannot be undone."
-        confirmLabel="Delete event"
-        destructive
-        busy={action.busy === 'delete'}
-        onConfirm={() => void remove()}
-        onCancel={() => setConfirmDelete(false)}
-      />
+      {event && answerBar ? (
+        <AnswerBar
+          chosen={event.my_rsvp}
+          busy={action.busy}
+          feedback={action.feedback}
+          bottomInset={insets.bottom}
+          onAnswer={(response) => void answer(response)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+// The longest text of the line under the answers
+const CAN_CHANGE = 'You can change your answer until the event starts.';
+
+// "Are you going?", pinned to the bottom of the screen like the comment box of a post, so it is in
+// reach however long the description is. The line under the buttons is always there, first with
+// what there is to know and then with how the answer went, and keeps room for its longest text:
+// the buttons do not move as you tap. Only the reason of a refused answer may take more.
+function AnswerBar({
+  chosen,
+  busy,
+  feedback,
+  bottomInset,
+  onAnswer,
+}: {
+  chosen: RsvpResponse | null;
+  busy: string | null;
+  feedback: Feedback | null;
+  bottomInset: number;
+  onAnswer: (response: RsvpResponse) => void;
+}) {
+  const note = feedback ?? { kind: 'info' as const, text: chosen ? CAN_CHANGE : 'Answers close when the event starts.' };
+  // While an answer is on its way the line stays as it was, so a screen reader hears only the result
+  const [shown, setShown] = useState<{ kind: 'info' | Feedback['kind']; text: string }>(note);
+  if (busy === null && (shown.text !== note.text || shown.kind !== note.kind)) setShown(note);
+  const error = shown.kind === 'error';
+
+  return (
+    <View style={[styles.bar, { paddingBottom: bottomInset + 10 }]}>
+      <View style={styles.barInner}>
+        <Text style={styles.barTitle} accessibilityRole="header">
+          Are you going?
+        </Text>
+        <View style={styles.answers} role="radiogroup" aria-label="Your answer">
+          {(['going', 'not_going'] as const).map((response) => {
+            const selected = chosen === response;
+            return (
+              <Pressable
+                key={response}
+                role="radio"
+                aria-checked={selected}
+                aria-busy={busy === `rsvp-${response}`}
+                disabled={busy !== null}
+                onPress={() => onAnswer(response)}
+                style={({ pressed }) => [
+                  styles.answer,
+                  selected && (response === 'going' ? styles.answerGoing : styles.answerNotGoing),
+                  pressed && styles.pressed,
+                ]}
+              >
+                {selected ? <DecorativeIcon name="check" color={colors.onPrimary} /> : null}
+                <Text style={[styles.answerText, selected && styles.answerTextSelected]}>
+                  {response === 'going' ? 'Going' : 'Not going'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View>
+          {error ? null : (
+            <Text style={[styles.barNote, styles.unseen]} accessible={false} aria-hidden>
+              {CAN_CHANGE}
+            </Text>
+          )}
+          <Text
+            style={[styles.barNote, error ? styles.barError : styles.barNoteOver, shown.kind === 'success' && styles.barSuccess]}
+            accessibilityLiveRegion="polite"
+            role={error ? 'alert' : undefined}
+          >
+            {shown.text}
+          </Text>
+        </View>
+      </View>
     </View>
   );
 }
 
 function AttendeeList({
   title,
+  count,
   people,
   open,
   onToggle,
   onOpenUser,
 }: {
   title: string;
+  // The server's count, which changes with your answer before the new list arrives
+  count: number;
   people: Attendee[];
   open: boolean;
   onToggle: () => void;
@@ -256,13 +356,13 @@ function AttendeeList({
       <Pressable
         accessibilityRole="button"
         aria-expanded={open}
-        accessibilityLabel={`${title}, ${people.length} ${people.length === 1 ? 'person' : 'people'}`}
+        accessibilityLabel={`${title}, ${count} ${count === 1 ? 'person' : 'people'}`}
         disabled={people.length === 0}
         onPress={onToggle}
         style={({ pressed }) => [styles.listHead, pressed && styles.pressed]}
       >
         <Text style={styles.listTitle}>
-          {title} ({people.length})
+          {title} ({count})
         </Text>
         {people.length > 0 ? <DecorativeIcon name={open ? 'chevron-up' : 'chevron-down'} color={colors.muted} /> : null}
       </Pressable>
@@ -293,10 +393,11 @@ function AttendeeList({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.md },
+  page: { flex: 1 },
+  content: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.lg },
   // Fades the page in as one block, keeping the gap of `content` between its parts
-  fadeGroup: { gap: spacing.md },
-  card: { padding: 20, borderRadius: radii.card, backgroundColor: colors.surface, gap: spacing.sm },
+  fadeGroup: { gap: spacing.lg },
+  card: { padding: spacing.md, borderRadius: radii.card, backgroundColor: colors.surface, gap: spacing.sm },
   club: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
   clubName: { flex: 1, fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   title: { fontSize: fontSize.headline, fontWeight: fontWeight.heavy, letterSpacing: -0.5, color: colors.text },
@@ -308,6 +409,22 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   sectionTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text },
   muted: { fontSize: fontSize.label, color: colors.muted },
+  closed: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  closedText: { flexShrink: 1 },
+  bar: {
+    paddingTop: 10,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairline,
+  },
+  barInner: { width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center', gap: spacing.sm },
+  barTitle: { fontSize: fontSize.label, fontWeight: fontWeight.bold, color: colors.text },
+  barNote: { fontSize: fontSize.small, lineHeight: 18, color: colors.muted },
+  barNoteOver: { position: 'absolute', top: 0, left: 0, right: 0 },
+  unseen: { opacity: 0 },
+  barSuccess: { color: colors.success },
+  barError: { fontSize: fontSize.small, color: colors.error },
   answers: { flexDirection: 'row', gap: spacing.sm },
   answer: {
     flex: 1,
@@ -326,13 +443,11 @@ const styles = StyleSheet.create({
   answerNotGoing: { backgroundColor: colors.primary, borderColor: colors.primary },
   answerText: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   answerTextSelected: { color: colors.onPrimary },
-  counts: { fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   list: { borderRadius: radii.row, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface, overflow: 'hidden' },
   listHead: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 },
   listTitle: { fontSize: fontSize.subtitle, fontWeight: fontWeight.bold, color: colors.text },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: colors.hairline },
   personText: { flex: 1 },
   personName: { fontSize: fontSize.subtitle, fontWeight: fontWeight.semibold, color: colors.text },
-  manage: { marginTop: spacing.sm, paddingTop: spacing.md, borderTopWidth: 1, borderTopColor: colors.hairline },
   pressed: { opacity: 0.7 },
 });

@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Animated, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Animated, FlatList, Keyboard, Platform, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { ApiError } from '../api/client';
 import {
@@ -22,18 +22,19 @@ import {
   type EventType,
 } from '../api/discover';
 import { ClubBadge } from '../components/ClubBadge';
-import { usePostDeleted } from '../postEvents';
+import { usePostDeleted, usePostLiked } from '../postEvents';
 import { knownPreference, PREFERENCE_KEYS, readPreference, writePreference } from '../preferences';
 import DiscoverFilters, {
   DiscoverFilterButton,
-  DiscoverFilterPanel,
+  DiscoverFilterSheet,
   DiscoverTabBar,
 } from '../components/DiscoverFilters';
+import { EmptyState } from '../components/Feedback';
 import { FadeIn, usePressScale } from '../components/Motion';
 import PostCard from '../components/PostCard';
 import { ClubCardSkeleton, EventCardSkeleton, PostCardSkeleton, Skeleton } from '../components/Skeleton';
 import TabHeader from '../components/TabHeader';
-import { Button, DecorativeIcon } from '../components/ui';
+import { Button } from '../components/ui';
 import {
   CATEGORY,
   EVENT_TYPE,
@@ -43,7 +44,7 @@ import {
   ROLE,
   type MembershipRole,
 } from '../display';
-import { categoryColors, colors, contentMaxWidth, effects, fontSize, fontWeight, iconSize, radii, spacing } from '../theme';
+import { colors, contentMaxWidth, effects, fontSize, fontWeight, radii, spacing } from '../theme';
 
 type Props = {
   onSessionEnded: (message: string) => void;
@@ -59,7 +60,7 @@ type Props = {
   isAdmin?: boolean;
 };
 
-// Where the tab and the dropdown filters are kept on the device between visits
+// Where the tab and the filters of the sheet are kept on the device between visits
 export const DISCOVER_FILTERS_KEY = PREFERENCE_KEYS.discoverFilters;
 
 function savedFiltersOrInitial(raw: string | null | undefined): DiscoverFilterState {
@@ -91,7 +92,6 @@ type DiscoverRow =
 const SESSION_ENDED = 'Your session has ended. Please log in again.';
 // Opening a post is optional on this screen; PostCard always wants a handler
 const doNothing = () => {};
-const GOING_COLOR = categoryColors.sports;
 
 function isMemberRole(role: DiscoverClub['my_role']): role is MembershipRole {
   return role === 'captain' || role === 'manager' || role === 'member';
@@ -170,7 +170,7 @@ export default function DiscoverScreen({
   );
   const [restored, setRestored] = useState(() => knownPreference(DISCOVER_FILTERS_KEY) !== undefined);
   const changedBeforeRestore = useRef(false);
-  // The dropdown of the header's Filters button
+  // The sheet of the header's Filters button
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [committedQuery, setCommittedQuery] = useState('');
   const [state, setState] = useState<ScreenState>({ status: 'loading' });
@@ -185,6 +185,19 @@ export default function DiscoverScreen({
     setState((prev) =>
       prev.status === 'ready' && prev.tab === 'posts'
         ? { ...prev, items: prev.items.filter((item) => item.id !== postId), total: Math.max(0, prev.total - 1) }
+        : prev,
+    ),
+  );
+  // Posts are drawn by the Home feed's PostCard, which likes a post itself (useLike); the
+  // server's answer is kept in the list so a card that scrolls away and back shows it, also
+  // when the like was given on the post's own page or in another list
+  usePostLiked((postId, liked, likeCount) =>
+    setState((prev) =>
+      prev.status === 'ready' && prev.tab === 'posts'
+        ? {
+            ...prev,
+            items: prev.items.map((item) => (item.id === postId ? { ...item, liked, like_count: likeCount } : item)),
+          }
         : prev,
     ),
   );
@@ -216,7 +229,7 @@ export default function DiscoverScreen({
     };
   }, [restored]);
 
-  // Keep the tab and the dropdown choices for the next visit
+  // Keep the tab and the choices of the sheet for the next visit
   useEffect(() => {
     if (!restored) return;
     void writePreference(DISCOVER_FILTERS_KEY, serializeDiscoverFilters(filters));
@@ -368,6 +381,12 @@ export default function DiscoverScreen({
     );
   }
 
+  function openFilters() {
+    // The search box may have left the keyboard open
+    Keyboard.dismiss();
+    setFiltersOpen(true);
+  }
+
   function handleResetFilters() {
     setCommittedQuery('');
     setFilters((current) => ({
@@ -428,19 +447,6 @@ export default function DiscoverScreen({
   });
   const toggleFollow = useCallback((club: DiscoverClub) => void latestToggleFollow.current(club), []);
 
-  // Posts are drawn by the Home feed's PostCard, which likes a post itself (useLike); the
-  // server's answer is kept in the list so a card that scrolls away and back shows it
-  const updatePostLike = useCallback((postId: number, liked: boolean, likeCount: number) => {
-    setState((prev) =>
-      prev.status === 'ready' && prev.tab === 'posts'
-        ? {
-            ...prev,
-            items: prev.items.map((item) => (item.id === postId ? { ...item, liked, like_count: likeCount } : item)),
-          }
-        : prev,
-    );
-  }, []);
-
   const rows: DiscoverRow[] =
     state.status !== 'ready'
       ? []
@@ -450,10 +456,15 @@ export default function DiscoverScreen({
           ? state.items.map((item) => ({ key: `event-${item.id}`, kind: 'event', item }))
           : state.items.map((item) => ({ key: `post-${item.id}`, kind: 'post', item }));
 
-  const resultCount = state.status === 'ready' ? state.total : undefined;
+  // Not while the typed word still waits to be searched: the total is that of the list before
+  const searched = filters.tab === 'posts' || filters.query.trim() === committedQuery;
+  const resultCount = state.status === 'ready' && searched ? state.total : undefined;
   const activeFilters = hasActiveDiscoverFilters(filters);
 
-  const header = (
+  const noticeError = state.status === 'ready' ? state.noticeError : undefined;
+
+  // On Posts there is nothing to say above the list until a category is chosen
+  const header = filters.tab === 'posts' && !activeFilters && !noticeError ? undefined : (
     <View style={styles.headerBlock}>
       <DiscoverFilters
         value={filters}
@@ -461,9 +472,9 @@ export default function DiscoverScreen({
         onSubmitSearch={() => setCommittedQuery(filters.query.trim())}
         resultCount={resultCount}
       />
-      {state.status === 'ready' && state.noticeError ? (
+      {noticeError ? (
         <Text style={styles.noticeError} role="alert" accessibilityLiveRegion="polite">
-          {state.noticeError}
+          {noticeError}
         </Text>
       ) : null}
     </View>
@@ -506,22 +517,17 @@ export default function DiscoverScreen({
       <TabHeader
         title="Discover"
         subtitle="Find your people at ITU"
-        right={
-          <DiscoverFilterButton value={filters} open={filtersOpen} onToggle={() => setFiltersOpen((open) => !open)} />
-        }
+        right={<DiscoverFilterButton value={filters} onPress={openFilters} />}
         bottom={<DiscoverTabBar activeTab={filters.tab} onSelectTab={(tab) => changeFilters({ ...filters, tab })} />}
       />
-      {/* Stays under the header, so it shows wherever the list is scrolled to */}
-      {filtersOpen ? (
-        <View style={styles.panelWrap}>
-          <DiscoverFilterPanel value={filters} onChange={changeFilters} onClose={() => setFiltersOpen(false)} />
-        </View>
-      ) : null}
       <FlatList
         style={styles.list}
         contentContainerStyle={[styles.content, { paddingBottom: spacing.md + bottomInset }]}
         scrollIndicatorInsets={{ bottom: bottomInset }}
         keyboardShouldPersistTaps="handled"
+        // Dragging the results closes the keyboard, which otherwise covers half of them. Not on
+        // the web, where any scroll, also the browser's own, would take the focus from the search box
+        keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
         data={rows}
         keyExtractor={(row) => row.key}
         ListHeaderComponent={header}
@@ -553,12 +559,19 @@ export default function DiscoverScreen({
                 onOpen={onOpenPost ?? doNothing}
                 onOpenClub={onOpenClub}
                 onSessionEnded={onSessionEnded}
-                onLikeChange={updatePostLike}
                 canLike={!isAdmin}
               />
             )}
           </FadeIn>
         )}
+      />
+
+      <DiscoverFilterSheet
+        visible={filtersOpen}
+        value={filters}
+        onChange={changeFilters}
+        onClose={() => setFiltersOpen(false)}
+        resultCount={resultCount}
       />
     </View>
   );
@@ -591,16 +604,13 @@ function EmptyResults({ tab, hasFilters, onReset }: { tab: DiscoverTab; hasFilte
           };
 
   return (
-    <View style={styles.emptyCard}>
-      <View style={styles.emptyIconCircle}>
-        <DecorativeIcon name={copy.icon} size={iconSize.md} color={colors.primary} />
-      </View>
-      <Text style={styles.emptyTitle} accessibilityRole="header">
-        {copy.title}
-      </Text>
-      <Text style={styles.emptyBody}>{copy.body}</Text>
-      {hasFilters ? <Button title="Reset filters" variant="outline" onPress={onReset} /> : null}
-    </View>
+    <EmptyState
+      icon={copy.icon}
+      title={copy.title}
+      message={copy.body}
+      actionLabel={hasFilters ? 'Reset filters' : undefined}
+      onAction={onReset}
+    />
   );
 }
 
@@ -722,7 +732,7 @@ const DiscoverEventCard = memo(function DiscoverEventCard({
               <Text style={[styles.typeBadge, { borderColor: category.color, color: category.color }]}>
                 {typeLabel}
               </Text>
-              {going ? <Text style={[styles.smallBadge, { backgroundColor: GOING_COLOR }]}>Going</Text> : null}
+              {going ? <Text style={[styles.smallBadge, styles.going]}>Going</Text> : null}
             </View>
             <Text style={styles.cardTitle}>{event.title}</Text>
             <Text style={styles.metaText}>{[schedule, event.location].filter(Boolean).join(' · ')}</Text>
@@ -758,13 +768,6 @@ const DiscoverEventCard = memo(function DiscoverEventCard({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   list: { flex: 1 },
-  panelWrap: {
-    width: '100%',
-    maxWidth: contentMaxWidth,
-    alignSelf: 'center',
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md,
-  },
   content: {
     width: '100%',
     maxWidth: contentMaxWidth,
@@ -778,26 +781,6 @@ const styles = StyleSheet.create({
   // The same gap as between the cards of the list
   skeleton: { gap: 14 },
   errorText: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
-  emptyCard: {
-    borderRadius: radii.card,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.hairline,
-    padding: spacing.lg,
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  emptyIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: radii.pill,
-    backgroundColor: colors.wash,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.xs,
-  },
-  emptyTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, color: colors.text, textAlign: 'center' },
-  emptyBody: { fontSize: fontSize.label, lineHeight: 20, color: colors.muted, textAlign: 'center', marginBottom: spacing.xs },
   card: {
     borderRadius: radii.card,
     backgroundColor: colors.surface,
@@ -810,6 +793,8 @@ const styles = StyleSheet.create({
   clubTitleCol: { flex: 1, gap: 3 },
   titleWithBadge: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   cardTitle: { fontSize: fontSize.lead, fontWeight: fontWeight.heavy, letterSpacing: -0.3, color: colors.text },
+  // The accent fill marks "Going" on every screen (StyleGuide §1)
+  going: { backgroundColor: colors.accent },
   smallBadge: {
     paddingHorizontal: 8,
     paddingVertical: 3,

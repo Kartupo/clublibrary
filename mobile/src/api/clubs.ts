@@ -66,6 +66,7 @@ export type JoinRequest = {
 };
 
 export type ClubRequest = {
+  // Also the id of the club once the request is approved: the request becomes the club
   id: number;
   name: string;
   kind: ClubKind;

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { fetchMyClubRequests, type ClubRequest } from '../api/clubs';
@@ -14,8 +15,11 @@ type Props = {
   onBack: () => void;
   onSessionEnded: (message: string) => void;
   onRequestClub: () => void;
+  onOpenClub: (clubId: number) => void;
   // Shown once after a request was sent from M-17
   justSent?: boolean;
+  // Changes when the screen comes back into view, e.g. after sending a request
+  refreshKey?: number;
 };
 
 const STATUS: Record<ClubRequest['status'], { label: string; tone: 'accent' | 'success' | 'neutral' }> = {
@@ -27,9 +31,16 @@ const STATUS: Record<ClubRequest['status'], { label: string; tone: 'accent' | 's
 // My requests (M-18, FR-26): every club request of the user with its status and, for a
 // rejected one, the administrator's reason. A new club is requested from here (M-17), with the
 // button pinned under the list.
-export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub, justSent }: Props) {
+export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub, onOpenClub, justSent, refreshKey = 0 }: Props) {
   const insets = useSafeInsets();
-  const { state, refreshing, refresh, retry } = useRemoteData('my-club-requests', fetchMyClubRequests, onSessionEnded);
+  const { state, refreshing, refresh, retry, reload } = useRemoteData('my-club-requests', fetchMyClubRequests, onSessionEnded);
+  const firstKey = useRef(refreshKey);
+
+  useEffect(() => {
+    if (refreshKey === firstKey.current) return;
+    firstKey.current = refreshKey;
+    void reload();
+  }, [refreshKey, reload]);
 
   return (
     <View style={styles.screen}>
@@ -61,29 +72,33 @@ export default function MyRequestsScreen({ onBack, onSessionEnded, onRequestClub
               const status = STATUS[req.status] ?? STATUS.pending;
               const sentOn = formatPostDate(req.created_at);
               return (
-                <View
-                  key={req.id}
-                  style={styles.row}
-                  accessible
-                  accessibilityLabel={[
-                    `${req.name}, ${status.label}`,
-                    `${KIND[req.kind]}, ${CATEGORY[req.category]?.label ?? req.category}`,
-                    sentOn ? `sent ${sentOn}` : '',
-                    req.status === 'rejected' && req.rejection_reason ? `Reason: ${req.rejection_reason}` : '',
-                  ]
-                    .filter(Boolean)
-                    .join('. ')}
-                >
-                  <View style={styles.rowHead}>
-                    <Text style={styles.name}>{req.name}</Text>
-                    <Badge label={status.label} tone={status.tone} />
+                <View key={req.id} style={styles.row}>
+                  <View
+                    style={styles.request}
+                    accessible
+                    accessibilityLabel={[
+                      `${req.name}, ${status.label}`,
+                      `${KIND[req.kind]}, ${CATEGORY[req.category]?.label ?? req.category}`,
+                      sentOn ? `sent ${sentOn}` : '',
+                      req.status === 'rejected' && req.rejection_reason ? `Reason: ${req.rejection_reason}` : '',
+                    ]
+                      .filter(Boolean)
+                      .join('. ')}
+                  >
+                    <View style={styles.rowHead}>
+                      <Text style={styles.name}>{req.name}</Text>
+                      <Badge label={status.label} tone={status.tone} />
+                    </View>
+                    <Text style={styles.meta}>
+                      {KIND[req.kind]} · {CATEGORY[req.category]?.label ?? req.category}
+                      {sentOn ? ` · sent ${sentOn}` : ''}
+                    </Text>
+                    {req.status === 'rejected' && req.rejection_reason ? (
+                      <Text style={styles.reason}>Reason: {req.rejection_reason}</Text>
+                    ) : null}
                   </View>
-                  <Text style={styles.meta}>
-                    {KIND[req.kind]} · {CATEGORY[req.category]?.label ?? req.category}
-                    {sentOn ? ` · sent ${sentOn}` : ''}
-                  </Text>
-                  {req.status === 'rejected' && req.rejection_reason ? (
-                    <Text style={styles.reason}>Reason: {req.rejection_reason}</Text>
+                  {req.status === 'approved' ? (
+                    <Button title="Open club" accessibilityLabel={`Open club ${req.name}`} variant="outline" onPress={() => onOpenClub(req.id)} />
                   ) : null}
                 </View>
               );
@@ -115,7 +130,8 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   error: { fontSize: fontSize.subtitle, color: colors.error, textAlign: 'center' },
-  row: { gap: 4, padding: 14, borderRadius: radii.row, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
+  request: { gap: 4 },
+  row: { gap: 10, padding: 14, borderRadius: radii.row, borderWidth: 1, borderColor: colors.hairline, backgroundColor: colors.surface },
   rowHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   name: { flex: 1, fontSize: fontSize.body, fontWeight: fontWeight.bold, color: colors.text },
   meta: { fontSize: fontSize.label, color: colors.muted },
