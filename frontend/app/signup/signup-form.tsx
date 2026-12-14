@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
@@ -26,6 +26,17 @@ export function SignUpForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Next.js keeps this form in memory: back from "Use a different e-mail" it is ready again, with the
+  // name and the address to correct, but without the password
+  useEffect(
+    () => () => {
+      setPassword("");
+      setConfirm("");
+      setLoading(false);
+    },
+    [],
+  );
 
   // Checks done in the browser before anything is sent (FR-01, FR-02, FR-05, FR-06).
   // The backend checks the same rules again.

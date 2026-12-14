@@ -6,10 +6,16 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
 import { errorMessage, passwordProblem, resetPassword } from "@/lib/auth";
+import { useLeaveKey } from "@/lib/use-leave-key";
 
 type Errors = Partial<Record<"token" | "password" | "confirm", string>>;
 
+// Starts empty again when the page is opened a second time (Next.js keeps it in memory)
 export function ResetForm({ initialToken }: { initialToken: string }) {
+  return <Form key={`${useLeaveKey()} ${initialToken}`} initialToken={initialToken} />;
+}
+
+function Form({ initialToken }: { initialToken: string }) {
   const [token, setToken] = useState(initialToken);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");

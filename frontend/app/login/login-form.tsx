@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/text-field";
 import { ApiError } from "@/lib/api";
 import { errorMessage, isUniversityEmail, login, normalizeEmail, UNIVERSITY_DOMAIN } from "@/lib/auth";
-import { saveSession } from "@/lib/session";
+import { safeNextPath, startPage } from "@/lib/navigation";
+import { saveSession, sessionEnded, subscribeToSession } from "@/lib/session";
 
 type Errors = Partial<Record<"email" | "password", string>>;
 
@@ -20,6 +21,18 @@ export function LoginForm() {
   const [formError, setFormError] = useState("");
   const [notVerified, setNotVerified] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const ended = useSyncExternalStore(subscribeToSession, sessionEnded, () => false);
+
+  // Next.js can keep this form in memory: after a log out it must not come back with the password in
+  // it and a button that is still "Logging in…"
+  useEffect(
+    () => () => {
+      setPassword("");
+      setLoading(false);
+    },
+    [],
+  );
 
   function validate(): Errors {
     const next: Errors = {};
@@ -41,10 +54,10 @@ export function LoginForm() {
       const result = await login({ email: normalizeEmail(email), password });
       // FR-13: keep the user logged in on this device
       saveSession({ token: result.access_token, user: result.user });
-      // Back to the page that asked for login (?next=/profile), else the profile.
-      // Only addresses inside this site are followed.
+      // Back to the page that asked for login (?next=/clubs/3), else the start page
       const next = new URLSearchParams(window.location.search).get("next");
-      router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : "/profile");
+      // replace: Back must not lead to this form again
+      router.replace(safeNextPath(next, window.location.origin, startPage(result.user)));
     } catch (err) {
       // FR-14: the backend sends one message for a wrong e-mail or a wrong password.
       // FR-12: an unverified account gets 403 and can ask for a new verification e-mail.
@@ -56,6 +69,11 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5">
+      {ended && !formError ? (
+        <p role="alert" className="text-sm font-semibold">
+          Your session has ended. Please log in again.
+        </p>
+      ) : null}
       <TextField
         id="email"
         label="University e-mail"
@@ -88,7 +106,7 @@ export function LoginForm() {
             <>
               {" "}
               <Link
-                href={`/verify-email?email=${encodeURIComponent(normalizeEmail(email))}`}
+                href={`/verify-email?sent=0&email=${encodeURIComponent(normalizeEmail(email))}`}
                 className="text-primary hover:underline"
               >
                 Resend verification e-mail

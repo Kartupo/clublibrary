@@ -12,8 +12,15 @@ import {
   normalizeEmail,
   UNIVERSITY_DOMAIN,
 } from "@/lib/auth";
+import { useLeaveKey } from "@/lib/use-leave-key";
 
+// Next.js keeps this page in memory: opened again, it must ask for the address again, e.g. after a
+// typing mistake or when the first link is too old (FR-16)
 export function ForgotForm() {
+  return <Form key={useLeaveKey()} />;
+}
+
+function Form() {
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState("");
   const [formError, setFormError] = useState("");

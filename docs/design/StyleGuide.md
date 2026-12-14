@@ -31,7 +31,7 @@ Rules:
 
 ## 2. Typography
 
-System font on both platforms (San Francisco on iOS, Roboto on Android, system sans on the web), so no font files are needed.
+The app uses the system font (San Francisco on iOS, Roboto on Android), so it needs no font files. The website uses DM Sans for text and Archivo Black for the logo and headlines; both come with the website (`@fontsource`), nothing is loaded from Google.
 
 | Style | Size | Weight | Use |
 |---|---|---|---|
@@ -81,20 +81,20 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 | Button (link) | Transparent, `primary` text, 15 px |
 | Button (accent) | `accent` fill, `onPrimary` text, used for "Going" and "Join" on cards for "Find a club to join" on your own profile, and for "Add proof" on a club request |
 | Button (soft) | App only. Pale teal with `primary` text (Change photo), or pale red with `error` text for an action that removes something (Remove photo); 1 px edge in a slightly darker shade |
-| Post photo | App only. Edge to edge in its card, in its own shape. In feeds between 3:4 and 1.91:1 (beyond that it is trimmed), with "+2" for further files; on an open post never trimmed, and several are swiped sideways with dots and a "1 / 2" counter while the gallery's height follows the photo in view |
+| Post photo | In the app (the website: §6). Edge to edge in its card, in its own shape. In feeds between 3:4 and 1.91:1 (beyond that it is trimmed), with "+2" for further files; on an open post never trimmed, and several are swiped sideways with dots and a "1 / 2" counter while the gallery's height follows the photo in view |
 | Slider choice | App only, for two or three short answers (Club / Project Team). `wash` capsule, 52 px high, with a `primary` thumb that slides under the chosen answer; chosen text `onPrimary`, the other `text` |
-| Pill tabs | App only, for the lists of Discover and of a club (`components/PillTabs.tsx`). One 48 px pill per tab with its icon; the chosen one fills with a gradient in its own colour (`sectionColors`) and white text. On a club, Events and Members show their count in `muted` beside the label; while join requests wait, their number in an `accent` circle takes the place of the member count. Where there is no room (a small phone, large text) the icons go first |
-| Three dots | App only, for what one can do with an event, a post or a club (Edit, Delete, Leave). A `sand` button like Save, 48 px square, at the right end of the header (`components/HeaderMenu.tsx`). It opens a sheet with one row per action, the destructive one in `error`, and Cancel. Deleting or leaving asks first; if it fails, the question stays and says why |
-| Sheet | App only (`components/BottomSheet.tsx`). White, from the bottom over the dimmed screen, 24 px upper corners and a short `sand` bar on top. Tapping outside closes it. Used by the three dots and by Discover's filters, where a choice works at once, what does not fit scrolls, and the `primary` button says how many results are left ("Show 3 events") |
+| Pill tabs | In the app (the website: §6), for the lists of Discover and of a club (`components/PillTabs.tsx`). One 48 px pill per tab with its icon; the chosen one fills with a gradient in its own colour (`sectionColors`) and white text. On a club, Events and Members show their count in `muted` beside the label; while join requests wait, their number in an `accent` circle takes the place of the member count. Where there is no room (a small phone, large text) the icons go first |
+| Three dots | In the app (the website: §6), for what one can do with an event, a post or a club (Edit, Delete, Leave). A `sand` button like Save, 48 px square, at the right end of the header (`components/HeaderMenu.tsx`). It opens a sheet with one row per action, the destructive one in `error`, and Cancel. Deleting or leaving asks first; if it fails, the question stays and says why |
+| Sheet | In the app (`components/BottomSheet.tsx`; the website: §6). White, from the bottom over the dimmed screen, 24 px upper corners and a short `sand` bar on top. Tapping outside closes it. Used by the three dots and by Discover's filters, where a choice works at once, what does not fit scrolls, and the `primary` button says how many results are left ("Show 3 events") |
 | Text field | Label above (14, medium), white fill, 1 px `sand` border, error text below in `error`; border turns `error` on invalid input. In the app a rule to know before typing ("At least 8 characters") stands below in `muted` until an error takes its place, and the club description, the interests and the text of a post count their characters below at the right ("224/5000", in `error` when too long) |
 | Password field | App only. A text field with an eye at its right end, 48 px to touch, that shows what is typed; the eye is crossed out while it is shown |
 | Time | App only. A dropdown with every 15 minutes of the day, in the same window as the other dropdowns; about six are in view, and it opens at the chosen time, else at 18:00 (an end time: about an hour after the start) |
 | Card | `surface` fill, the soft card shadow (see Elevation), 18 px radius (`card`), 16 px padding |
-| Form card | App only. Every form after log-in is a column of cards, one per topic: a section title (18 px), then the topic's fields in a white card (`components/FormSection.tsx`). A count can stand beside the title ("3 tags", "2/10"). A card that explains itself, such as a photo with its buttons, has no title |
+| Form card | In the app (the website: §6). Every form after log-in is a column of cards, one per topic: a section title (18 px), then the topic's fields in a white card (`components/FormSection.tsx`). A count can stand beside the title ("3 tags", "2/10"). A card that explains itself, such as a photo with its buttons, has no title |
 | Avatar | Circle, `primary` fill with white initials when there is no photo; 30 px in lists, 72 px on profiles |
 | Badge | 12 px text, `sand` fill with `text` color for neutral (for example "Members only"); `accent` fill with `onPrimary` text for pending, new, or warnings (for example "Same name" on administrator screens) |
 | Role chip | Member, Manager, Captain shown as small badges on member lists |
-| Club row | App only (`components/ClubRow.tsx`), on the Clubs tab and for the clubs on a profile. Logo (44 px), the name over the full width and at most two lines, kind and category, then the role chip under them. A request still waiting has a "Pending" badge and "Waiting for the club to answer" |
+| Club row | In the app (`components/ClubRow.tsx`; the website: §6), on the Clubs tab and for the clubs on a profile. Logo (44 px), the name over the full width and at most two lines, kind and category, then the role chip under them. A request still waiting has a "Pending" badge and "Waiting for the club to answer" |
 | Count tile | App only, on your own profile: the number with its icon in a category colour on 8 % of that colour, its label below, at least 56 px high. It goes to its list further down; without such a list it is grey and no button |
 | Banner / error | `error` text under the form, no colored box |
 | Empty state | Dashed `sand` outline with a `primary` icon in a 52 px `wash` circle, a title (18 px), and, where they help, one or two short lines in `muted` and one action. In the app every empty screen and list uses the same one (`EmptyState` in `components/Feedback.tsx`). A short note inside a filled screen ("No events on this day.") stays plain text |
@@ -104,7 +104,7 @@ Copy style: all interface text in English, sentence case, verb-first button labe
 | Progress bar | 6 px high, `sand` track, `primary` fill, percentage in Caption on the right; one bar per photo or video while it uploads |
 | File field | Label above (in the app the title of its form card), `[ Choose file ]` link button, the chosen file name in Body, and the allowed formats and maximum size below in Caption (`muted`). Used for the club request proof and post media |
 | Teaser card | Card with `background` fill instead of `surface`, event title, type, and start date and time, a "Members only" badge (neutral), and the line "Join the club to see details" in `muted`. No location, description, or RSVP buttons |
-| Table (web, administrator) | shadcn/ui table: header row in Label style, 1 px `sand` row dividers, 48 px rows, actions as link buttons in the last column |
+| Table (web, administrator) | shadcn/ui table: header row in Label style, 1 px `sand` row dividers, 48 px rows; a row opens what it names, and on phones the rows are cards (`components/admin/link-table.tsx`) |
 
 ## 5. Navigation
 
@@ -122,9 +122,27 @@ The active tab uses `primary`; inactive tabs use `muted`. Auth screens (sign up,
 
 **Platform Administrator (web only).** Administrator accounts do not get the five tabs. They get a top navigation with **Club requests** (W-01) and **Clubs** (W-02: club pages in read-only form, without Join, Follow, RSVP, like, or comment buttons), and a *Log out* link.
 
-## 6. Web alignment (for the Frontend Lead)
+## 6. The website
 
-- `accent` changed from `#B4552D` to `#AD512B` for contrast; update it in `mobile/src/theme.ts` and in `frontend/app/globals.css` too.
-- Add the palette to `frontend/app/globals.css` as CSS variables, and map shadcn's `--primary`, `--background`, `--foreground`, `--border`, `--destructive` and `--radius` (0.625rem) to the tokens above.
-- Keep the same names (`primary`, `accent`, `sand`, `sea`) in Tailwind so web and mobile code read the same.
-- On wide screens, replace the bottom tab bar with a top or side navigation containing the same five items.
+The website (`frontend/`) uses the same colours, words and rules as the app. The tokens are CSS variables in `frontend/app/globals.css`, with the same names; shared looks (cards, rows, buttons, fields) are in `frontend/lib/styles.ts`. Above 1024 px it uses the width; below that it follows the app.
+
+| Part | Computer (1024 px and wider) | Phone and small tablet |
+|---|---|---|
+| Navigation | Menu on the left with the five places and Log out | Logo bar, five tabs at the bottom. A page opened from another one has a bar with Back, its name and its three dots |
+| Administrator | One bar at the top: Club requests (with the number that wait), Clubs, Log out | The same two places in a second row |
+| Home | Posts, with the next events and the user's clubs beside them | Posts only |
+| Post | A window over the page it was opened from: photos left, text and comments right. Opened by its address it is a page | The window fills the screen, with the comment box at the bottom |
+| Post photo | In feeds edge to edge, as in the app. On an open post whole, with arrow buttons, the arrow keys and "1 / 2" | The same, also by swiping |
+| New post, Edit post | A window; files can be dropped into it | Fills the screen |
+| Other forms | A card per topic; Cancel and Save stay in view at the bottom | The same cards; Save is in the bar at the top |
+| Event | Details left, "Are you going?" and who is coming on the right | "Are you going?" stays at the bottom |
+| Calendar | List by day, the month beside it | A week above the list; its title opens the month |
+| Pill tabs | 40 px with an icon, the chosen one in `primary` | 44 px; three of them without icons |
+| Three dots | A small menu at the button | A sheet from the bottom |
+| Filters (Discover) | Search and lists in one row | Search, and a button that opens them in a sheet |
+| Messages | A pale band at the top of the page, `success` or `error`, also read out by screen readers | The same |
+
+- Headlines on the website are 28 px on a computer. On phones the title is in the bar.
+- A disabled button has `muted` text or is paler; a button that must keep the keyboard focus is only marked as disabled (`aria-disabled`).
+- What has the keyboard focus shows a 3 px ring in `primary`.
+- The glass card before log-in is dark (`rgb(15 42 40 / 0.74)`) on every width, so its white text keeps 4.5:1 over the sand part of the circle.

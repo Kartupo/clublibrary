@@ -13,6 +13,7 @@ const CHANGE_EVENT = "clublibrary-session";
 export type Session = { token: string; user: User };
 
 export function saveSession(session: Session) {
+  ended = false;
   try {
     localStorage.setItem(TOKEN_KEY, session.token);
     localStorage.setItem(USER_KEY, JSON.stringify(session.user));
@@ -33,7 +34,24 @@ export function loadSession(): Session | null {
   return null;
 }
 
+// Whether the server ended the last session: the 7 days are over, or the user logged out on another
+// device, which ends all of them. The log-in page says so (NFR-15).
+let ended = false;
+export const sessionEnded = () => ended;
+
+// The user logs out
 export function clearSession() {
+  ended = false;
+  forgetSession();
+}
+
+// The server answered 401
+export function endSession() {
+  ended = true;
+  forgetSession();
+}
+
+function forgetSession() {
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);

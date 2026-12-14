@@ -1,17 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { ProfileClubCard } from "@/components/profile/club-card";
+import { ProfileSkeleton } from "@/components/profile/my-profile";
 import { ProfileHeader } from "@/components/profile/profile-header";
-import { ApiError } from "@/lib/api";
-import { errorMessage } from "@/lib/auth";
-import { getUser, type PublicUser } from "@/lib/profile";
-import { clearSession } from "@/lib/session";
+import { StateView } from "@/components/ui/states";
+import { getUser } from "@/lib/profile";
+import { useRemoteData } from "@/lib/use-remote-data";
 import { useSession } from "@/lib/use-session";
-
-type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; user: PublicUser };
 
 // Another student's profile (FR-22): only the public fields, nothing to edit.
 // Opening your own id goes to your own profile page.
@@ -19,37 +17,28 @@ export function UserProfile({ id }: { id: number }) {
   const router = useRouter();
   const { session } = useSession();
   const token = session?.token ?? "";
-  const [state, setState] = useState<State>({ status: "loading" });
+  const validId = Number.isInteger(id) && id > 0;
+  const { state, retry } = useRemoteData(token && validId ? `user-${id}` : null, () => getUser(token, id));
+  const own = state.status === "ready" && state.data.is_own_profile;
 
   useEffect(() => {
-    if (!token) return;
-    if (!Number.isInteger(id) || id <= 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- a wrong address needs no request
-      setState({ status: "error", message: "This profile does not exist." });
-      return;
-    }
-    let cancelled = false;
-    getUser(token, id)
-      .then((user) => {
-        if (cancelled) return;
-        if (user.is_own_profile) router.replace("/profile");
-        else setState({ status: "ready", user });
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 401) clearSession();
-        else if (err instanceof ApiError && err.status === 404) setState({ status: "error", message: "This profile does not exist." });
-        else setState({ status: "error", message: errorMessage(err) });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, token, router]);
+    if (own) router.replace("/profile");
+  }, [own, router]);
 
-  if (state.status === "loading") return <p className="py-20 text-center text-muted-foreground">Loading profile…</p>;
-  if (state.status === "error") return <p className="py-20 text-center text-muted-foreground">{state.message}</p>;
+  if (!validId || state.status !== "ready" || own) {
+    return (
+      <StateView
+        state={!validId ? { status: "error", reason: "not_found", message: "" } : own ? { status: "loading" } : state}
+        onRetry={retry}
+        loadingLabel="Loading the profile"
+        failedTitle="Could not load this profile"
+        missingTitle="This profile does not exist"
+        skeleton={<ProfileSkeleton />}
+      />
+    );
+  }
 
-  const { user } = state;
+  const user = state.data;
   return (
     <div className="flex flex-col gap-9">
       <ProfileHeader person={user} />

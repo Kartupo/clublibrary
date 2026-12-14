@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, type MouseEvent } from "react";
 
 import { logout } from "@/lib/auth";
+import { startPage } from "@/lib/navigation";
 import { clearSession, loadSession, sessionToken, subscribeToSession } from "@/lib/session";
 
 const btn =
@@ -46,8 +47,8 @@ export function SessionStatus({ onLeave }: { onLeave: (href: string) => void }) 
           Logged in as <span className="font-semibold text-white">{session.user.name}</span>
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-        <Link href="/profile" className={`${btn} bg-sand text-foreground hover:bg-white`}>
-          Go to my profile
+        <Link href={startPage(session.user)} className={`${btn} bg-sand text-foreground hover:bg-white`}>
+          {session.user.is_admin ? "Go to the club requests" : "Go to my feed"}
         </Link>
         <button
           type="button"

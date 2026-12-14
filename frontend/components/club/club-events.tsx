@@ -1,31 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight, Lock } from "lucide-react";
+import { CalendarDays, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
 
+import { VisibilityBadge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/states";
 import type { ClubEvent } from "@/lib/clubs";
-
-const TYPE: Record<string, string> = { social: "Social", lecture: "Lecture", meeting: "Meeting", workshop: "Workshop" };
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", timeZone: "Europe/Istanbul" });
-const month = new Intl.DateTimeFormat("en-GB", { month: "short", timeZone: "Europe/Istanbul" });
-const time = new Intl.DateTimeFormat("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
-// Past events: "Tue 10 Mar 2026, 12:00", with the full date because it can be from an earlier year
-const fullDate = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Istanbul" });
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
-
-const card = "rounded-[18px] bg-white shadow-[0_1px_2px_rgba(59,47,38,.06),0_6px_18px_rgba(59,47,38,.06)]";
+import { eventDateBox, formatEventSchedule } from "@/lib/dates";
+import { EVENT_TYPE } from "@/lib/display";
+import { card, focusRing } from "@/lib/styles";
+import { cn } from "@/lib/utils";
 
 // Upcoming events of a club, then its past events folded into one row that opens (FR-41).
 // A member-only event seen by someone who is not a member shows only its title, type and time (FR-55).
-export function ClubEvents({ events, past = [] }: { events: ClubEvent[]; past?: ClubEvent[] }) {
+export function ClubEvents({
+  events,
+  past = [],
+  canJoin,
+  create,
+}: {
+  events: ClubEvent[];
+  past?: ClubEvent[];
+  canJoin: boolean; // the viewer could ask to join: not an administrator, and no request waiting
+  create?: ReactNode; // the way to a new event, for the Captain and Managers
+}) {
   const [showPast, setShowPast] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
       {events.length === 0 ? (
-        <p className={`${card} px-6 py-10 text-center text-muted-foreground`}>No upcoming events.</p>
+        <EmptyState
+          icon={CalendarDays}
+          title="No upcoming events"
+          message={create ? "Plan a meeting, talk, workshop or social event." : "New events of this club will show up here."}
+          action={create}
+        />
       ) : (
-        <EventList events={events} />
+        <EventList events={events} canJoin={canJoin} />
       )}
 
       {past.length > 0 ? (
@@ -35,15 +47,15 @@ export function ClubEvents({ events, past = [] }: { events: ClubEvent[]; past?: 
             aria-expanded={showPast}
             aria-controls="past-events"
             onClick={() => setShowPast((open) => !open)}
-            className={`${card} flex items-center justify-between px-5 py-4 text-left font-bold outline-none hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/40`}
+            className={cn(card, "flex cursor-pointer items-center justify-between px-5 py-4 text-left font-bold hover:bg-background", focusRing)}
           >
             Past events
             <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
               {past.length}
-              <ChevronRight className={`size-4 transition-transform ${showPast ? "rotate-90" : ""}`} aria-hidden />
+              <ChevronRight className={cn("size-4 transition-transform motion-reduce:transition-none", showPast && "rotate-90")} aria-hidden />
             </span>
           </button>
-          {showPast ? <EventList id="past-events" events={past} ended /> : null}
+          {showPast ? <EventList id="past-events" events={past} canJoin={canJoin} ended /> : null}
         </>
       ) : null}
     </div>
@@ -51,39 +63,39 @@ export function ClubEvents({ events, past = [] }: { events: ClubEvent[]; past?: 
 }
 
 // ended: a past event. Grey title and page-colour fill instead of fading the row, so the
-// text keeps its contrast.
-function EventList({ events, ended = false, id }: { events: ClubEvent[]; ended?: boolean; id?: string }) {
+// text keeps its contrast; the year is said too, because it can be an earlier one.
+function EventList({ events, canJoin, ended = false, id }: { events: ClubEvent[]; canJoin: boolean; ended?: boolean; id?: string }) {
   return (
-    <ul id={id} className={`${card} px-5 py-2 ${ended ? "bg-background" : ""}`}>
+    <ul id={id} className={cn(card, "px-5 py-2", ended && "bg-background")}>
       {events.map((event) => {
-        const start = new Date(event.starts_at);
-        const when = ended ? `${fullDate.format(start).replace(",", "")}, ${clock.format(start)}` : time.format(start);
-        const details = [when, event.location].filter(Boolean).join(", ");
+        const box = eventDateBox(event.starts_at);
+        const when = formatEventSchedule(event.starts_at, event.ends_at, { withYear: ended });
         return (
-          <li key={event.id} className="flex items-center gap-4 border-t border-[#F0E8DA] py-3.5 first:border-t-0">
-            <span className={`grid h-[58px] w-[54px] shrink-0 place-items-center rounded-xl text-center leading-none ${ended ? "bg-white" : "bg-background"}`} aria-hidden>
-              <span>
-                <b className="block font-display text-xl">{day.format(start)}</b>
-                <span className="text-[11px] font-bold text-muted-foreground">{month.format(start)}</span>
-              </span>
+          <li key={event.id} className="relative flex items-center gap-4 border-t border-hairline/70 py-3.5 first:border-t-0">
+            {/* The full date is in the text beside it */}
+            <span aria-hidden className={cn("grid h-[58px] w-[54px] shrink-0 place-content-center rounded-xl text-center leading-none", ended ? "bg-card" : "bg-background")}>
+              <b className="block font-display text-xl">{box?.day ?? "–"}</b>
+              <span className="text-xs font-bold text-muted-foreground">{box?.month}</span>
             </span>
             <div className="min-w-0 flex-1">
-              <p className={`font-bold ${ended ? "text-muted-foreground" : ""}`}>{event.title}</p>
-              <p className="text-[13.5px] text-muted-foreground">
-                {TYPE[event.event_type] ?? event.event_type}, {details}
+              <p className={cn("font-bold break-words", ended && "text-muted-foreground")}>
+                {event.is_teaser ? (
+                  event.title
+                ) : (
+                  // The whole row is the link. A teaser has no page for someone who is not a member (FR-55).
+                  <Link href={`/events/${event.id}`} className={cn("rounded after:absolute after:inset-0 hover:underline", focusRing)}>
+                    {event.title}
+                  </Link>
+                )}
               </p>
-              {event.is_teaser && !ended ? <p className="mt-0.5 text-[13px] text-muted-foreground">Join the club to see the details.</p> : null}
+              <p className="text-[13.5px] break-words text-muted-foreground">
+                {[EVENT_TYPE[event.event_type] ?? event.event_type, when, event.location].filter(Boolean).join(" · ")}
+              </p>
+              {event.is_teaser && !ended ? (
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{canJoin ? "Join the club to see details." : "Only members see the details."}</p>
+              ) : null}
             </div>
-            <span
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11.5px] font-bold text-white"
-              style={{ background: event.visibility === "public" ? "#2F8F6B" : "#7A6B5E" }}
-            >
-              {event.visibility === "public" ? "Public" : (
-                <>
-                  <Lock className="size-3" aria-hidden /> Members
-                </>
-              )}
-            </span>
+            <VisibilityBadge visibility={event.visibility} />
           </li>
         );
       })}

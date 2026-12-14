@@ -17,6 +17,14 @@
   --color-sand: var(--sand);
   --color-surface: var(--surface);
   --color-success: var(--success);
+  --color-hairline: var(--hairline);
+  --color-wash: var(--wash);
+  --color-success-wash: var(--success-wash);
+  --color-error-wash: var(--error-wash);
+  /* Cards lift a little off the page, a logo over a band a little more (Style Guide 3) */
+  --shadow-card: 0 1px 2px rgb(59 47 38 / 0.06), 0 6px 18px rgb(59 47 38 / 0.06);
+  --shadow-raised: 0 6px 18px rgb(59 47 38 / 0.12);
+  --shadow-menu: 0 12px 30px rgb(59 47 38 / 0.16);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -84,6 +92,10 @@
   --sand: #E3C9A0;
   --surface: #FFFFFF;
   --success: #1F5F5B;
+  --hairline: #E7DCC8; /* card outlines and lines between rows */
+  --wash: #EFE8DC; /* chosen menu item, placeholders, date boxes; text on it is foreground, never muted */
+  --success-wash: #E3EFEA;
+  --error-wash: #FBE9E7;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -137,6 +149,28 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Phones and small tablets: what has the keyboard focus stays clear of the logo bar (56 px) and
+     the tabs (66 px) of components/app-shell.tsx */
+  @media (max-width: 1023px) {
+    html {
+      scroll-padding-block: 72px 82px;
+    }
+  }
+  /* The bar of an administrator (68 px, components/admin/admin-bars.tsx) does the same on a computer */
+  @media (min-width: 1024px) {
+    html:has([data-admin-bar]) {
+      scroll-padding-top: 84px;
+    }
+  }
+  /* A window is open (components/ui/modal.tsx): the page behind it does not scroll. On a computer
+     the place of its scrollbar is kept, so it does not jump, in the colour of the dimmed page. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    @media (min-width: 1024px) {
+      scrollbar-gutter: var(--scrollbar-place, auto);
+      background: #8f9e9a;
+    }
   }
 }
 
@@ -278,10 +312,12 @@
 }
 /* Frosted glass card for the forms on the scene, kept compact so it sits
    inside the colour circle. The form components use the colour tokens, so
-   redefining them here turns the forms light-on-glass. */
+   redefining them here turns the forms light-on-glass. The glass is dark enough
+   for a contrast of 4.5:1 when the sand part of the circle turns behind the text:
+   a lighter glass or fainter text breaks that (NFR-13). */
 .auth-card {
   --foreground: #ffffff;
-  --muted-foreground: rgb(255 255 255 / 0.72);
+  --muted-foreground: rgb(255 255 255 / 0.88);
   --surface: rgb(255 255 255 / 0.1);
   --input: rgb(255 255 255 / 0.28);
   --border: rgb(255 255 255 / 0.28);
@@ -291,7 +327,7 @@
   --destructive: #ffd9d2; /* very light error red, readable over the whole circle */
   --success: #a8e3d0;
   position: relative;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(15 42 40 / 0.74);
   border: 1px solid rgb(255 255 255 / 0.25);
   border-radius: 22px;
   backdrop-filter: blur(22px) saturate(1.5);
@@ -321,17 +357,13 @@
   color: #ffffff;
   color-scheme: dark;
 }
-.auth-card input::placeholder { color: rgb(255 255 255 / 0.5); }
+.auth-card input::placeholder { color: rgb(255 255 255 / 0.8); }
 .auth-card input[aria-invalid="true"] { border-color: var(--destructive); }
 .auth-card input:-webkit-autofill {
   -webkit-text-fill-color: #ffffff;
   box-shadow: 0 0 0 40px #2a5552 inset;
 }
 .auth-card button[type="submit"] { height: 44px; margin-top: 4px; }
-/* Phones: posters pass behind the card, so the glass is darker there */
-@media (max-width: 639px) {
-  .auth-card { background: rgb(15 42 40 / 0.55); }
-}
 /* The form next to the scene arrives once when the page opens */
 .auth-content {
   animation: auth-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both;

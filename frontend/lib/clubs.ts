@@ -2,7 +2,9 @@
 // Endpoints of the Flask clubs API (backend/api/routes/clubs.py, follows.py, roles.py):
 //   GET    /clubs/<id>                                   -> 200 {club}  profile, members, upcoming and past events,
 //                                                           my_role, is_following, has_pending_membership_request
-//   PATCH  /clubs/<id>   {description?, contact_info?}    -> 200 {club}  Captain and Managers (FR-42)
+//   PATCH  /clubs/<id>   {description?, contact_info?, logo_url?, logo_public_id?, remove_logo?}
+//                                                        -> 200 {club}  Captain and Managers (FR-42)
+//   GET    /clubs/<id>/my-role                           -> 200 {role}  the same words as my_role above
 //   POST   /clubs/<id>/follow                            -> 201/200     students only (FR-49)
 //   DELETE /clubs/<id>/follow                            -> 200
 //   POST   /clubs/<id>/membership-requests               -> 201         409 if already a member or waiting (FR-43, FR-44)
@@ -15,8 +17,10 @@
 //   POST   /clubs/<id>/captain-handover {new_captain_id} -> 200         Captain only (FR-38)
 // A 404 means the club does not exist or is not approved yet; 403 means no permission.
 
-import { request } from "./api";
+import { ApiError, request, unexpectedAnswer } from "./api";
+import type { EventType } from "./events";
 import type { ClubCategory, ClubKind, MembershipRole } from "./profile";
+import { uploadFile } from "./uploads";
 
 export const DESCRIPTION_MAX = 5000;
 export const CONTACT_MAX = 255;
@@ -34,7 +38,7 @@ export type ClubMember = {
 export type ClubEvent = {
   id: number;
   title: string;
-  event_type: string;
+  event_type: EventType;
   starts_at: string;
   visibility: "public" | "members";
   is_teaser: boolean; // member-only event seen by a non-member: only title, type and time
@@ -52,7 +56,8 @@ export type ClubDetail = {
   logo_url: string | null;
   contact_info: string | null;
   created_at: string | null;
-  member_count: number;
+  member_count: number; // hidden members included
+  hidden_member_count?: number; // how many of them are not in `members`; missing on older API versions
   my_role: MembershipRole | "student" | "admin"; // "student" = not a member
   is_following: boolean;
   has_pending_membership_request: boolean;
@@ -71,10 +76,43 @@ export type JoinRequest = {
 const base = (id: number) => `/clubs/${id}`;
 
 export async function getClub(token: string, id: number) {
-  return (await request<{ club: ClubDetail }>(base(id), { token })).club;
+  const { club } = await request<{ club?: ClubDetail }>(base(id), { token });
+  if (typeof club?.name !== "string" || !Array.isArray(club.members) || !Array.isArray(club.upcoming_events)) unexpectedAnswer();
+  return club;
 }
 
-export async function updateClub(token: string, id: number, changes: { description?: string | null; contact_info?: string | null }) {
+// For a page that shows something of the club, but not the club itself: a post, an event
+export async function getMyClubRole(token: string, id: number): Promise<ClubDetail["my_role"]> {
+  const { role } = await request<{ role?: ClubDetail["my_role"] }>(`${base(id)}/my-role`, { token });
+  if (typeof role !== "string") unexpectedAnswer();
+  return role;
+}
+
+// The same for a page that only needs the role for its menu: it shows without it too
+export async function roleIn(token: string, clubId: number): Promise<ClubDetail["my_role"]> {
+  try {
+    return await getMyClubRole(token, clubId);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) throw err;
+    return "student";
+  }
+}
+
+export type ClubChanges = {
+  description?: string | null;
+  contact_info?: string | null;
+  logo_url?: string;
+  logo_public_id?: string;
+  remove_logo?: true;
+};
+
+// FR-42: JPEG, PNG or WebP, at most 10 MB. The address is then saved with updateClub.
+export const uploadClubLogo = (token: string, file: File) => uploadFile(token, "club_logo", file);
+
+// What the Captain and Managers may do with a club (T-08)
+export const canManage = (role: ClubDetail["my_role"]) => role === "captain" || role === "manager";
+
+export async function updateClub(token: string, id: number, changes: ClubChanges) {
   return request<{ club: Partial<ClubDetail> }>(base(id), { method: "PATCH", body: changes, token });
 }
 
@@ -84,7 +122,9 @@ export const requestToJoin = (token: string, id: number) => request(`${base(id)}
 export const leaveClub = (token: string, id: number) => request(`${base(id)}/leave`, { method: "POST", token });
 
 export async function getJoinRequests(token: string, id: number) {
-  return (await request<{ requests: JoinRequest[] }>(`${base(id)}/membership-requests`, { token })).requests;
+  const { requests } = await request<{ requests?: JoinRequest[] }>(`${base(id)}/membership-requests`, { token });
+  if (!Array.isArray(requests)) unexpectedAnswer();
+  return requests;
 }
 
 export const decideJoinRequest = (token: string, id: number, requestId: number, decision: "approve" | "reject") =>
