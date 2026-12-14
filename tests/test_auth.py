@@ -49,6 +49,15 @@ class TestSignUpAndVerification:
             user = User.query.filter_by(email="elif@itu.edu.tr").one()
             assert user.is_verified is True
 
+    def test_verification_email_links_to_the_website(self, client, outbox):
+        # FR-09: the website's page offers a new link when this one has expired
+        client.post(
+            "/api/auth/register",
+            json={"email": "link@itu.edu.tr", "password": "Password123!", "name": "Link User"},
+        )
+        assert "https://clublibrary.test/verify?token=" in outbox[-1]["body"]
+        assert "api.clublibrary.test" not in outbox[-1]["body"]
+
     def test_verify_email_browser_html_response(self, client, outbox):
         client.post(
             "/api/auth/register",
