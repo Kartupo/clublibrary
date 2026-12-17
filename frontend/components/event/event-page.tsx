@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Clock, MapPin, Pencil, Trash2 } from "lucide-react";
+import { CalendarPlus, ChevronDown, ChevronRight, Clock, MapPin, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { EventAnswer } from "@/components/event/event-answer";
+import { EventMap } from "@/components/event/event-map";
 import { ClubBadge } from "@/components/profile/club-badge";
 import { usePhonePage } from "@/components/shell-context";
 import { ActionMenu, type MenuAction } from "@/components/ui/action-menu";
@@ -15,13 +16,14 @@ import { ConfirmDialog, type Question } from "@/components/ui/confirm-dialog";
 import { BackButton, barOnPage, Crumb, PhoneBar } from "@/components/ui/phone-bar";
 import { Bone } from "@/components/ui/skeleton";
 import { Notice, StaleNotice, StateView } from "@/components/ui/states";
+import { googleCalendarUrl } from "@/lib/calendar-links";
 import { canManage, roleIn } from "@/lib/clubs";
 import { formatEventSchedule, parseUtc } from "@/lib/dates";
 import { EVENT_TYPE, personLine } from "@/lib/display";
 import { deleteEvent, getEvent, hasStarted, setRsvp, type Attendee, type RsvpResponse } from "@/lib/events";
 import { leaveMessage, useLeftMessage } from "@/lib/left-message";
 import { canGoBack } from "@/lib/navigation";
-import { card, focusRing } from "@/lib/styles";
+import { buttons, card, focusRing } from "@/lib/styles";
 import { useAction } from "@/lib/use-action";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { useRemoteData } from "@/lib/use-remote-data";
@@ -171,7 +173,14 @@ export function EventPage({ id }: { id: number }) {
               <span className="min-w-0 break-words">{event.location}</span>
             </p>
           </div>
+          {!started && googleCalendarUrl(event) ? (
+            <a href={googleCalendarUrl(event) ?? undefined} target="_blank" rel="noopener noreferrer" className={cn(buttons.outline, "self-start text-primary")}>
+              <CalendarPlus className="size-[18px]" aria-hidden /> Add to Google Calendar
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ) : null}
           {event.description ? <p className="leading-relaxed break-words whitespace-pre-line">{event.description}</p> : null}
+          <EventMap location={event.location} />
         </article>
 
         <aside className={cn(card, "px-4 lg:sticky lg:top-8 lg:px-5")}>
