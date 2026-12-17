@@ -19,7 +19,7 @@
 
 Clublibrary is a social media web and mobile application for the student clubs and project teams of Istanbul Technical University. Students use it to discover clubs and teams, follow them, join them, and keep track of their events, lectures, and meetings; Captains and Managers use it to organize their members, publish events, and share posts; Platform Administrators approve new clubs and project teams. The platform replaces the scattered mix of social media pages, messaging groups, and posters that clubs and teams rely on today.
 
-This document specifies **what** the system must do, so that the team can build it and the test suite can verify it. It refines the scope, tasks (`T-##`), deliverables (`D-##`), and work-breakdown activities (`WBS-#.#`) of the **Project Plan** and uses the same IDs. How the system is built (architecture, database schema, API endpoints) belongs to the Software Design Report. Section 2 lists the functional and non-functional requirements, and Section 3 describes the user types, user scenarios and stories, use case diagrams, and detailed use cases.
+This document specifies **what** the system must do, so that the team can build it and the test suite can verify it. It refines the scope, tasks (`T-##`), deliverables (`D-##`), and work-breakdown activities (`WBS-#.#`) of the **Project Plan** and uses the same IDs. How the system is built (architecture, database schema, API endpoints) belongs to the Software Design Report. Section 2 lists the functional and non-functional requirements and the development process rules, and Section 3 describes the user types, user scenarios and stories, use case diagrams, and detailed use cases.
 
 ---
 
@@ -53,7 +53,6 @@ Each requirement is linked to its Project Plan task and to the deliverables that
 | FR-20 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** show a user's profile with name, photo, department, year of study, and interests. | Must | The profile screen shows all five fields (photo replaced by initials when there is none). |
 | FR-21 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** let a logged-in user change their own name, photo (JPEG, PNG, or WebP, at most 10 MB), department, year of study, and interests, **shall** reject an empty name, and **shall** show the saved values right after saving; a replaced or removed photo **shall** also be deleted from media storage. | Must | Edited values appear on the profile immediately and after logging in again on the other client (web or mobile); after a photo is replaced, the old file no longer exists in media storage. |
 | FR-22 | T-05 | D-01, D-06, D-07 | The system **shall** let any logged-in user open another user's profile (for example from a member list or a comment) in read-only form. | Must | Selecting a member's name opens that member's profile without edit controls. |
-| FR-80 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** show on a user's profile the approved clubs and project teams the user belongs to, and **shall** let each user choose what other users see there: their clubs with their role in each (Member, Manager, or Captain; the default), their clubs without roles, or no clubs. The server **shall** apply this choice before sending a profile, so a hidden club or role never reaches another user's client. The user themselves and Platform Administrators **shall** always see every club and role. The choice **shall** affect only the profile; club pages and member lists still list their members. | Must | API tests with each of the three settings: another user receives clubs with roles, clubs without any role field, or no clubs with a "private" flag; the owner and a Platform Administrator always receive every club with its role; pending and rejected clubs never appear; an invalid setting is refused (HTTP 400). |
 | FR-23 | T-06 | D-02, D-05, D-06, D-07 | The system **shall** let a logged-in student request a new club by entering a name, a type (club or project team), a category (technology, engineering, science, arts, music, sports, culture, social, career, entrepreneurship, or other), and a description, and by attaching a **proof** that the club or project team is real, for example an approval document or a letter from its academic advisor, as one PDF, JPEG, or PNG file of at most **10 MB**. | Must | A request with all fields and a proof file is stored and appears in the requester's "My requests" list. |
 | FR-24 | T-06 | D-02, D-05, D-06, D-07 | The system **shall** reject a club request with an empty name, type, or category, without a proof file, with a proof file in another format or larger than 10 MB, or with a name that an **approved** club already uses; names of pending and rejected requests do not block a new request. | Must | Requests with a missing field, no proof, a 12 MB proof, a `.docx` proof, or the name of an approved club are rejected with a message and nothing is stored; a request with the name of a pending or rejected request is accepted. |
 | FR-25 | T-06 | D-02, D-05 | The system **shall** store a new club request with the status **Pending**, and **shall** show a pending or rejected club, and the proof of any request, only to its requester and to Platform Administrators. | Must | A pending club does not appear in Discover, search, or club pages for any other user, and its proof file cannot be opened by other users. |
@@ -111,6 +110,7 @@ Each requirement is linked to its Project Plan task and to the deliverables that
 | FR-77 | T-18 | D-04, D-06, D-07 | The system **shall** let users filter clubs by category and events by type, alone or together with a search text. | Must | A combined search and filter returns only items that match both. |
 | FR-78 | T-18 | D-04 | The system **shall** never show pending or rejected clubs, member-only events, or past events in Discover lists and search results. | Must | Seeded pending clubs, member-only events, and past events never appear in Discover, whatever the search or filter. |
 | FR-79 | T-18 | D-04, D-06, D-07 | The system **shall** return Discover lists and search results page by page, **20 items** per page. | Must | A search with more than 20 results returns them in pages of 20. |
+| FR-80 | T-05 | D-01, D-05, D-06, D-07 | The system **shall** show on a user's profile the approved clubs and project teams the user belongs to, and **shall** let each user choose what other users see there: their clubs with their role in each (Member, Manager, or Captain; the default), their clubs without roles, or no clubs. The server **shall** apply this choice before sending a profile, so a hidden club or role never reaches another user's client. The user themselves and Platform Administrators **shall** always see every club and role. The choice **shall** affect only the profile; club pages and member lists still list their members. | Must | API tests with each of the three settings: another user receives clubs with roles, clubs without any role field, or no clubs with a "private" flag; the owner and a Platform Administrator always receive every club with its role; pending and rejected clubs never appear; an invalid setting is refused (HTTP 400). |
 
 **Functional requirement notes:**  
 
@@ -155,7 +155,7 @@ The quality attributes below come from Project Plan Section 1.4 and the delivera
 |---|---|---|---|---|
 | NFR-01 | Security | Only verified accounts with a university e-mail address and the Platform Administrator accounts created by the team **shall** be able to use platform functions. | Whole system; FR-02, FR-12, FR-33, FR-35 | API tests call protected endpoints with an unverified account and with no account and expect a refusal. |
 | NFR-02 | Security | The system **shall** store passwords only as salted one-way hashes and **shall** never return a password or password hash in any response. | FR-01, FR-18 | Inspection of the stored user records; an automated test checks every user-related response for password fields. |
-| NFR-03 | Security | The system **shall** refuse requests with a missing, invalid, or expired login session as *not logged in* (HTTP 401), and requests by a role without the right as *not allowed* (HTTP 403). Login sessions **shall** expire **7 days** after login, and a session ended by logging out **shall** be refused even before it expires. | FR-13, FR-15, FR-32, FR-35, FR-39 | API tests try every protected endpoint without a token, with an expired token, with a token used after logout, and with a lower role. |
+| NFR-03 | Security | The server **shall** check the login session and the user's current role on every request that needs a login. It **shall** refuse requests with a missing, invalid, or expired login session as *not logged in* (HTTP 401), and requests by a role without the right as *not allowed* (HTTP 403). Login sessions **shall** expire **7 days** after login, and a session ended by logging out **shall** be refused even before it expires. | FR-13, FR-15, FR-32, FR-35, FR-39 | API tests try every protected endpoint without a token, with an expired token, with a token used after logout, and with a lower role. |
 | NFR-04 | Security | All traffic between the applications, the server, and the database **shall** be encrypted (HTTPS / TLS). | Whole system | The deployed URLs answer only over HTTPS; the database refuses connections without TLS. |
 | NFR-05 | Security | Secrets (database password, session signing key, media-storage keys, e-mail account password) **shall not** be stored in the Git repository or returned in any response. | Whole system; T-01 | A search of the repository history for secret values before each release; manual check of API responses. |
 | NFR-06 | Security | The system **shall** treat everything users type only as data: input containing database commands or script code **shall** be stored and shown as plain text and never executed. | All input fields | Tests enter `' OR '1'='1` in search and form fields and `<script>` in a comment; the text is stored and shown unchanged and nothing is executed. |
@@ -170,16 +170,11 @@ The quality attributes below come from Project Plan Section 1.4 and the delivera
 | NFR-15 | Reliability | The system **shall** answer invalid input, duplicate actions, and requests for missing items with an error code and a readable message instead of crashing, and the applications **shall** show that message to the user. | Whole system | Tests for invalid input, duplicate actions, and missing resources expect the proper error code and message. |
 | NFR-16 | Reliability | The first request after the database has been idle **shall** succeed without a manual restart. | D-01, D-05, D-09 | `/api/health/db` and a normal request are called after an idle period of several hours (for example overnight) and succeed. |
 | NFR-17 | Reliability (data integrity) | The system **shall** keep data consistent: no duplicate memberships, pending membership requests, follows, RSVPs, or likes; exactly one Captain per approved club; and approval, captain change, and handover completed fully or not at all — also when the same action is sent twice at the same time. | FR-28, FR-30, FR-36, FR-38, FR-44, FR-49, FR-57, FR-68 | Database constraint tests and tests that send the same request twice in parallel. |
-| NFR-18 | Maintainability | Every change **shall** reach the `main` branch only through a pull request reviewed and approved by at least one other team member. | All tasks | GitHub pull-request history shows a review before every merge. |
-| NFR-19 | Maintainability | Database structure changes **shall** be made only through migrations, and the full schema **shall** be created from the migrations on an empty database with no manual steps. | D-05; T-01 | The migrations are run on an empty database in a test run. |
 | NFR-20 | Compatibility | The web application **shall** work on the current versions of Chrome, Firefox, Safari, and Edge. | D-06 | Manual test run of the main flows on each browser (WBS-19.3). |
 | NFR-21 | Compatibility | The mobile application **shall** run on Android and iOS. | D-07 | Manual test run on at least one Android and one iOS device (Expo Go or an installable build). |
 | NFR-22 | Privacy | No part of the system (club pages, event pages, calendar, feeds, Discover, search, RSVP lists) **shall** reveal more of a member-only event than its teaser (title, type, and start date and time) to a user who is not a member of its club, and **shall** never reveal its RSVP lists to such a user. | FR-54, FR-55, FR-58, FR-59, FR-60, FR-78 | API tests as a non-member against every endpoint that lists or shows events: member-only events appear only as teasers on the club page, without location, description, end time, or RSVP data. |
 | NFR-23 | Privacy | The system **shall** store only the personal data the platform needs: e-mail address, name, department, year of study, interests, and profile photo. | Whole system; FR-20 | The stored user fields are reviewed against this list in the Software Design Report. |
 | NFR-24 | Constraint (cost) | The system **shall** run on free service plans only and within their limits: database storage of 5 GiB and 50 million request units per month, server requests of at most 4.5 MB (so media files do not pass through the server), media storage of 25 credits per month shared by storage, viewing bandwidth, and transformations (1 credit = 1 GB), and about 500 e-mails per day. | Whole system; T-20 | Weekly check of usage in the service consoles, including the media storage credits; an upload test with a 20 MB video succeeds, because the file goes directly to media storage and not through the server. |
-| NFR-25 | Verifiability | The automated backend tests **shall** run with one command, and every functional requirement in Section 2.1 **shall** be covered by at least one automated or manual test case recorded in the Software Test Report. | T-19; D-08 | One-command test run; traceability table in the Software Test Report. |
-| NFR-26 | Deployability | The backend and the web application **shall** be reachable at public HTTPS addresses, and the demo **shall** run from release `v1.0.0` on `main`. | T-20; D-09 | The deployed URLs open; release `v1.0.0` exists on `main` by 25.12.2026. |
-| NFR-27 | Documentation | A new team member **shall** be able to set up and run the system locally using only the README, and every API endpoint **shall** be documented. | T-21; D-10 | A member who did not write the README follows it on a clean machine; the API documentation is checked against the endpoint list. |
 
 **Non-functional requirement notes / assumptions:**  
 
@@ -187,6 +182,18 @@ The quality attributes below come from Project Plan Section 1.4 and the delivera
 - **Normal connection (NFR-08)** means the connection that Lighthouse simulates in its default mobile test, called "Slow 4G": 150 ms latency, 1.6 Mbps download, and 750 Kbps upload. Lighthouse is built into Chrome DevTools, so anyone can repeat the measurement.
 - **Supported environments:** current versions of Chrome, Firefox, Safari, and Edge on desktop and phone screens; Android and iOS for the mobile application (NFR-20, NFR-21).
 - **Technology constraints.** The technologies listed in Project Plan Section 1.1 (Flask, Next.js, React Native with Expo, a MySQL-compatible database on TiDB Cloud, Cloudinary for media, Gmail SMTP for e-mail, Vercel hosting) are design decisions and are described in the Software Design Report. The requirements above are written so that they stay valid if one of these services is replaced.
+
+### 2.3 Development Process Rules
+
+The rules below describe how the team develops, tests, delivers, and documents the system. They are not qualities of the running system, so they are listed separately from the non-functional requirements. They were NFR-18, NFR-19, and NFR-25–NFR-27 in version 1.0 of this document; those numbers are not used again.
+
+| Rule ID | Area | Development process rule (natural language) | Applies to | Verification / measurement |
+|---|---|---|---|---|
+| DP-01 | Maintainability | Every change **shall** reach the `main` branch only through a pull request reviewed and approved by at least one other team member. | All tasks | GitHub pull-request history shows a review before every merge. |
+| DP-02 | Maintainability | Database structure changes **shall** be made only through migrations, and the full schema **shall** be created from the migrations on an empty database with no manual steps. | D-05; T-01 | The migrations are run on an empty database in a test run. |
+| DP-03 | Verifiability | The automated backend tests **shall** run with one command, and every functional requirement in Section 2.1 **shall** be covered by at least one automated or manual test case recorded in the Software Test Report. | T-19; D-08 | One-command test run; traceability table in the Software Test Report. |
+| DP-04 | Deployability | The backend and the web application **shall** be reachable at public HTTPS addresses, and the demo **shall** run from release `v1.0.0` on `main`. | T-20; D-09 | The deployed URLs open; release `v1.0.0` exists on `main` by 25.12.2026. |
+| DP-05 | Documentation | A new team member **shall** be able to set up and run the system locally using only the README, and every API endpoint **shall** be documented. | T-21; D-10 | A member who did not write the README follows it on a clean machine; the API documentation is checked against the endpoint list. |
 
 ---
 
@@ -373,8 +380,6 @@ Feature: Member-Only Event Privacy, RSVPs, Feeds, and Personal Calendar (SC-05)
 
 | Scenario ID | Project Plan WBS activity ID | User story | Related requirement ID(s) |
 |---|---|---|---|
-| Scenario ID | Project Plan WBS activity ID | User story | Related requirement ID(s) |
-|---|---|---|---|
 | SC-01 | WBS-3.1, WBS-3.2 | **US-01:** As a Visitor, I want to sign up with my university e-mail (`@itu.edu.tr`) and a validated password so that I can create an account on the platform. | FR-01–FR-06 |
 | SC-01 | WBS-3.1, WBS-3.2 | **US-02:** As a new student, I want to activate my account with a link sent to my university e-mail, and get a new link if the first one expires, so that only I can use an account in my name. | FR-07–FR-11 |
 | SC-01 | WBS-4.1, WBS-4.2 | **US-03:** As a Student, I want to log in once and stay logged in on my device for 7 days so that I do not have to enter my password every time I open the app. | FR-12–FR-14 |
@@ -400,15 +405,15 @@ Feature: Member-Only Event Privacy, RSVPs, Feeds, and Personal Calendar (SC-05)
 | SC-05 | WBS-16.1, WBS-16.2 | **US-23:** As a Manager, I want to delete inappropriate comments on our club's posts so that the discussion stays respectful. | FR-70 |
 | SC-01, SC-05 | WBS-17.1, WBS-17.2 | **US-24:** As a Student, I want one paginated home feed with the newest posts of all clubs I joined or follow so that I can catch up in one place. | FR-71–FR-74 |
 | SC-01, SC-02 | WBS-18.1, WBS-18.2 | **US-25:** As a Student, I want to browse Discover, search for clubs and events, and filter them by category or type so that I can easily find groups that match my interests. | FR-75–FR-79 |
-| — | WBS-1.1, WBS-1.2, WBS-1.3 | *Internal (project setup).* Repository, external services, backend skeleton, database schema, and application skeletons have no direct user; they support all stories above and are checked by NFR-05 and NFR-19. | — |
+| — | WBS-1.1, WBS-1.2, WBS-1.3 | *Internal (project setup).* Repository, external services, backend skeleton, database schema, and application skeletons have no direct user; they support all stories above and are checked by NFR-05 and DP-02. | — |
 | — | WBS-2.1, WBS-2.2 | *Design activities.* The design system and wireframes describe the screens used by US-01–US-25 and do not add a user goal of their own; they are checked by NFR-09 and NFR-13. | — |
-| — | WBS-19.1, WBS-19.2, WBS-19.3 | *Testing.* The seed script, automated tests, and manual and usability tests verify the stories above; their quality goals are NFR-11, NFR-20, NFR-21, and NFR-25. | — |
-| — | WBS-20.1, WBS-20.2 | *Deployment and release.* Making the system available to users is a delivery activity without its own user goal; it is checked by NFR-26. | — |
-| — | WBS-21.1–WBS-21.4 | *Documentation.* The course reports, README, and API documentation are project deliverables, not user-facing features; the README and API documentation are checked by NFR-27. | — |
+| — | WBS-19.1, WBS-19.2, WBS-19.3 | *Testing.* The seed script, automated tests, and manual and usability tests verify the stories above; they are checked by NFR-11, NFR-20, NFR-21, and DP-03. | — |
+| — | WBS-20.1, WBS-20.2 | *Deployment and release.* Making the system available to users is a delivery activity without its own user goal; it is checked by DP-04. | — |
+| — | WBS-21.1–WBS-21.4 | *Documentation.* The course reports, README, and API documentation are project deliverables, not user-facing features; the README and API documentation are checked by DP-05. | — |
 
 ### 3.3 Use Case Diagrams
 
-The diagrams use UML use case notation drawn with Mermaid, which GitHub renders directly. Actors are shown as rectangles outside the system boundary, use cases as rounded shapes inside it. A solid arrow connects an actor to a use case it takes part in; external systems (UT-07, UT-08) are secondary actors and appear on the right. Dotted arrows show `«include»` (the base use case always uses the included one) and `«extend»` (the extending use case adds optional behaviour to the base one) relationships. The use case IDs and names are the same as in Section 3.4.
+The diagrams use UML use case notation drawn with Mermaid, which GitHub renders directly. Actors are shown as rectangles outside the system boundary, use cases as rounded shapes inside it. A solid arrow connects an actor to a use case it takes part in; external systems (UT-07, UT-08) are secondary actors and appear on the right. Dotted arrows show `«extend»` relationships (the extending use case adds optional behaviour to the base one). Being logged in and having the right role are not drawn: they are pre-conditions of the use cases (Section 3.4). The use case IDs and names are the same as in Section 3.4.
 
 #### 3.3.1 Whole-System Use Case Diagram
 
@@ -430,9 +435,9 @@ flowchart LR
         UC06(["UC-06 Review a club request"])
         UC07(["UC-07 Change a club's Captain"])
         UC08(["UC-08 Manage member roles"])
-        UC09(["UC-09 View and edit a club profile page"])
-        UC10(["UC-10 Join a club"])
-        UC11(["UC-11 Leave a club or remove a member"])
+        UC09(["UC-09 View a club profile page"])
+        UC10(["UC-10 Request to join a club"])
+        UC11(["UC-11 Leave a club"])
         UC12(["UC-12 Follow or unfollow a club"])
         UC13(["UC-13 Manage club events"])
         UC14(["UC-14 View an event and RSVP"])
@@ -441,6 +446,10 @@ flowchart LR
         UC17(["UC-17 Like and comment on posts"])
         UC18(["UC-18 Browse feeds"])
         UC19(["UC-19 Discover and search"])
+        UC21(["UC-21 Edit a club profile page"])
+        UC22(["UC-22 Decide on a membership request"])
+        UC23(["UC-23 Remove a member"])
+        UC24(["UC-24 Moderate comments"])
     end
 
     EM["UT-07 E-mail service"]
@@ -461,12 +470,12 @@ flowchart LR
     S --> UC18
     S --> UC19
     M --> UC11
-    MG --> UC09
-    MG --> UC10
-    MG --> UC11
+    MG --> UC21
+    MG --> UC22
+    MG --> UC23
     MG --> UC13
     MG --> UC16
-    MG --> UC17
+    MG --> UC24
     C --> UC08
     A --> UC02
     A --> UC06
@@ -481,14 +490,14 @@ flowchart LR
     UC03 --> EM
     UC04 --> MS
     UC05 --> MS
-    UC09 --> MS
+    UC21 --> MS
     UC16 --> MS
 ```
 
 **Whole-system diagram notes:**
 
 - **Actors.** UT-01 Visitor uses only the account functions. UT-02 Student is any logged-in user who is not a Platform Administrator. The club roles build on each other: a Member *is a* Student, a Manager *is a* Member, and a Captain *is a* Manager (thick arrows, UML generalization), so each role can also do everything the roles below it can do (permission table in Section 2.1). UT-06 Platform Administrator is a separate actor and uses only the web application (FR-34).
-- **Use cases.** The 19 use cases cover all functional tasks of the Project Plan, T-03 to T-18 (coverage matrix in Section 3.4.1). The supporting use case **UC-20 Check login and role** is included by every use case except UC-01 and UC-03 and by the log-in part of UC-02; to keep the diagram readable, it is shown only in the functionality-specific diagrams.
+- **Use cases.** The 23 use cases cover all functional tasks of the Project Plan, T-03 to T-18 (coverage matrix in Section 3.4.1). The number UC-20 is not used: the login and role check of version 1.0 is now a pre-condition of the use cases (Section 3.4) and a security requirement (NFR-03).
 - **External systems.** UT-07 E-mail service delivers verification and password-reset e-mails; UT-08 Media storage service stores photos, logos, proof files, and post media. Neither starts a use case.
 
 #### 3.3.2 Functionality-Specific Use Case Diagram — Accounts (sign-up, login, password reset)
@@ -503,7 +512,6 @@ flowchart LR
         RS(["Resend verification e-mail"])
         UC02(["UC-02 Log in and log out"])
         UC03(["UC-03 Reset a forgotten password"])
-        UC20(["UC-20 Check login and role"])
     end
 
     EM["UT-07 E-mail service"]
@@ -514,14 +522,13 @@ flowchart LR
     S --> UC02
     RS -.->|"«extend»"| UC01
     RS -.->|"«extend»"| UC02
-    UC02 -.->|"«include» (log out)"| UC20
     UC01 --> EM
     RS --> EM
     UC03 --> EM
 ```
 
-**Functionality covered:** T-03, T-04 / FR-01–FR-19, FR-35 / UC-01, UC-02, UC-03, UC-20  
-**Diagram notes:** A Visitor signs up, verifies the address, and logs in; a logged-in Student logs out. *Resend verification e-mail* extends UC-01 when the first e-mail did not arrive or its link expired (UC-01 A2, E3), and extends UC-02 when an unverified account tries to log in (UC-02 E2). Logging out needs a valid login session, so that part of UC-02 includes UC-20.
+**Functionality covered:** T-03, T-04 / FR-01–FR-19, FR-35 / UC-01, UC-02, UC-03  
+**Diagram notes:** A Visitor signs up, verifies the address, and logs in; a logged-in Student logs out. *Resend verification e-mail* extends UC-01 when the first e-mail did not arrive or its link expired (UC-01 A2, E3), and extends UC-02 when an unverified account tries to log in (UC-02 E2). Logging out needs a valid login session.
 
 #### 3.3.3 Functionality-Specific Use Case Diagram — Profiles, club requests, and administration
 
@@ -535,7 +542,6 @@ flowchart LR
         UC05(["UC-05 Request a new club or project team"])
         UC06(["UC-06 Review a club request"])
         UC07(["UC-07 Change a club's Captain"])
-        UC20(["UC-20 Check login and role"])
     end
 
     MS["UT-08 Media storage service"]
@@ -544,17 +550,13 @@ flowchart LR
     S --> UC05
     A --> UC06
     A --> UC07
-    UC04 -.->|"«include»"| UC20
-    UC05 -.->|"«include»"| UC20
-    UC06 -.->|"«include»"| UC20
-    UC07 -.->|"«include»"| UC20
     UC04 --> MS
     UC05 --> MS
     UC06 --> MS
 ```
 
 **Functionality covered:** T-05, T-06, T-07 / FR-20–FR-34, FR-80 / UC-04, UC-05, UC-06, UC-07  
-**Diagram notes:** Students edit their own profile and request new clubs with a proof file; the Platform Administrator reviews the requests (opening the proof from media storage) and changes Captains, only in the web application (FR-34). UC-20 checks that UC-06 and UC-07 are used only by a Platform Administrator (FR-32).
+**Diagram notes:** Students edit their own profile and request new clubs with a proof file; the Platform Administrator reviews the requests (opening the proof from media storage) and changes Captains, only in the web application (FR-34). Only a Platform Administrator can use UC-06 and UC-07 (FR-32).
 
 #### 3.3.4 Functionality-Specific Use Case Diagram — Club page, membership, roles, and following
 
@@ -567,12 +569,14 @@ flowchart LR
     A["UT-06 Platform Administrator"]
 
     subgraph SYS["Clublibrary — Clubs and membership"]
-        UC09(["UC-09 View and edit a club profile page"])
-        UC10(["UC-10 Join a club"])
-        UC11(["UC-11 Leave a club or remove a member"])
+        UC09(["UC-09 View a club profile page"])
+        UC10(["UC-10 Request to join a club"])
+        UC11(["UC-11 Leave a club"])
         UC12(["UC-12 Follow or unfollow a club"])
         UC08(["UC-08 Manage member roles"])
-        UC20(["UC-20 Check login and role"])
+        UC21(["UC-21 Edit a club profile page"])
+        UC22(["UC-22 Decide on a membership request"])
+        UC23(["UC-23 Remove a member"])
     end
 
     MS["UT-08 Media storage service"]
@@ -581,24 +585,19 @@ flowchart LR
     S --> UC10
     S --> UC12
     M --> UC11
-    MG --> UC09
-    MG --> UC10
-    MG --> UC11
+    MG --> UC21
+    MG --> UC22
+    MG --> UC23
     C --> UC08
     A --> UC09
     M ==>|"is a"| S
     MG ==>|"is a"| M
     C ==>|"is a"| MG
-    UC08 -.->|"«include»"| UC20
-    UC09 -.->|"«include»"| UC20
-    UC10 -.->|"«include»"| UC20
-    UC11 -.->|"«include»"| UC20
-    UC12 -.->|"«include»"| UC20
-    UC09 --> MS
+    UC21 --> MS
 ```
 
-**Functionality covered:** T-08, T-09, T-10, T-11 / FR-35–FR-50, FR-55 / UC-08–UC-12, UC-20  
-**Diagram notes:** Every logged-in user views club pages; Managers and the Captain also edit them (logo stored in media storage). Students send membership requests and Managers or the Captain decide on them (UC-10). Members leave and Managers or the Captain remove members (UC-11). Only the Captain manages roles and hands over the Captain role (UC-08). UC-20 checks the user's current role in the club on every action (FR-39).
+**Functionality covered:** T-08, T-09, T-10, T-11 / FR-35–FR-50, FR-55 / UC-08–UC-12, UC-21–UC-23  
+**Diagram notes:** Every logged-in user views club pages (UC-09); Managers and the Captain edit their club's page, whose logo is stored in media storage (UC-21). Students send membership requests (UC-10), and Managers or the Captain decide on them (UC-22). Members leave a club themselves (UC-11); Managers or the Captain remove members (UC-23). Only the Captain manages roles and hands over the Captain role (UC-08). The user's current role in the club decides which of these actions are allowed (FR-39).
 
 #### 3.3.5 Functionality-Specific Use Case Diagram — Events, RSVP, and calendar
 
@@ -612,7 +611,6 @@ flowchart LR
         UC13(["UC-13 Manage club events"])
         UC14(["UC-14 View an event and RSVP"])
         UC15(["UC-15 View the personal calendar"])
-        UC20(["UC-20 Check login and role"])
     end
 
     S --> UC14
@@ -620,13 +618,10 @@ flowchart LR
     MG --> UC13
     M ==>|"is a"| S
     MG ==>|"is a"| M
-    UC13 -.->|"«include»"| UC20
-    UC14 -.->|"«include»"| UC20
-    UC15 -.->|"«include»"| UC20
 ```
 
 **Functionality covered:** T-12, T-13, T-14 / FR-51–FR-62 / UC-13, UC-14, UC-15  
-**Diagram notes:** Managers and the Captain create, edit, and delete events. Every Student can open public events and RSVP to them; only Members (and therefore Managers and the Captain) can open and RSVP to member-only events, which UC-20 checks (FR-58). The calendar lists the upcoming events the user may see, and selecting one opens it in UC-14.
+**Diagram notes:** Managers and the Captain create, edit, and delete events. Every Student can open public events and RSVP to them; only Members (and therefore Managers and the Captain) can open and RSVP to member-only events (FR-58). The calendar lists the upcoming events the user may see, and selecting one opens it in UC-14.
 
 #### 3.3.6 Functionality-Specific Use Case Diagram — Posts, likes and comments, and feeds
 
@@ -638,9 +633,8 @@ flowchart LR
     subgraph SYS["Clublibrary — Posts and feeds"]
         UC16(["UC-16 Publish and manage posts"])
         UC17(["UC-17 Like and comment on posts"])
-        DC(["Delete any comment on the club's posts"])
+        UC24(["UC-24 Moderate comments"])
         UC18(["UC-18 Browse feeds"])
-        UC20(["UC-20 Check login and role"])
     end
 
     MS["UT-08 Media storage service"]
@@ -648,17 +642,13 @@ flowchart LR
     S --> UC17
     S --> UC18
     MG --> UC16
-    MG --> DC
+    MG --> UC24
     MG ==>|"is a (via Member)"| S
-    DC -.->|"«extend»"| UC17
-    UC16 -.->|"«include»"| UC20
-    UC17 -.->|"«include»"| UC20
-    UC18 -.->|"«include»"| UC20
     UC16 --> MS
 ```
 
-**Functionality covered:** T-15, T-16, T-17 / FR-63–FR-74 / UC-16, UC-17, UC-18  
-**Diagram notes:** Managers and the Captain publish posts, whose photos and videos go directly to media storage. Every Student likes, comments, and reads feeds. *Delete any comment on the club's posts* extends UC-17 for Managers and the Captain (UC-17 A3, FR-70).
+**Functionality covered:** T-15, T-16, T-17 / FR-63–FR-74 / UC-16, UC-17, UC-18, UC-24  
+**Diagram notes:** Managers and the Captain publish posts, whose photos and videos go directly to media storage. Every Student likes, comments, and reads feeds. Managers and the Captain can also delete any comment on their club's posts (UC-24, FR-70).
 
 #### 3.3.7 Functionality-Specific Use Case Diagram — Discover and search
 
@@ -668,11 +658,9 @@ flowchart LR
 
     subgraph SYS["Clublibrary — Discover"]
         UC19(["UC-19 Discover and search"])
-        UC20(["UC-20 Check login and role"])
     end
 
     S --> UC19
-    UC19 -.->|"«include»"| UC20
 ```
 
 **Functionality covered:** T-18 / FR-75–FR-79 / UC-19  
@@ -682,9 +670,11 @@ flowchart LR
 
 Each use case below describes one user goal with its main success flow, alternative flows, and exception flows. Use case IDs and names are the same as in the diagrams of Section 3.3, and the requirement IDs refer to Section 2.
 
+**Login and role check.** Every use case except UC-01, UC-03, and the log-in part of UC-02 needs a logged-in user, and some also need a certain role in the club; this is stated as a pre-condition. When the pre-condition is not met, the system refuses the request and changes nothing: without a valid login session as *not logged in* (401), after which the application shows the login screen, and without the right role as *not allowed* (403) (FR-35, FR-39, NFR-03).
+
 #### 3.4.1 Use Case Coverage Matrix
 
-Every functional task of the Project Plan (T-03 to T-18) and every functional requirement (FR-01 to FR-80) is covered by at least one use case. T-01 (project setup), T-02 (UI/UX design), T-19 (testing), T-20 (deployment), and T-21 (documentation) are supporting tasks without user goals of their own (see the user story table in Section 3.2), so they have no use case. UC-20 is a supporting use case included by most other use cases.
+Every functional task of the Project Plan (T-03 to T-18) and every functional requirement (FR-01 to FR-80) is covered by at least one use case. T-01 (project setup), T-02 (UI/UX design), T-19 (testing), T-20 (deployment), and T-21 (documentation) are supporting tasks without user goals of their own (see the user story table in Section 3.2), so they have no use case.
 
 | Project Plan task ID | Functional requirement ID(s) | Use case ID(s) | Scenario ID(s) |
 |---|---|---|---|
@@ -693,15 +683,15 @@ Every functional task of the Project Plan (T-03 to T-18) and every functional re
 | T-05 | FR-20–FR-22, FR-80 | UC-04 | SC-01, SC-04 |
 | T-06 | FR-23–FR-26 | UC-05 | SC-03 |
 | T-07 | FR-27–FR-34 | UC-06, UC-07 | SC-03 |
-| T-08 | FR-32, FR-35–FR-40 | UC-02, UC-06, UC-07, UC-08, UC-20 | SC-01, SC-03, SC-04 |
-| T-09 | FR-41, FR-42, FR-55 | UC-09, UC-14 | SC-03, SC-05 |
-| T-10 | FR-41, FR-43–FR-48 | UC-09, UC-10, UC-11, UC-12 | SC-02, SC-03, SC-04 |
+| T-08 | FR-32, FR-35–FR-40 | UC-02, UC-06, UC-07, UC-08 | SC-01, SC-03, SC-04 |
+| T-09 | FR-41, FR-42, FR-55 | UC-09, UC-14, UC-21 | SC-03, SC-05 |
+| T-10 | FR-41, FR-43–FR-48 | UC-09, UC-10, UC-11, UC-12, UC-22, UC-23 | SC-02, SC-03, SC-04 |
 | T-11 | FR-48–FR-50 | UC-10, UC-12 | SC-02 |
 | T-12 | FR-41, FR-51–FR-56 | UC-09, UC-13, UC-14 | SC-03, SC-04, SC-05 |
 | T-13 | FR-57–FR-59 | UC-14 | SC-05 |
 | T-14 | FR-60–FR-62 | UC-15 | SC-05 |
 | T-15 | FR-63–FR-67 | UC-16, UC-18 | SC-04, SC-05 |
-| T-16 | FR-68–FR-70 | UC-17 | SC-05 |
+| T-16 | FR-68–FR-70 | UC-17, UC-24 | SC-05 |
 | T-17 | FR-71–FR-74 | UC-18 | SC-01, SC-05 |
 | T-18 | FR-75–FR-79 | UC-19 | SC-01, SC-02 |
 
@@ -852,7 +842,7 @@ After step 8, only the new password works for login (FR-18), and earlier reset l
 | **Related functional requirement(s)** | FR-20, FR-21, FR-22, FR-80 |
 
 **Pre-condition(s):**  
-The user is logged in (UC-20).
+The user is logged in.
 
 **Main success flow:**
 
@@ -897,7 +887,7 @@ The saved values appear immediately on the profile, also on the other client (we
 | **Related functional requirement(s)** | FR-23, FR-24, FR-25, FR-26 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20) and has a proof that the club or project team is real, for example an approval document or a letter from its academic advisor.
+The student is logged in and has a proof that the club or project team is real, for example an approval document or a letter from its academic advisor.
 
 **Main success flow:**
 
@@ -1018,7 +1008,7 @@ The club has exactly one Captain, the selected member, and the previous Captain 
 | **Related functional requirement(s)** | FR-35, FR-36, FR-37, FR-38, FR-39, FR-40 |
 
 **Pre-condition(s):**  
-The user is logged in and is the Captain of the club (UC-20).
+The user is logged in and is the Captain of the club.
 
 **Main success flow:**
 
@@ -1047,19 +1037,19 @@ Each user has at most one role in the club, the club has exactly one Captain, an
 
 ---
 
-#### 3.4.10 UC-09 — View and edit a club profile page
+#### 3.4.10 UC-09 — View a club profile page
 
 | Field | Description |
 |---|---|
 | **Use case ID** | UC-09 |
-| **Use case name** | View and edit a club profile page |
-| **Goal / Purpose** | Users learn about a club from its page; the Captain and Managers keep the page up to date. |
-| **Actor(s)** | UT-02 — Student and UT-06 — Platform Administrator (view); UT-04 — Manager and UT-05 — Captain (edit); UT-08 — Media storage service (secondary) |
+| **Use case name** | View a club profile page |
+| **Goal / Purpose** | A user learns about a club from its page. |
+| **Actor(s)** | UT-02 — Student, UT-06 — Platform Administrator |
 | **Related Project Plan task(s)** | T-09 |
-| **Related functional requirement(s)** | FR-41, FR-42, FR-55 |
+| **Related functional requirement(s)** | FR-41, FR-55 |
 
 **Pre-condition(s):**  
-The user is logged in (UC-20) and the club is approved.
+The user is logged in and the club is approved.
 
 **Main success flow:**
 
@@ -1069,73 +1059,66 @@ The user is logged in (UC-20) and the club is approved.
 
 **Alternative flows:**
 
-- **A1 — Edit the club page (branches from step 2):**
-  1. A Manager or the Captain selects *Edit* and changes the description, the contact information, or the logo (JPEG, PNG, or WebP, at most 10 MB, uploaded directly to media storage).
-  2. The system saves the changes, deletes a replaced logo from media storage, and shows the updated page to all users (FR-42).
+None.
 
 **Exception / error flows (if applicable):**
 
-- **E1 — Not allowed to edit (occurs at A1 step 2):** An edit by a Member or Student is refused as *not allowed* (403) (FR-39).
-- **E2 — Logo not accepted (occurs at A1 step 1):** For another file type or a file larger than 10 MB, the system shows a message and keeps the current logo.
-- **E3 — Club not approved (occurs at step 1):** A pending or rejected club is not shown to anyone except its requester and Platform Administrators (FR-25).
+- **E1 — Club not approved (occurs at step 1):** A pending or rejected club is not shown to anyone except its requester and Platform Administrators (FR-25).
 
 **Post-condition(s):**  
 Each user sees the page with the content their role allows; no non-member receives the location, description, end time, or RSVP lists of a member-only event (NFR-22).
 
 ---
 
-#### 3.4.11 UC-10 — Join a club
+#### 3.4.11 UC-10 — Request to join a club
 
 | Field | Description |
 |---|---|
 | **Use case ID** | UC-10 |
-| **Use case name** | Join a club |
-| **Goal / Purpose** | A student becomes a member of a club after its Captain or a Manager accepts the membership request. |
-| **Actor(s)** | UT-02 — Student (requester); UT-04 — Manager or UT-05 — Captain (decides) |
+| **Use case name** | Request to join a club |
+| **Goal / Purpose** | A student asks to become a member of a club. |
+| **Actor(s)** | UT-02 — Student |
 | **Related Project Plan task(s)** | T-10 |
-| **Related functional requirement(s)** | FR-43, FR-44, FR-45, FR-48 |
+| **Related functional requirement(s)** | FR-43, FR-44, FR-48 |
 
 **Pre-condition(s):**  
 The student is logged in, is not a member of the approved club, and has no pending request for it.
 
 **Main success flow:**
 
-1. **Actor (Student):** Selects *Join* on the club page.
-2. **System:** Stores a pending membership request and shows it as *Pending* to the student, in the student's *My clubs* screen (FR-48), and in the club's request list.
-3. **Actor (Manager or Captain):** Opens the club's membership requests.
-4. **System:** Shows the pending requests.
-5. **Actor (Manager or Captain):** Approves the student's request.
-6. **System:** Makes the student a Member of the club; the student appears in the member list and can now see the club's member-only events.
+1. **Actor:** Opens the club page and selects *Join*.
+2. **System:** Checks that the student is not a member of the club and has no pending request for it.
+3. **System:** Stores the membership request as *Pending* and shows it to the student on the club page and in the student's *My clubs* screen (FR-48), and to the Managers and the Captain in the club's request list (UC-22).
 
 **Alternative flows:**
 
-- **A1 — Request rejected (branches from step 5):**
-  1. The Manager or Captain rejects the request.
-  2. The request is no longer pending; the student stays a Student of the club and can send a new request later.
+- **A1 — New request after a rejection (branches from step 1):**
+  1. An earlier request of the student was rejected (UC-22 A1), so it is no longer pending.
+  2. The student selects *Join* again; the flow continues at step 2.
 
 **Exception / error flows (if applicable):**
 
 - **E1 — Duplicate request (occurs at step 2):** A request from a user who is already a member or who already has a pending request for the club is refused, so there is at most one pending request (FR-44).
-- **E2 — Not allowed to decide (occurs at step 5):** An approval or rejection by a Member or Student is refused as *not allowed* (403) (FR-39).
+- **E2 — Platform Administrator (occurs at step 1):** Platform Administrators cannot send membership requests; the request is refused (permission table, Section 2.1).
 
 **Post-condition(s):**  
-The student is either a Member of the club or has no pending request; at most one pending request per user and club exists.
+The club has one pending request from the student; the student gets the rights of a Member only after the request is approved (UC-22).
 
 ---
 
-#### 3.4.12 UC-11 — Leave a club or remove a member
+#### 3.4.12 UC-11 — Leave a club
 
 | Field | Description |
 |---|---|
 | **Use case ID** | UC-11 |
-| **Use case name** | Leave a club or remove a member |
-| **Goal / Purpose** | A member leaves a club they are no longer active in, or the Captain or a Manager removes a member, so that the member list stays correct. |
-| **Actor(s)** | UT-03 — Member and UT-04 — Manager (leave); UT-04 — Manager and UT-05 — Captain (remove) |
+| **Use case name** | Leave a club |
+| **Goal / Purpose** | A member leaves a club they are no longer active in. |
+| **Actor(s)** | UT-03 — Member (including UT-04 — Manager) |
 | **Related Project Plan task(s)** | T-10 |
-| **Related functional requirement(s)** | FR-46, FR-47 |
+| **Related functional requirement(s)** | FR-46 |
 
 **Pre-condition(s):**  
-The user is logged in and is a member of the club (UC-20).
+The user is logged in and is a member of the club.
 
 **Main success flow:**
 
@@ -1147,14 +1130,13 @@ The user is logged in and is a member of the club (UC-20).
 
 **Alternative flows:**
 
-- **A1 — Remove a member (branches from step 1):**
-  1. A Manager or the Captain selects *Remove* for a member in the member list and confirms.
-  2. The system removes the member and deletes their answers to the club's upcoming member-only events (FR-47).
+- **A1 — User cancels (branches from step 3):**
+  1. The user closes the dialog without confirming.
+  2. The membership does not change. The use case ends.
 
 **Exception / error flows (if applicable):**
 
 - **E1 — Captain tries to leave (occurs at step 4):** The system refuses and asks the Captain to hand over the Captain role first (UC-08 A2) (FR-46).
-- **E2 — Removal not allowed (occurs at A1 step 2):** A Manager removing another Manager, anyone removing the Captain, or a Member removing anyone is refused (FR-47, FR-39).
 
 **Post-condition(s):**  
 The user is no longer a member and has no answers to the club's upcoming member-only events; the club still has exactly one Captain.
@@ -1173,7 +1155,7 @@ The user is no longer a member and has no answers to the club's upcoming member-
 | **Related functional requirement(s)** | FR-48, FR-49, FR-50 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20) and the club is approved.
+The student is logged in and the club is approved.
 
 **Main success flow:**
 
@@ -1211,7 +1193,7 @@ At most one follow exists per user and club; following gives no access to member
 | **Related functional requirement(s)** | FR-51, FR-52, FR-53, FR-56 |
 
 **Pre-condition(s):**  
-The user is logged in and is a Manager or the Captain of the club (UC-20).
+The user is logged in and is a Manager or the Captain of the club.
 
 **Main success flow:**
 
@@ -1252,7 +1234,7 @@ The club's events are stored as created or edited, and only users allowed to see
 | **Related functional requirement(s)** | FR-54, FR-55, FR-56, FR-57, FR-58, FR-59 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20) and may see the event: it is public, or it is member-only and the student is a member of its club.
+The student is logged in and may see the event: it is public, or it is member-only and the student is a member of its club.
 
 **Main success flow:**
 
@@ -1293,7 +1275,7 @@ At most one answer exists per user and event, and the counts and lists on the ev
 | **Related functional requirement(s)** | FR-60, FR-61, FR-62 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20).
+The student is logged in.
 
 **Main success flow:**
 
@@ -1330,7 +1312,7 @@ The calendar shows no past events and no member-only events of clubs the student
 | **Related functional requirement(s)** | FR-63, FR-64, FR-65, FR-66, FR-67 |
 
 **Pre-condition(s):**  
-The user is logged in and is a Manager or the Captain of the club (UC-20).
+The user is logged in and is a Manager or the Captain of the club.
 
 **Main success flow:**
 
@@ -1368,13 +1350,13 @@ The post is stored and shown in the feeds, and every file of a deleted post, or 
 |---|---|
 | **Use case ID** | UC-17 |
 | **Use case name** | Like and comment on posts |
-| **Goal / Purpose** | Students react to club posts; the Captain and Managers keep the discussion respectful. |
-| **Actor(s)** | UT-02 — Student; UT-04 — Manager and UT-05 — Captain (moderation) |
+| **Goal / Purpose** | A student reacts to a club's posts by liking them and commenting on them. |
+| **Actor(s)** | UT-02 — Student |
 | **Related Project Plan task(s)** | T-16 |
-| **Related functional requirement(s)** | FR-68, FR-69, FR-70 |
+| **Related functional requirement(s)** | FR-68, FR-69 |
 
 **Pre-condition(s):**  
-The user is logged in (UC-20) and can see the post.
+The user is logged in and can see the post.
 
 **Main success flow:**
 
@@ -1391,15 +1373,12 @@ The user is logged in (UC-20) and can see the post.
 - **A2 — Delete own comment (branches from step 3):**
   1. The user selects *Delete* on one of their own comments.
   2. The system deletes the comment.
-- **A3 — Delete any comment as Captain or Manager (branches from step 3):**
-  1. A Manager or the Captain selects *Delete* on another user's comment on one of their club's posts.
-  2. The system deletes the comment (FR-70).
 
 **Exception / error flows (if applicable):**
 
 - **E1 — Empty comment (occurs at step 4):** The system rejects it with a message.
 - **E2 — Second like (occurs at step 2):** A second like by the same user is not counted (FR-68).
-- **E3 — Not allowed to delete (occurs at A3 step 2):** A Member deleting another user's comment is refused as *not allowed* (403) (FR-39).
+- **E3 — Not the author (occurs at A2 step 2):** Deleting another user's comment is refused as *not allowed* (403), unless the user may moderate the club's comments (UC-24) (FR-39).
 - **E4 — Platform Administrator (occurs at step 1 or 3):** Platform Administrators cannot like or comment; the request is refused (permission table, Section 2.1).
 
 **Post-condition(s):**  
@@ -1419,7 +1398,7 @@ The like count equals the number of users who like the post, and the comments ar
 | **Related functional requirement(s)** | FR-67, FR-71, FR-72, FR-73, FR-74 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20).
+The student is logged in.
 
 **Main success flow:**
 
@@ -1457,7 +1436,7 @@ The feeds show each post once, in descending publication time, without loading a
 | **Related functional requirement(s)** | FR-75, FR-76, FR-77, FR-78, FR-79 |
 
 **Pre-condition(s):**  
-The student is logged in (UC-20).
+The student is logged in.
 
 **Main success flow:**
 
@@ -1488,37 +1467,145 @@ Discover lists and search results never contain pending or rejected clubs, membe
 
 ---
 
-#### 3.4.21 UC-20 — Check login and role
+#### 3.4.21 UC-21 — Edit a club profile page
 
 | Field | Description |
 |---|---|
-| **Use case ID** | UC-20 |
-| **Use case name** | Check login and role |
-| **Goal / Purpose** | The system makes sure that every request comes from a logged-in, verified user whose current role allows the action. This supporting use case is included by every use case except UC-01, UC-03, and the log-in part of UC-02. |
-| **Actor(s)** | None directly (started by the including use case) |
-| **Related Project Plan task(s)** | T-08 |
-| **Related functional requirement(s)** | FR-35, FR-39 |
+| **Use case ID** | UC-21 |
+| **Use case name** | Edit a club profile page |
+| **Goal / Purpose** | The Captain and Managers keep their club's page up to date. |
+| **Actor(s)** | UT-04 — Manager, UT-05 — Captain (primary); UT-08 — Media storage service (secondary) |
+| **Related Project Plan task(s)** | T-09 |
+| **Related functional requirement(s)** | FR-42 |
 
 **Pre-condition(s):**  
-A use case that includes UC-20 sends a request to the server.
+The user is logged in and is a Manager or the Captain of the club.
 
 **Main success flow:**
 
-1. **System:** Receives the request with its login session token.
-2. **System:** Checks that the session is valid: it exists, has not expired (7 days), and has not been ended by logging out.
-3. **System:** Reads the user's **current** role in the club concerned, or the Platform Administrator role, and checks it against the permission table in Section 2.1.
-4. **System:** Lets the including use case continue.
+1. **Actor:** Opens the club page and selects *Edit*.
+2. **System:** Shows a form with the current description, contact information, and logo.
+3. **Actor:** Changes the description, the contact information, or the logo.
+4. **System:** If a new logo was chosen, checks that it is a JPEG, PNG, or WebP file of at most 10 MB, and the application uploads it directly to media storage.
+5. **Actor:** Saves the changes.
+6. **System:** Saves the changes, deletes a replaced logo from media storage, and shows the updated page to all users (FR-42).
 
 **Alternative flows:**
 
-- **A1 — Action that does not depend on a club (branches from step 3):**
-  1. The request is for a function that every logged-in user may use, such as the own profile, the home feed, the calendar, or Discover.
-  2. The system skips the role check; the flow continues at step 4.
+None.
 
 **Exception / error flows (if applicable):**
 
-- **E1 — Not logged in (occurs at step 2):** A request with a missing, invalid, expired, or ended session is refused as *not logged in* (401), and the application shows the login screen (FR-35, NFR-03).
-- **E2 — Role does not allow the action (occurs at step 3):** The request is refused as *not allowed* (403) with a message, and nothing is changed (FR-39).
+- **E1 — Logo not accepted (occurs at step 4):** For another file type or a file larger than 10 MB, the system shows a message and keeps the current logo.
+- **E2 — Not allowed to edit (occurs at step 6):** An edit by a Member or Student is refused as *not allowed* (403) (FR-39).
 
 **Post-condition(s):**  
-Only allowed actions are carried out; a role change takes effect on the user's next request, without logging in again (FR-39).
+The club page shows the saved values to every user; a replaced logo no longer exists in media storage.
+
+---
+
+#### 3.4.22 UC-22 — Decide on a membership request
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-22 |
+| **Use case name** | Decide on a membership request |
+| **Goal / Purpose** | The Captain or a Manager decides who becomes a member of the club. |
+| **Actor(s)** | UT-04 — Manager, UT-05 — Captain |
+| **Related Project Plan task(s)** | T-10 |
+| **Related functional requirement(s)** | FR-45 |
+
+**Pre-condition(s):**  
+The user is logged in and is a Manager or the Captain of the club, and the club has a pending membership request (UC-10).
+
+**Main success flow:**
+
+1. **Actor:** Opens the club's membership requests.
+2. **System:** Shows the pending requests.
+3. **Actor:** Approves a request.
+4. **System:** Makes the student a Member of the club; the student appears in the member list and can now see the club's member-only events.
+
+**Alternative flows:**
+
+- **A1 — Request rejected (branches from step 3):**
+  1. The Manager or Captain rejects the request.
+  2. The request is no longer pending; the student does not become a member and can send a new request later (UC-10 A1).
+
+**Exception / error flows (if applicable):**
+
+- **E1 — Request already decided (occurs at step 4 or A1 step 2):** If the request was approved or rejected in the meantime, for example by another Manager, the system refuses the second decision with a message and the first one stays (NFR-15).
+- **E2 — Not allowed to decide (occurs at step 4 or A1 step 2):** An approval or rejection by a Member or Student is refused as *not allowed* (403) (FR-39).
+
+**Post-condition(s):**  
+The request is no longer pending; the student is a Member of the club if it was approved.
+
+---
+
+#### 3.4.23 UC-23 — Remove a member
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-23 |
+| **Use case name** | Remove a member |
+| **Goal / Purpose** | The Captain or a Manager removes a person who is no longer part of the club, so that the member list stays correct. |
+| **Actor(s)** | UT-04 — Manager, UT-05 — Captain |
+| **Related Project Plan task(s)** | T-10 |
+| **Related functional requirement(s)** | FR-47 |
+
+**Pre-condition(s):**  
+The user is logged in and is a Manager or the Captain of the club.
+
+**Main success flow:**
+
+1. **Actor:** Opens the member list of the club.
+2. **System:** Shows each member with their role and offers *Remove* only for the members the user may remove (FR-40).
+3. **Actor:** Selects *Remove* for a member and confirms.
+4. **System:** Removes the membership and deletes that member's answers to the club's upcoming member-only events (FR-47).
+5. **System:** Shows the updated member list.
+
+**Alternative flows:**
+
+- **A1 — Remove a Manager (branches from step 3):**
+  1. The Captain selects *Remove* for a Manager and confirms; only the Captain can do this (FR-47).
+  2. The flow continues at step 4.
+
+**Exception / error flows (if applicable):**
+
+- **E1 — Removal not allowed (occurs at step 4):** A Manager removing another Manager, anyone removing the Captain, or a Member or Student removing anyone is refused, and the member list stays the same (FR-47, FR-39).
+
+**Post-condition(s):**  
+The removed user is no longer a member and has no answers to the club's upcoming member-only events; the club still has exactly one Captain.
+
+---
+
+#### 3.4.24 UC-24 — Moderate comments
+
+| Field | Description |
+|---|---|
+| **Use case ID** | UC-24 |
+| **Use case name** | Moderate comments |
+| **Goal / Purpose** | The Captain and Managers keep the discussion on their club's posts respectful by deleting inappropriate comments. |
+| **Actor(s)** | UT-04 — Manager, UT-05 — Captain |
+| **Related Project Plan task(s)** | T-16 |
+| **Related functional requirement(s)** | FR-70 |
+
+**Pre-condition(s):**  
+The user is logged in and is a Manager or the Captain of the club, and one of the club's posts has a comment.
+
+**Main success flow:**
+
+1. **Actor:** Opens the comments of one of the club's posts.
+2. **System:** Shows the comments, oldest first, with a *Delete* option for each one.
+3. **Actor:** Selects *Delete* on a comment.
+4. **System:** Deletes the comment and shows the remaining comments (FR-70).
+
+**Alternative flows:**
+
+None.
+
+**Exception / error flows (if applicable):**
+
+- **E1 — Not allowed to delete (occurs at step 4):** Deleting another user's comment is refused as *not allowed* (403) when the user is not a Manager or the Captain of the club that published the post (FR-39).
+
+**Post-condition(s):**  
+The comment no longer appears under the post.
