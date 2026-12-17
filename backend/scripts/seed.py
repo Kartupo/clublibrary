@@ -1261,6 +1261,10 @@ def seed_database() -> dict[str, int]:
         ("ent_pitch_meeting", "ilayda.sen@itu.edu.tr", "going"),
     ]
     rsvp_specs += [
+        # The demo student went to the three past events too, so her month has a story ("Wrapped")
+        ("ai_past_kickoff", "elif.demir@itu.edu.tr", "going"),
+        ("jazz_past_concert", "elif.demir@itu.edu.tr", "going"),
+        ("career_past_cv", "elif.demir@itu.edu.tr", "going"),
         ("ai_kaggle", "elif.demir@itu.edu.tr", "going"),
         ("ai_kaggle", "kerem.yilmaz@itu.edu.tr", "going"),
         ("ai_kaggle", "arda.kilic@itu.edu.tr", "going"),
