@@ -1,0 +1,90 @@
+@startuml use-cases-1-whole-system
+' Whole-system use case diagram
+' Requirements Specification, Section 3.3. IDs and names match Section 3.4.
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultTextAlignment center
+skinparam actorBackgroundColor white
+skinparam usecaseBackgroundColor white
+skinparam rectangleBackgroundColor white
+skinparam ArrowColor #333333
+skinparam nodesep 16
+skinparam ranksep 110
+
+actor "UT-01\nVisitor" as Visitor
+actor "UT-06\nPlatform\nAdministrator" as Admin
+actor "UT-02\nStudent" as Student
+actor "UT-03\nMember" as Member
+actor "UT-04\nManager" as Manager
+actor "UT-05\nCaptain" as Captain
+actor "UT-07\nE-mail service" as Email <<External System>>
+actor "UT-08\nMedia storage\nservice" as Media <<External System>>
+
+rectangle "Clublibrary" {
+  usecase "UC-01 Sign up and verify\ne-mail address" as UC01
+  usecase "UC-03 Reset a forgotten\npassword" as UC03
+  usecase "UC-02 Log in and log out" as UC02
+  usecase "UC-07 Change a club's\nCaptain" as UC07
+  usecase "UC-06 Review a club\nrequest" as UC06
+  usecase "UC-09 View a club profile\npage" as UC09
+  usecase "UC-04 View and edit a user\nprofile" as UC04
+  usecase "UC-05 Request a new club\nor project team" as UC05
+  usecase "UC-10 Request to join a\nclub" as UC10
+  usecase "UC-12 Follow or unfollow a\nclub" as UC12
+  usecase "UC-14 View an event and\nRSVP" as UC14
+  usecase "UC-15 View the personal\ncalendar" as UC15
+  usecase "UC-17 Like and comment on\nposts" as UC17
+  usecase "UC-18 Browse feeds" as UC18
+  usecase "UC-19 Discover and search" as UC19
+  usecase "UC-11 Leave a club" as UC11
+  usecase "UC-13 Manage club events" as UC13
+  usecase "UC-22 Decide on a\nmembership request" as UC22
+  usecase "UC-23 Remove a member" as UC23
+  usecase "UC-24 Moderate comments" as UC24
+  usecase "UC-16 Publish and manage\nposts" as UC16
+  usecase "UC-21 Edit a club profile\npage" as UC21
+  usecase "UC-08 Manage member roles" as UC08
+}
+
+Visitor -[hidden]> Admin
+Admin -[hidden]> Student
+Student <|- Member
+Member <|- Manager
+Manager <|- Captain
+
+Visitor -- UC01
+Visitor -- UC03
+Visitor -- UC02
+Admin -- UC02
+Admin -- UC07
+Admin -- UC06
+Admin -- UC09
+Student -- UC02
+Student -- UC04
+Student -- UC05
+Student -- UC10
+Student -- UC12
+Student -- UC14
+Student -- UC15
+Student -- UC17
+Student -- UC18
+Student -- UC19
+Student -- UC09
+Member -- UC11
+Manager -- UC13
+Manager -- UC16
+Manager -- UC21
+Manager -- UC22
+Manager -- UC23
+Manager -- UC24
+Captain -- UC08
+UC01 -- Email
+UC03 -- Email
+UC04 -- Media
+UC05 -- Media
+UC16 -- Media
+UC21 -- Media
+UC06 -- Media
+
+@enduml

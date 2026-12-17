@@ -11,7 +11,21 @@
 | **Group members** | Melih Kart — 150200701, Beyza Arısan — 150230069, Eslem Azra Yılmaz — 150220110, Yusuf Erdem Cıdık — 040230205 |
 | **Instructor** | Ayşe Tosun Kühn, Tolga Ovatman |
 | **Submission date** | 2026-11-08 |
-| **Document version** | 1.0 |
+| **Document version** | 1.1 |
+
+---
+
+## Change Log
+
+| Version | Date | Author(s) | Section(s) affected | Change type | Description of change |
+|---|---|---|---|---|---|
+| 1.0 | 2026-11-08 | Melih Kart, Beyza Arısan, Eslem Azra Yılmaz, Yusuf Erdem Cıdık | All | Added | Initial release. |
+| 1.1 | 2026-12-11 | Melih Kart | 2.1, 3.2, 3.4 | Added | FR-80: users choose who can see their clubs on their profile (UC-04). |
+| 1.1 | 2026-12-17 | Melih Kart | 2.1–2.3, 3.2 | Changed | Development process rules moved from the non-functional requirements (NFR-18, NFR-19, NFR-25–NFR-27) to the new Section 2.3 (DP-01–DP-05); FR-80 put in numeric order; duplicated header row of the user story table deleted. |
+| 1.1 | 2026-12-17 | Melih Kart | 2.2, 3.3, 3.4 | Removed | UC-20 Check login and role; the check is now a pre-condition of the use cases and part of NFR-03. |
+| 1.1 | 2026-12-17 | Melih Kart | 3.3, 3.4 | Changed | UC-09, UC-10, UC-11, and UC-17 split by actor and goal; new use cases UC-21–UC-24. |
+| 1.1 | 2026-12-17 | Melih Kart | 3.2 | Changed | User scenarios rewritten as short stories; the flows and Gherkin scenarios were taken out and belong to the Software Test Report. |
+| 1.1 | 2026-12-17 | Melih Kart | 3.3 | Changed | Use case diagrams redrawn in UML notation with PlantUML; Platform Administrator added to the accounts diagram, and media storage connected to UC-06 in the whole-system diagram. |
 
 ---
 
@@ -223,158 +237,47 @@ Clublibrary has six types of human users and two external systems. UT-02 to UT-0
 
 ### 3.2 User Scenarios
 
-The following scenarios describe how users interact with the system across both happy paths and validation/error cases, covering all functional requirements (FR-01 through FR-80) from the system specification and providing Behavior-Driven Development (BDD) acceptance scenarios in Gherkin format (`Given` / `When` / `Then`).
+The five stories below show how different users reach their goals with Clublibrary in everyday situations, including some of the mistakes they make on the way. The personas are invented. Each story names the requirements it is based on. The exact rules and every error case are in the requirements (Section 2.1) and the use cases (Section 3.4), and the step-by-step acceptance scenarios belong to the Software Test Report.
 
 **SC-01 — Account Creation, Verification, First Login, and Onboarding**  
 **Persona:** P-01 — Elif Demir (UT-01 Visitor → UT-02 Student)  
 **Related requirements:** FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, FR-09, FR-10, FR-11, FR-12, FR-13, FR-14, FR-20, FR-21, FR-35, FR-74, FR-75
 
-- **Main flow:** Elif opens Clublibrary for the first time and signs up with her full name, her `@itu.edu.tr` address, and a valid password entered twice (FR-01). The system creates an unverified account and sends a verification link to her university mailbox (FR-07). Because she opens the first link more than 24 hours later, the system tells her it has expired and offers to send a new one (FR-09); she requests a new verification e-mail (FR-10) and opens the fresh link in her browser, which activates her account (FR-08). She then logs in with her verified credentials, starting a 7-day session that grants access to protected platform features (FR-13, FR-35). Opening her profile page (FR-20), Elif updates her name, department, year of study, interests, and uploads a JPEG profile photo; when she replaces the photo, the system immediately displays the saved values and deletes the old file from media storage (FR-21). Because she has not joined or followed any clubs yet, her empty home feed displays an onboarding message with a link to Discover (FR-74). In Discover, Elif browses the lists of approved clubs, upcoming public events, and popular posts (FR-75).
-- **Alternative and validation flows:** During sign-up and login, the system rejects non-university e-mail addresses (FR-02), empty names (FR-01), passwords shorter than 8 characters or longer than 72 bytes including multi-byte Turkish characters (FR-05), and mismatched password confirmations on the client before submission (FR-06). E-mail comparison is case-insensitive at sign-up and login, rejecting duplicate sign-ups for already verified addresses (FR-03), whereas a new sign-up using an unverified address overwrites the pending name and password and sends a new verification link (FR-04). If a user tries to log in before verifying their e-mail, the system refuses (403) and offers to resend the verification e-mail (FR-12); repeated verification or reset e-mail requests for the same address within 30 seconds are rate-limited (FR-11); and a failed login due to a wrong e-mail or password shows one generic error message without revealing which field was wrong (FR-14).
+Elif, a new ITU student, installs the mobile application and signs up. Her Gmail address is refused because it is not a university address, and her first password is too short. She corrects both, and the application tells her to check her e-mail.
 
-```gherkin
-Feature: University Account Sign-Up, Verification, and Onboarding (SC-01)
-
-  Scenario: Successful registration with an @itu.edu.tr e-mail address
-    Given Visitor "Elif Demir" is on the sign-up screen
-    When she submits full name "Elif Demir", e-mail "demir26@itu.edu.tr", and matching 10-character passwords
-    Then the system shall create an unverified account for "demir26@itu.edu.tr"
-    And the system shall send a verification e-mail with an activation link valid for 24 hours
-    And the screen shall instruct her to check her e-mail
-
-  Scenario: Reject sign-up with a non-university e-mail or invalid password length
-    Given Visitor "Elif Demir" is on the sign-up screen
-    When she attempts to sign up with e-mail "elif@gmail.com" or a 7-character password
-    Then the system shall reject the submission without creating an account
-    And the system shall display a message specifying which validation rule was not met
-
-  Scenario: Block login before e-mail verification and enforce 30-second resend limit
-    Given "Elif Demir" has an unverified account for "demir26@itu.edu.tr"
-    When she attempts to log in with her correct password
-    Then the system shall refuse the login with HTTP 403 and offer to resend the verification e-mail
-    And if she requests a resend twice within 30 seconds, the system should send only one e-mail and ask her to try again later
-```
+She forgets about it for two days. When she tries to log in, the application asks her to verify her address first. The link in the e-mail has expired by now, so she asks for a new one, opens it in her phone's browser, and logs in. She adds her department, year of study, interests, and a photo to her profile. Her home feed is still empty, but a message there leads her to Discover, where she looks through the clubs, the upcoming public events, and the most popular posts.
 
 **SC-02 — Password Reset, Club Discovery, Following, and Membership Request**  
 **Persona:** P-02 — Can Öztürk (UT-02 Student)  
 **Related requirements:** FR-15, FR-16, FR-17, FR-18, FR-19, FR-43, FR-44, FR-48, FR-49, FR-50, FR-76, FR-77, FR-78, FR-79
 
-- **Main flow:** After finishing a session on a shared computer, Can logs out, ending his login session on both the device and the server so that any later request with that session token is refused (FR-15). When he later forgets his password, he requests a password reset for his registered @itu.edu.tr address and receives an e-mail with a reset link containing a reset code he can also paste into the mobile app (FR-16). Using the valid code, he enters a new password twice, after which only the new password works for login (FR-18). Once logged in, Can opens Discover, searches for "robot" (case-insensitive) (FR-76), and filters by the "Engineering" category (FR-77); the system returns matching items in pages of 20 (FR-79). Can follows a technology club (FR-49), which adds its posts to his home feed and its public events to his calendar without granting access to full member-only events (FR-50). He also sends a membership request to the club (FR-43) and checks his "My clubs" screen to see his joined clubs, followed clubs, and pending membership requests (FR-48).
-- **Alternative and validation flows:** A password-reset request for an unregistered address shows the same confirmation message without sending an e-mail (FR-17). Reset links or codes that are invalid, older than 30 minutes, or issued before the last password change are rejected (FR-19). Discover lists and search results never show pending or rejected clubs, member-only events, or past events (FR-78). A duplicate membership request from a user who is already a member or already has a pending request for that club is rejected (FR-44).
+Can, an engineering student, logs out on a laboratory computer so that nobody else can use his account. A week later he has forgotten his password. He asks for a password reset, copies the code from the e-mail into the mobile application, and sets a new password. The old one no longer works.
 
-```gherkin
-Feature: Password Reset, Club Discovery, Following, and Membership Request (SC-02)
+In Discover he searches for "robot" in the category *Engineering* and finds ITU Robotics Club. He follows it, so its posts appear in his home feed and its public events in his calendar. He also wants to go to its member-only meetings, so he selects *Join*. When he tries to send the request a second time, the system tells him that he already has a pending one. In *My clubs* he sees the club he follows and his pending request.
 
-  Scenario: Reset password with a valid code and invalidate old credentials
-    Given Student "Can Öztürk" requested a password reset for "ozturkc@itu.edu.tr" 5 minutes ago
-    When he submits the valid reset code and a matching new password of 12 characters
-    Then the system shall save the new password and invalidate the reset code for future use
-    And login with his old password shall fail while login with the new password shall succeed
-
-  Scenario: Search and filter in Discover while excluding restricted or past items
-    Given Student "Can Öztürk" is logged in and opens Discover
-    When he searches for "robot" and selects the "Engineering" category filter
-    Then the system shall return matching approved clubs in pages of 20 items regardless of letter case
-    And the results shall never contain pending clubs, rejected clubs, member-only events, or past events
-
-  Scenario: Follow a club and reject a duplicate membership request
-    Given Student "Can Öztürk" views the approved club "ITU Robotics Club"
-    When he selects "Follow" and sends a membership request
-    Then the club's posts and public events shall appear in his home feed and calendar, and his request shall be stored as "Pending"
-    And if he sends a second membership request while the first is still "Pending", the system shall reject the duplicate request
-```
 **SC-03 — Club Request Submission, Platform Administration, and Club Profile Setup**  
 **Persona:** P-03 — Zeynep Kaya (UT-02 Student → UT-05 Captain), P-04 — Selin Arslan (UT-06 Platform Administrator)  
 **Related requirements:** FR-23, FR-24, FR-25, FR-26, FR-27, FR-28, FR-29, FR-30, FR-31, FR-32, FR-33, FR-34, FR-36, FR-41, FR-42, FR-45
 
-- **Main flow:** Zeynep submits a request for a new project team by entering its name, type (project team), category (engineering), description, and attaching a valid PDF advisor letter under 10 MB as proof (FR-23). The system stores the request as Pending and keeps the pending team and its proof visible only to Zeynep and Platform Administrators (FR-25), while Zeynep tracks the status in her My requests list (FR-26). Selin logs into the web-only administrator screens using a team-created Platform Administrator account (FR-33, FR-34) and views the pending requests list with all details, proof links, and duplicate pending names marked (FR-27). Selin rejects an invalid duplicate request with a mandatory reason (FR-29) and approves Zeynep's request; as one indivisible change, the system sets the status to Approved, makes the team visible on the platform, and makes Zeynep its sole Captain and first member (FR-28, FR-36). Every logged-in user can now view the club profile page showing its details, member list with roles, and upcoming events (FR-41). Zeynep updates the club's description, contact information, and logo (deleting the replaced logo file from media storage) (FR-42), and approves a pending membership request so the student becomes a Member (FR-45). Later, when another club's Captain graduates, Selin changes that club's Captain to an existing member, turning the previous Captain into a Member in the same transaction (FR-30).
-- **Alternative and validation flows:** A club request missing a required field or proof file, using an unsupported proof format or a file over 10 MB, or using the name of an already approved club is rejected, whereas names of pending or rejected requests do not block submission (FR-24). Approving a request whose name is already used by an approved club is refused (FR-28), and rejecting a request without a reason is refused (FR-29). Non-administrators attempting club approval, rejection, or administrative captain change are refused with HTTP 403 (FR-32), and attempting to assign the Captain role to a user who is not a member of that club is rejected (FR-31).
+Zeynep wants an official page for her project team. She requests "ITU Autonomous Team" with a short description and a letter from the team's academic advisor as proof. The form does not accept her Word document, so she sends the letter as a PDF. Until a decision is made, only she and the Platform Administrators can see the request.
 
-```gherkin
-Feature: Club Request Approval and Platform Administration (SC-03)
-
-  Scenario: Platform Administrator approves a pending club request atomically
-    Given Student "Zeynep Kaya" submitted a pending request for "ITU Autonomous Team" with a valid PDF proof
-    And Platform Administrator "Selin Arslan" is logged into the web application
-    When "Selin Arslan" opens the proof file and approves the request for "ITU Autonomous Team"
-    Then the system shall atomically set the status to "Approved" and make "Zeynep Kaya" its sole Captain and first member
-    And "ITU Autonomous Team" shall become visible on the platform
-
-  Scenario: Refuse club rejection without a reason
-    Given a pending club request exists in the system
-    When a Platform Administrator attempts to reject the request without entering a reason
-    Then the system shall refuse the rejection and keep the request "Pending"
-
-  Scenario: Refuse administrative actions by non-administrators
-    Given a pending club request exists in the system
-    When a Student or Captain sends a club approval or captain-change request
-    Then the system shall refuse the request with HTTP 403 and keep the existing state unchanged
-
-  Scenario: Change a club's Captain to an existing member vs. a non-member
-    Given "ITU Autonomous Team" is an approved club where "Zeynep Kaya" is Captain and "Ece Çelik" is a Member
-    When Platform Administrator "Selin Arslan" selects "Ece Çelik" as the new Captain
-    Then "Ece Çelik" shall become the Captain and "Zeynep Kaya" shall become a Member in the same change
-    But if "Selin Arslan" selects a user who is not a member of the club, the system shall reject the change
-```
+Selin, a Platform Administrator, finds two pending requests with the same name in the web application. She rejects the one whose proof does not show a real team and writes the reason. She approves Zeynep's request, and Zeynep becomes the Captain of the team, which every user can now see. Zeynep adds a logo and contact information to its page and approves the first membership request. Weeks later the Captain of another club graduates, and Selin gives the role to one of that club's members.
 
 **SC-04 — Role Management, Events, Posts, and Membership Lifecycle**  
 **Persona:** P-05 — Mert Aydın (UT-05 Captain), P-06 — Deniz Şahin (UT-04 Manager)  
 **Related requirements:** FR-22, FR-80, FR-37, FR-38, FR-39, FR-40, FR-46, FR-47, FR-51, FR-52, FR-53, FR-63, FR-64, FR-65, FR-66
 
-- **Main flow:** Mert promotes Member Deniz to Manager and can also return a Manager to Member (FR-37); the client applications show only the actions allowed for the user's role in that club (FR-40), and the backend checks the user's current role on every request so role changes take effect immediately without logging in again (FR-39). Deniz creates an event for the club with a title, type, start and end times, location, and public visibility (FR-51), and later edits the event to member-only, which deletes the RSVPs of non-members (FR-53). Deniz also publishes a club post with text, photos, and a video while seeing the upload progress of each file (FR-63, FR-65), and later edits or deletes the post, which deletes removed media files (and for a deleted post, its likes, comments, and media) from storage (FR-66). Any logged-in user can open another user's profile in read-only form from a member list or comment (FR-22), where Deniz's clubs appear only as far as Deniz's club visibility setting allows (FR-80). When a Member or Manager leaves the club (FR-46)—or when a Manager/Captain removes a Member, or the Captain removes a Manager (FR-47)—the system removes the membership and deletes that user's answers to the club's upcoming member-only events. Finally, Mert hands over the Captain role to Deniz, making Deniz the Captain and Mert a Member in the same change (FR-38).
-- **Alternative and validation flows:** The Captain cannot leave the club until handing over the Captain role first (FR-46), and Managers cannot remove other Managers or the Captain (FR-47). Creating or editing an event is rejected if required fields are missing, if the end time is earlier than the start time, or if the start time has already passed (FR-52). Publishing a post is rejected if it has neither text nor media, exceeds 10 files, or contains photos over 10 MB, videos over 50 MB, or unsupported formats (FR-64).
+Mert, the Captain of ITU UAV Team, makes Deniz a Manager to share the work. Deniz can use her new rights right away, without logging in again. She creates an event for the next test flight, but first she has to correct a start time that has already passed. Later she changes the event to member-only, and the answers of students who are not members are deleted. After the flight she publishes a post with photos and a video, and the next day she takes out a wrong photo.
 
-```gherkin
-Feature: Role Enforcement, Event and Post Management, and Captain Handover (SC-04)
-
-  Scenario: Immediate backend permission check after a Manager is returned to Member
-    Given "Deniz Şahin" is currently a Manager of "ITU UAV Team" and has an active login session
-    When Captain "Mert Aydın" returns "Deniz Şahin" to the Member role
-    And "Deniz Şahin" attempts to create a club event on the next request without logging in again
-    Then the system shall refuse the request with HTTP 403
-
-  Scenario: Block Captain from leaving before role handover
-    Given "Mert Aydın" is the Captain of "ITU UAV Team"
-    When "Mert Aydın" attempts to leave the club before handing over the Captain role
-    Then the system shall reject the leave request with a message to hand over the Captain role first
-    And after "Mert Aydın" hands over the Captain role to "Deniz Şahin", "Mert Aydın" shall become a Member and be allowed to leave
-
-  Scenario: Changing a public event to member-only removes non-member RSVPs
-    Given an upcoming public event of "ITU UAV Team" has RSVPs from both club Members and non-members
-    When Manager "Deniz Şahin" edits the event visibility to "member-only"
-    Then the system shall delete the RSVP answers of all users who are not members of "ITU UAV Team"
-```
+Deniz also opens the profile of a Member who has not come for months. She can only read it, and the Member's other clubs are hidden. She removes this person from the team. At the end of the term Mert wants to leave, but the system asks the Captain to hand over the role first. Mert makes Deniz the Captain and then leaves the team.
 
 **SC-05 — Feeds, Post Engagement, Event RSVPs, and Personal Calendar**  
 **Persona:** P-07 — Ahmet Koç (UT-02 Student, non-member), P-08 — Ece Çelik (UT-03 Member)  
 **Related requirements:** FR-54, FR-55, FR-56, FR-57, FR-58, FR-59, FR-60, FR-61, FR-62, FR-67, FR-68, FR-69, FR-70, FR-71, FR-72, FR-73
 
-- **Main flow:** Ahmet opens his personal home feed, which loads 20 posts per page newest first from the clubs he belongs to or follows (FR-72, FR-73), and Ece—who both belongs to and follows her club—sees each post only once (FR-72). Each post shows its club's name and logo, publication time, text, media, and like and comment counts (FR-67), and opening a club's feed lists that club's posts newest first, 20 per page (FR-71). Ahmet likes a post (FR-68) and adds a non-empty comment, which is displayed oldest first with his name, photo, and comment time; Ahmet can delete his own comment (FR-69), and a Manager or Captain of the club can delete any comment on their club's posts (FR-70). On a club page, Ahmet opens a public event in full (FR-54), sees its dates and times in his device's time zone (FR-56), answers going before the event starts (FR-57), and views the going and not-going counts and lists (FR-59). For an upcoming member-only event, non-member Ahmet sees only a teaser on the club page (title, type, start date and time, and a Join option) (FR-55), whereas club Member Ece can view the full member-only event page, see its RSVP lists, and submit her going answer (FR-54, FR-58, FR-59). Opening the personal calendar shows each user their upcoming authorized events (from joined clubs, followed clubs' public events, and any other upcoming event they answered going to) ordered by start time (FR-60), highlights the events they answered going to (FR-61), and opens the event's detail page when selected (FR-62).
-- **Alternative and validation flows:** Liking a post twice counts at most one like per user, and unliking lowers the count by one (FR-68); empty comments are rejected (FR-69). Non-members never receive the location, description, end time, or RSVP lists of a member-only event, nor does it appear in their Discover, search, or calendar (FR-55, FR-59), and any RSVP attempt by a non-member on a member-only event is refused (FR-58). RSVP answers keep at most one answer per user and event and are refused after the event's start time has passed (FR-57).
+Ahmet follows ITU Civil Society, and Ece is a Member who also follows it. Both see the club's newest post in their home feeds, and Ece sees it only once. Ahmet likes the post and writes a comment. A Manager of the club deletes an insulting comment by somebody else.
 
-```gherkin
-Feature: Member-Only Event Privacy, RSVPs, Feeds, and Personal Calendar (SC-05)
-
-  Scenario: Non-member sees only a member-only event teaser
-    Given club "ITU Civil Society" has an upcoming member-only meeting
-    When non-member Student "Ahmet Koç" views the club profile page
-    Then he shall see only the teaser (title, type, start date and time, and a Join option) without location, description, or RSVP lists
-    And if "Ahmet Koç" sends an RSVP answer to that member-only event, the system shall refuse it
-
-  Scenario: Member views full member-only event details and RSVPs
-    Given club "ITU Civil Society" has an upcoming member-only meeting
-    And "Ece Çelik" is a Member of "ITU Civil Society"
-    When "Ece Çelik" opens the event
-    Then she shall see the full event page and its RSVP lists
-    And she shall be able to answer "going"
-
-  Scenario: Paginated deduplicated home feed and highlighted personal calendar
-    Given Member "Ece Çelik" both belongs to and follows "ITU Civil Society"
-    And she has answered "going" to an upcoming event starting tomorrow
-    When she opens her home feed and her personal calendar
-    Then her home feed shall load 20 posts per page newest first with each post of "ITU Civil Society" shown only once
-    And her personal calendar shall list her upcoming authorized events ordered by start time with tomorrow's event highlighted
-```
+On the club's page Ahmet opens a public lecture, sees the start time in his own time zone and the list of who is going, and answers *going*. The next event is a member-only meeting. Ahmet sees only its title, type, and start time, with an option to join the club. Ece can open the whole page, and she answers *going*. On the day of the meeting she finds it highlighted in her calendar and opens it to check the location. Ahmet's calendar shows the lecture but not the meeting.
 
 #### User Stories Linked to the Project Plan
 
@@ -413,255 +316,56 @@ Feature: Member-Only Event Privacy, RSVPs, Feeds, and Personal Calendar (SC-05)
 
 ### 3.3 Use Case Diagrams
 
-The diagrams use UML use case notation drawn with Mermaid, which GitHub renders directly. Actors are shown as rectangles outside the system boundary, use cases as rounded shapes inside it. A solid arrow connects an actor to a use case it takes part in; external systems (UT-07, UT-08) are secondary actors and appear on the right. Dotted arrows show `«extend»` relationships (the extending use case adds optional behaviour to the base one). Being logged in and having the right role are not drawn: they are pre-conditions of the use cases (Section 3.4). The use case IDs and names are the same as in Section 3.4.
+The diagrams use UML use case notation and are drawn with PlantUML; their sources are the `.puml` files in `docs/diagrams/`. Actors are stick figures outside the system boundary, and use cases are ovals inside it. A solid line connects an actor to a use case it takes part in; external systems (UT-07, UT-08) are secondary actors, marked `«External System»`, and appear on the right. An arrow with a hollow head shows generalization: the actor at its tail can also do everything the actor at its head can do. Dashed arrows show `«extend»` relationships (the extending use case adds optional behaviour to the base one). Being logged in and having the right role are not drawn: they are pre-conditions of the use cases (Section 3.4). The use case IDs and names are the same as in Section 3.4.
 
 #### 3.3.1 Whole-System Use Case Diagram
 
-```mermaid
-flowchart LR
-    V["UT-01 Visitor"]
-    S["UT-02 Student"]
-    M["UT-03 Member"]
-    MG["UT-04 Manager"]
-    C["UT-05 Captain"]
-    A["UT-06 Platform Administrator"]
-
-    subgraph SYS["Clublibrary"]
-        UC01(["UC-01 Sign up and verify e-mail address"])
-        UC02(["UC-02 Log in and log out"])
-        UC03(["UC-03 Reset a forgotten password"])
-        UC04(["UC-04 View and edit a user profile"])
-        UC05(["UC-05 Request a new club or project team"])
-        UC06(["UC-06 Review a club request"])
-        UC07(["UC-07 Change a club's Captain"])
-        UC08(["UC-08 Manage member roles"])
-        UC09(["UC-09 View a club profile page"])
-        UC10(["UC-10 Request to join a club"])
-        UC11(["UC-11 Leave a club"])
-        UC12(["UC-12 Follow or unfollow a club"])
-        UC13(["UC-13 Manage club events"])
-        UC14(["UC-14 View an event and RSVP"])
-        UC15(["UC-15 View the personal calendar"])
-        UC16(["UC-16 Publish and manage posts"])
-        UC17(["UC-17 Like and comment on posts"])
-        UC18(["UC-18 Browse feeds"])
-        UC19(["UC-19 Discover and search"])
-        UC21(["UC-21 Edit a club profile page"])
-        UC22(["UC-22 Decide on a membership request"])
-        UC23(["UC-23 Remove a member"])
-        UC24(["UC-24 Moderate comments"])
-    end
-
-    EM["UT-07 E-mail service"]
-    MS["UT-08 Media storage service"]
-
-    V --> UC01
-    V --> UC02
-    V --> UC03
-    S --> UC02
-    S --> UC04
-    S --> UC05
-    S --> UC09
-    S --> UC10
-    S --> UC12
-    S --> UC14
-    S --> UC15
-    S --> UC17
-    S --> UC18
-    S --> UC19
-    M --> UC11
-    MG --> UC21
-    MG --> UC22
-    MG --> UC23
-    MG --> UC13
-    MG --> UC16
-    MG --> UC24
-    C --> UC08
-    A --> UC02
-    A --> UC06
-    A --> UC07
-    A --> UC09
-
-    M ==>|"is a"| S
-    MG ==>|"is a"| M
-    C ==>|"is a"| MG
-
-    UC01 --> EM
-    UC03 --> EM
-    UC04 --> MS
-    UC05 --> MS
-    UC21 --> MS
-    UC16 --> MS
-```
+![Use case diagram of the whole system](diagrams/use-cases-1-whole-system.svg)
 
 **Whole-system diagram notes:**
 
-- **Actors.** UT-01 Visitor uses only the account functions. UT-02 Student is any logged-in user who is not a Platform Administrator. The club roles build on each other: a Member *is a* Student, a Manager *is a* Member, and a Captain *is a* Manager (thick arrows, UML generalization), so each role can also do everything the roles below it can do (permission table in Section 2.1). UT-06 Platform Administrator is a separate actor and uses only the web application (FR-34).
+- **Actors.** UT-01 Visitor uses only the account functions. UT-02 Student is any logged-in user who is not a Platform Administrator. The club roles build on each other: a Member *is a* Student, a Manager *is a* Member, and a Captain *is a* Manager (generalization arrows), so each role can also do everything the roles below it can do (permission table in Section 2.1). UT-06 Platform Administrator is a separate actor and uses only the web application (FR-34).
 - **Use cases.** The 23 use cases cover all functional tasks of the Project Plan, T-03 to T-18 (coverage matrix in Section 3.4.1). The number UC-20 is not used: the login and role check of version 1.0 is now a pre-condition of the use cases (Section 3.4) and a security requirement (NFR-03).
 - **External systems.** UT-07 E-mail service delivers verification and password-reset e-mails; UT-08 Media storage service stores photos, logos, proof files, and post media. Neither starts a use case.
 
 #### 3.3.2 Functionality-Specific Use Case Diagram — Accounts (sign-up, login, password reset)
 
-```mermaid
-flowchart LR
-    V["UT-01 Visitor"]
-    S["UT-02 Student"]
-
-    subgraph SYS["Clublibrary — Accounts"]
-        UC01(["UC-01 Sign up and verify e-mail address"])
-        RS(["Resend verification e-mail"])
-        UC02(["UC-02 Log in and log out"])
-        UC03(["UC-03 Reset a forgotten password"])
-    end
-
-    EM["UT-07 E-mail service"]
-
-    V --> UC01
-    V --> UC02
-    V --> UC03
-    S --> UC02
-    RS -.->|"«extend»"| UC01
-    RS -.->|"«extend»"| UC02
-    UC01 --> EM
-    RS --> EM
-    UC03 --> EM
-```
+![Use case diagram: accounts](diagrams/use-cases-2-accounts.svg)
 
 **Functionality covered:** T-03, T-04 / FR-01–FR-19, FR-35 / UC-01, UC-02, UC-03  
-**Diagram notes:** A Visitor signs up, verifies the address, and logs in; a logged-in Student logs out. *Resend verification e-mail* extends UC-01 when the first e-mail did not arrive or its link expired (UC-01 A2, E3), and extends UC-02 when an unverified account tries to log in (UC-02 E2). Logging out needs a valid login session.
+**Diagram notes:** A Visitor signs up, verifies the address, and logs in; a logged-in Student or Platform Administrator logs out. *Resend verification e-mail* extends UC-01 when the first e-mail did not arrive or its link expired (UC-01 A2, E3), and extends UC-02 when an unverified account tries to log in (UC-02 E2). Logging out needs a valid login session.
 
 #### 3.3.3 Functionality-Specific Use Case Diagram — Profiles, club requests, and administration
 
-```mermaid
-flowchart LR
-    S["UT-02 Student"]
-    A["UT-06 Platform Administrator"]
-
-    subgraph SYS["Clublibrary — Profiles and club administration"]
-        UC04(["UC-04 View and edit a user profile"])
-        UC05(["UC-05 Request a new club or project team"])
-        UC06(["UC-06 Review a club request"])
-        UC07(["UC-07 Change a club's Captain"])
-    end
-
-    MS["UT-08 Media storage service"]
-
-    S --> UC04
-    S --> UC05
-    A --> UC06
-    A --> UC07
-    UC04 --> MS
-    UC05 --> MS
-    UC06 --> MS
-```
+![Use case diagram: profiles, club requests, and administration](diagrams/use-cases-3-profiles-administration.svg)
 
 **Functionality covered:** T-05, T-06, T-07 / FR-20–FR-34, FR-80 / UC-04, UC-05, UC-06, UC-07  
 **Diagram notes:** Students edit their own profile and request new clubs with a proof file; the Platform Administrator reviews the requests (opening the proof from media storage) and changes Captains, only in the web application (FR-34). Only a Platform Administrator can use UC-06 and UC-07 (FR-32).
 
 #### 3.3.4 Functionality-Specific Use Case Diagram — Club page, membership, roles, and following
 
-```mermaid
-flowchart LR
-    S["UT-02 Student"]
-    M["UT-03 Member"]
-    MG["UT-04 Manager"]
-    C["UT-05 Captain"]
-    A["UT-06 Platform Administrator"]
-
-    subgraph SYS["Clublibrary — Clubs and membership"]
-        UC09(["UC-09 View a club profile page"])
-        UC10(["UC-10 Request to join a club"])
-        UC11(["UC-11 Leave a club"])
-        UC12(["UC-12 Follow or unfollow a club"])
-        UC08(["UC-08 Manage member roles"])
-        UC21(["UC-21 Edit a club profile page"])
-        UC22(["UC-22 Decide on a membership request"])
-        UC23(["UC-23 Remove a member"])
-    end
-
-    MS["UT-08 Media storage service"]
-
-    S --> UC09
-    S --> UC10
-    S --> UC12
-    M --> UC11
-    MG --> UC21
-    MG --> UC22
-    MG --> UC23
-    C --> UC08
-    A --> UC09
-    M ==>|"is a"| S
-    MG ==>|"is a"| M
-    C ==>|"is a"| MG
-    UC21 --> MS
-```
+![Use case diagram: club page, membership, roles, and following](diagrams/use-cases-4-clubs-membership.svg)
 
 **Functionality covered:** T-08, T-09, T-10, T-11 / FR-35–FR-50, FR-55 / UC-08–UC-12, UC-21–UC-23  
 **Diagram notes:** Every logged-in user views club pages (UC-09); Managers and the Captain edit their club's page, whose logo is stored in media storage (UC-21). Students send membership requests (UC-10), and Managers or the Captain decide on them (UC-22). Members leave a club themselves (UC-11); Managers or the Captain remove members (UC-23). Only the Captain manages roles and hands over the Captain role (UC-08). The user's current role in the club decides which of these actions are allowed (FR-39).
 
 #### 3.3.5 Functionality-Specific Use Case Diagram — Events, RSVP, and calendar
 
-```mermaid
-flowchart LR
-    S["UT-02 Student"]
-    M["UT-03 Member"]
-    MG["UT-04 Manager"]
-
-    subgraph SYS["Clublibrary — Events and calendar"]
-        UC13(["UC-13 Manage club events"])
-        UC14(["UC-14 View an event and RSVP"])
-        UC15(["UC-15 View the personal calendar"])
-    end
-
-    S --> UC14
-    S --> UC15
-    MG --> UC13
-    M ==>|"is a"| S
-    MG ==>|"is a"| M
-```
+![Use case diagram: events, RSVP, and calendar](diagrams/use-cases-5-events-calendar.svg)
 
 **Functionality covered:** T-12, T-13, T-14 / FR-51–FR-62 / UC-13, UC-14, UC-15  
 **Diagram notes:** Managers and the Captain create, edit, and delete events. Every Student can open public events and RSVP to them; only Members (and therefore Managers and the Captain) can open and RSVP to member-only events (FR-58). The calendar lists the upcoming events the user may see, and selecting one opens it in UC-14.
 
 #### 3.3.6 Functionality-Specific Use Case Diagram — Posts, likes and comments, and feeds
 
-```mermaid
-flowchart LR
-    S["UT-02 Student"]
-    MG["UT-04 Manager"]
-
-    subgraph SYS["Clublibrary — Posts and feeds"]
-        UC16(["UC-16 Publish and manage posts"])
-        UC17(["UC-17 Like and comment on posts"])
-        UC24(["UC-24 Moderate comments"])
-        UC18(["UC-18 Browse feeds"])
-    end
-
-    MS["UT-08 Media storage service"]
-
-    S --> UC17
-    S --> UC18
-    MG --> UC16
-    MG --> UC24
-    MG ==>|"is a (via Member)"| S
-    UC16 --> MS
-```
+![Use case diagram: posts, likes and comments, and feeds](diagrams/use-cases-6-posts-feeds.svg)
 
 **Functionality covered:** T-15, T-16, T-17 / FR-63–FR-74 / UC-16, UC-17, UC-18, UC-24  
 **Diagram notes:** Managers and the Captain publish posts, whose photos and videos go directly to media storage. Every Student likes, comments, and reads feeds. Managers and the Captain can also delete any comment on their club's posts (UC-24, FR-70).
 
 #### 3.3.7 Functionality-Specific Use Case Diagram — Discover and search
 
-```mermaid
-flowchart LR
-    S["UT-02 Student"]
-
-    subgraph SYS["Clublibrary — Discover"]
-        UC19(["UC-19 Discover and search"])
-    end
-
-    S --> UC19
-```
+![Use case diagram: Discover and search](diagrams/use-cases-7-discover.svg)
 
 **Functionality covered:** T-18 / FR-75–FR-79 / UC-19  
 **Diagram notes:** A Student browses the three Discover lists, searches, and filters. Selecting a club or an event in the results opens its page (UC-09 or UC-14). Pending and rejected clubs, member-only events, and past events never appear (FR-78).
