@@ -1,0 +1,41 @@
+@startuml use-cases-2-accounts
+' Accounts: sign-up, login, password reset
+' Requirements Specification, Section 3.3. IDs and names match Section 3.4.
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultTextAlignment center
+skinparam actorBackgroundColor white
+skinparam usecaseBackgroundColor white
+skinparam rectangleBackgroundColor white
+skinparam ArrowColor #333333
+skinparam nodesep 40
+skinparam ranksep 90
+
+actor "UT-01\nVisitor" as Visitor
+actor "UT-02\nStudent" as Student
+actor "UT-06\nPlatform\nAdministrator" as Admin
+actor "UT-07\nE-mail service" as Email <<External System>>
+
+rectangle "Clublibrary: Accounts" {
+  usecase "UC-03 Reset a forgotten\npassword" as UC03
+  usecase "UC-01 Sign up and verify\ne-mail address" as UC01
+  usecase "Resend verification e-mail" as RS
+  usecase "UC-02 Log in and log out" as UC02
+}
+
+Visitor -[hidden]> Student
+Student -[hidden]> Admin
+
+Visitor -- UC03
+Visitor -- UC01
+Visitor -- UC02
+Student -- UC02
+Admin -- UC02
+UC03 -- Email
+UC01 -- Email
+RS -- Email
+
+UC01 <. RS : <<extend>>
+RS .> UC02 : <<extend>>
+@enduml
