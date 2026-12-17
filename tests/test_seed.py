@@ -84,3 +84,48 @@ class TestSeedScript:
             json={"email": "unverified@itu.edu.tr", "password": DEMO_PASSWORD},
         )
         assert blocked_login.status_code == 403
+
+
+class TestSeedEvents:
+    """The demo events read like real ones, whatever time of day the script runs."""
+
+    def test_events_have_set_istanbul_times_and_valid_creators(self, app):
+        from datetime import timedelta
+
+        from api.services.auth_service import utcnow
+
+        with app.app_context():
+            seed_database()
+            now = utcnow()
+            events = Event.query.all()
+            upcoming = [e for e in events if e.starts_at > now]
+            past = [e for e in events if e.starts_at <= now]
+
+            # Enough upcoming events, spread over several weeks, for a full calendar
+            assert len(upcoming) >= 40
+            assert max(e.starts_at for e in upcoming) - now >= timedelta(days=50)
+            assert len(past) >= 3
+
+            for event in events:
+                # A set clock time in Istanbul (UTC+3): on the hour or half past, between 08:00 and 23:59
+                local = event.starts_at + timedelta(hours=3)
+                assert local.minute in (0, 30) and local.second == 0, f"{event.title} starts at {local:%H:%M:%S}"
+                assert 8 <= local.hour <= 23, f"{event.title} starts at {local:%H:%M}"
+                # An end, after the start
+                assert event.ends_at is not None and event.ends_at > event.starts_at, event.title
+
+                # Created by the Captain or a Manager of its club (FR-51)
+                creator = Membership.query.filter_by(club_id=event.club_id, user_id=event.created_by_id).one_or_none()
+                assert creator is not None and creator.role in ("captain", "manager"), event.title
+
+            # Several events on the same day, as in a real calendar
+            days = [(e.starts_at + timedelta(hours=3)).date() for e in upcoming]
+            assert max(days.count(day) for day in set(days)) >= 2
+
+    def test_demo_student_has_a_calendar_with_going_and_not_going(self, app):
+        with app.app_context():
+            seed_database()
+            elif_demir = User.query.filter_by(email="elif.demir@itu.edu.tr").one()
+            answers = RSVP.query.filter_by(user_id=elif_demir.id).all()
+            assert sum(a.response == "going" for a in answers) >= 10
+            assert any(a.response == "not_going" for a in answers)
