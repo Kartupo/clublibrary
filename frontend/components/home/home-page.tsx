@@ -9,6 +9,7 @@ import { PostFeed } from "@/components/post/post-feed";
 import { usePhonePage } from "@/components/shell-context";
 import { barOnPage, LogoBar } from "@/components/ui/phone-bar";
 import { EmptyState, Notice } from "@/components/ui/states";
+import { WrappedBanner } from "@/components/wrapped/wrapped-banner";
 import { canManage } from "@/lib/clubs";
 import { useLeftMessage } from "@/lib/left-message";
 import { getFeed } from "@/lib/posts";
@@ -58,6 +59,7 @@ export function HomePage() {
       </div>
       <h1 className="sr-only lg:hidden">Home</h1>
       <Notice feedback={feedback} className="mb-5 lg:max-w-[944px]" />
+      {session?.user.is_admin ? null : <WrappedBanner className="mx-auto mb-5 max-w-[620px] lg:mx-0" />}
       <div className="mx-auto grid max-w-[620px] grid-cols-1 items-start gap-6 lg:mx-0 lg:max-w-none lg:grid-cols-[minmax(0,620px)_300px]">
         <PostFeed
           list={feed}
