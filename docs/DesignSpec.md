@@ -20,6 +20,7 @@
 | Version | Date | Author(s) | Section(s) affected | Change type | Description of change |
 |---|---|---|---|---|---|
 | 0.1 | 2026-12-16 | Beyza Arısan | Cover Page, Sections 1, 2, 3.1 (CMP-03/04/06/08), 3.2 (Matrix, UC-01–03, UC-08, UC-13–15), 3.3 | Added | Initial design draft: system architecture, component decomposition (`CMP-01`–`CMP-08`), core backend class/sequence diagrams, updated Level 0–2 DFDs, and teammate templates. |
+| 0.2 | 2026-12-17 | Yusuf Erdem Cıdık | Sections 3.1 (CMP-05, CMP-07), 3.2 (UC-05–07, UC-12, UC-17, UC-19) | Added | Added class diagrams for `CMP-05` and `CMP-07` and sequence diagrams for club requests, admin review/captain change, follows, likes/comments, and Discover. |
 
 ---
 
@@ -241,8 +242,59 @@ classDiagram
 **Notes:** `AuthService` handles lowercase `@itu.edu.tr` validation, 8-char/72-byte bcrypt limits (FR-05), 30 s e-mail cooldowns (FR-11), and token signing. `ProfileService` enforces server-side `club_visibility` (`clubs_and_roles`, `clubs_only`, `hidden`) on profiles.
 
 #### 3.1.5 CMP-05 — Club, Membership, Role & Admin Service
-<!-- TODO [Yusuf] (budget: ~160 words incl. diagram): Add Mermaid classDiagram + 2-sentence note for Club, Membership, MembershipRequest, Follow, and club/role/admin/follow controllers. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+
+```mermaid
+classDiagram
+    class Club {
+        +int id
+        +str name
+        +enum kind
+        +enum category
+        +enum status
+        +str approved_name
+    }
+    class Membership {
+        +int user_id
+        +int club_id
+        +enum role
+        +int captain_flag
+    }
+    class MembershipRequest {
+        +int user_id
+        +int club_id
+        +enum status
+        +int pending_flag
+    }
+    class Follow {
+        +int user_id
+        +int club_id
+    }
+    class ClubController {
+        +get_club_profile(id) Response
+        +update_club_profile(id) Response
+        +create_membership_request(id) Response
+        +approve_or_reject(id, req_id) Response
+        +leave_or_remove(id) Response
+    }
+    class RoleAdminFollowControllers {
+        +update_member_role(id, uid) Response
+        +captain_handover(id) Response
+        +create_club_request() Response
+        +approve_or_reject_club(req_id) Response
+        +change_club_captain(id) Response
+        +follow_or_unfollow(id) Response
+    }
+    Club "1" *-- "0..*" Membership
+    Club "1" *-- "0..*" MembershipRequest
+    Club "1" *-- "0..*" Follow
+    ClubController --> Club
+    ClubController --> MembershipRequest
+    RoleAdminFollowControllers --> Club
+    RoleAdminFollowControllers --> Membership
+    RoleAdminFollowControllers --> Follow
+```
+
+**Notes:** Generated columns (`approved_name`, `captain_flag`, `pending_flag`) enforce unique approved names, single Captain, and single pending join request in TiDB. Controllers (`clubs`, `roles`, `club_requests`, `admin`, `follows`) enforce atomic Captain swaps, `club_visibility` filtering, and private RSVP pruning (FR-23–FR-50).
 
 #### 3.1.6 CMP-06 — Event, RSVP & Calendar Service
 
@@ -282,8 +334,59 @@ classDiagram
 **Notes:** `EventController` parses UTC ISO-8601 dates, rejects past start times (FR-52), emits 3-field teasers for non-members (FR-55), prunes non-member RSVPs on `public → members` edits (FR-53), and builds the chronological highlighted calendar (FR-60–FR-62).
 
 #### 3.1.7 CMP-07 — Content, Engagement & Discovery Service
-<!-- TODO [Yusuf] (budget: ~160 words incl. diagram): Add Mermaid classDiagram + 2-sentence note for Post, PostMedia, Like, Comment, and Post/PostInteraction/Discover controllers. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+
+```mermaid
+classDiagram
+    class Post {
+        +int id
+        +int club_id
+        +str body
+        +datetime created_at
+    }
+    class PostMedia {
+        +int post_id
+        +enum media_type
+        +str url
+        +str public_id
+        +int position
+    }
+    class Like {
+        +int user_id
+        +int post_id
+    }
+    class Comment {
+        +int id
+        +int post_id
+        +int user_id
+        +str body
+    }
+    class PostController {
+        +create_post(cid) Response
+        +update_post(pid) Response
+        +delete_post(pid) Response
+        +get_club_feed(cid) Response
+        +get_home_feed() Response
+    }
+    class PostInteractionController {
+        +like_or_unlike(pid) Response
+        +list_or_add_comments(pid) Response
+        +delete_post_comment(pid, cid) Response
+    }
+    class DiscoverController {
+        +discover_clubs() Response
+        +discover_events() Response
+        +discover_popular_posts() Response
+    }
+    Post "1" *-- "0..*" PostMedia
+    Post "1" *-- "0..*" Like
+    Post "1" *-- "0..*" Comment
+    PostController --> Post
+    PostInteractionController --> Like
+    PostInteractionController --> Comment
+    DiscoverController ..> Post : ranks
+```
+
+**Notes:** `PostController` validates posts (<=10 files), omits `author_id` in JSON, cleans up Cloudinary assets, and serves 20/page feeds (FR-63–67, FR-71–74). `PostInteractionController` handles idempotent likes and moderated oldest-first comments (FR-68–70), while `DiscoverController` runs Turkish search, filters, and like ranking (FR-75–79).
 
 #### 3.1.8 CMP-08 — Media Upload Service
 
@@ -434,19 +537,83 @@ sequenceDiagram
 *[Assigned to Eslem Azra Yılmaz.]*
 
 #### 3.2.6 UC-05 — Request a New Club or Project Team
-**Task/FR:** T-06; FR-23–FR-26 | **Actors:** UT-02, UT-08 | **Components:** CMP-01/02, 03, 05, 08
-<!-- TODO [Yusuf] (budget: ~120 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for authenticated club_proof upload, POST /api/club-requests, and status tracking. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-06; FR-23–FR-26 | **Actors:** UT-02, UT-08 | **Components:** CMP-01/02, 03, 05, 08 | **Pre/Post:** Verified student → `pending` club stored, private to requester and Admins.
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant UI as Client
+    participant MS as Cloudinary
+    participant CR as ClubRequestCtrl
+    participant DB as TiDB
+
+    S->>UI: Submit form & proof
+    UI->>MS: Signed upload (club_proof, <=10MB)
+    MS-->>UI: proof_url, proof_public_id
+    UI->>CR: POST /api/club-requests (@student_only)
+    alt Valid & no approved name clash
+        CR->>DB: INSERT Club(status=pending)
+        CR-->>UI: 201 {club_request}
+    else Invalid / approved duplicate
+        CR-->>UI: 400 / 409 error
+    end
+    UI->>CR: GET /api/club-requests/mine
+    CR-->>UI: 200 {requests[status, rejection_reason]}
+```
+
+**Flow notes:** Only **approved** club names return `409`; pending/rejected names are allowed (FR-24). Request detail and 5-min proof URLs return `403` to anyone except the requester and Admins (FR-25).
 
 #### 3.2.7 UC-06 — Review a Club Request
-**Task/FR:** T-07; FR-27–FR-29, FR-32, FR-34 | **Actors:** UT-06, UT-08 | **Components:** CMP-01, 03, 05, 08
-<!-- TODO [Yusuf] (budget: ~120 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for admin queue, 5-min proof URL, atomic approve (Captain creation), and reject with reason. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-07; FR-27–FR-29, FR-32, FR-34 | **Actors:** UT-06, UT-08 | **Components:** CMP-01, 03, 05, 08 | **Pre/Post:** Admin on web → approved (requester becomes Captain) or rejected with reason.
+
+```mermaid
+sequenceDiagram
+    actor A as Admin
+    participant UI as WebClient
+    participant AC as AdminCtrl
+    participant MS as MediaService
+    participant DB as TiDB
+
+    A->>UI: Open pending queue
+    UI->>AC: GET /api/admin/club-requests (@admin_required)
+    AC->>DB: SELECT pending Clubs & duplicate flags
+    AC->>MS: signed_proof_url(5m)
+    AC-->>UI: 200 {requests[has_duplicate_pending_name, proof_signed_url]}
+    alt Approve (FR-28)
+        UI->>AC: POST .../approve
+        AC->>DB: TX: status=approved + INSERT Membership(captain)
+        AC-->>UI: 200 Approved (or 409 clash)
+    else Reject (FR-29)
+        UI->>AC: POST .../reject {reason}
+        AC->>DB: SET status=rejected, rejection_reason
+        AC-->>UI: 200 Rejected (or 400 empty)
+    end
+```
+
+**Flow notes:** Non-admins get `403` and admin UI is web-only (FR-32, FR-34). Approval rolls back atomically on approved-name clash (`409`), keeping the request pending (FR-28).
 
 #### 3.2.8 UC-07 — Change a Club's Captain
-**Task/FR:** T-07; FR-30–FR-32, FR-34 | **Actors:** UT-06 | **Components:** CMP-01, 03, 05
-<!-- TODO [Yusuf] (budget: ~100 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for web-only admin captain reassignment among existing members. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-07; FR-30–FR-32, FR-34 | **Actors:** UT-06 | **Components:** CMP-01, 03, 05 | **Pre/Post:** Admin picks existing member → atomic Captain swap.
+
+```mermaid
+sequenceDiagram
+    actor A as Admin
+    participant UI as WebClient
+    participant AC as AdminCtrl
+    participant DB as TiDB
+
+    A->>UI: Select approved club & member
+    UI->>AC: POST /api/admin/clubs/{id}/captain (@admin_required)
+    AC->>DB: Check approved Club & target Membership
+    alt Existing non-captain member
+        AC->>DB: TX: old Captain -> member + flush() -> new -> captain
+        AC-->>UI: 200 {captain_id, members}
+    else Non-member or already Captain
+        AC-->>UI: 400 Refused
+    end
+```
+
+**Flow notes:** Non-admins receive `403`; non-members receive `400` without changing roles (FR-31, FR-32). Flushing the demotion before promotion preserves `UNIQUE(captain_flag, club_id)` and takes effect immediately (FR-30, FR-39).
 
 #### 3.2.9 UC-08 — Manage Member Roles
 **Task/FR:** T-08 (WBS-8.1, 8.2); FR-36–FR-40 | **Actors:** UT-05 Captain | **Components:** CMP-01/02, 03, 05 | **Pre/Post:** Caller is Captain → Manager promoted/demoted or Captaincy handed over atomically.
@@ -492,9 +659,29 @@ sequenceDiagram
 *[Assigned to Eslem Azra Yılmaz.]*
 
 #### 3.2.13 UC-12 — Follow or Unfollow a Club
-**Task/FR:** T-11; FR-48–FR-50 | **Actors:** UT-02 | **Components:** CMP-01/02, 03, 05
-<!-- TODO [Yusuf] (budget: ~100 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for POST/DELETE /api/clubs/<id>/follow (@student_only). -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-11; FR-48–FR-50 | **Actors:** UT-02 | **Components:** CMP-01/02, 03, 05 | **Pre/Post:** Student on approved club → single `Follow` stored or removed idempotently.
+
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant UI as Client
+    participant FC as FollowCtrl
+    participant DB as TiDB
+
+    alt Follow
+        S->>UI: Tap Follow
+        UI->>FC: POST /api/clubs/{id}/follow (@student_only)
+        FC->>DB: Upsert Follow(uid, cid)
+        FC-->>UI: 201 / 200 {is_following: true}
+    else Unfollow
+        S->>UI: Tap Unfollow
+        UI->>FC: DELETE /api/clubs/{id}/follow
+        FC->>DB: DELETE Follow(uid, cid)
+        FC-->>UI: 200 {is_following: false}
+    end
+```
+
+**Flow notes:** Admins receive `403`, unapproved clubs return `404`, and composite PK `(user_id, club_id)` guarantees idempotency. Following adds posts and public events to feeds/calendar without member-only access (FR-50).
 
 #### 3.2.14 UC-13 — Manage Club Events
 **Task/FR:** T-12 (WBS-12.1, 12.2); FR-51–FR-53, FR-56 | **Actors:** UT-04/05 | **Components:** CMP-01/02, 03, 06 | **Pre/Post:** Captain/Manager → event created, edited (pruning RSVPs if narrowed), or cascade-deleted.
@@ -583,9 +770,32 @@ sequenceDiagram
 *[Assigned to Melih Kart.]*
 
 #### 3.2.18 UC-17 — Like and Comment on Posts
-**Task/FR:** T-16; FR-68–FR-70 | **Actors:** UT-02, UT-04/05 | **Components:** CMP-01/02, 03, 07
-<!-- TODO [Yusuf] (budget: ~110 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for idempotent like/unlike, oldest-first comments, and moderator deletion. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-16; FR-68–FR-70 | **Actors:** UT-02, UT-04/05 | **Components:** CMP-01/02, 03, 07 | **Pre/Post:** Student/moderator acts on approved post → like count or comments updated.
+
+```mermaid
+sequenceDiagram
+    actor U as Student/Mod
+    participant UI as Client
+    participant PI as InteractionCtrl
+    participant DB as TiDB
+
+    U->>UI: Like, comment, or moderate
+    alt Like / Unlike (FR-68)
+        UI->>PI: POST/DELETE /api/posts/{pid}/like
+        PI->>DB: Upsert/delete Like & COUNT
+        PI-->>UI: 201/200 {liked, like_count}
+    else Comment (FR-69)
+        UI->>PI: POST /api/posts/{pid}/comments {body}
+        PI->>DB: Validate (<=2000) & INSERT Comment
+        PI-->>UI: 201 {comment, comment_count}
+    else Delete (FR-69, FR-70)
+        UI->>PI: DELETE .../comments/{cid}
+        PI->>DB: Owner or Captain/Manager -> DELETE
+        PI-->>UI: 200 Deleted (or 403)
+    end
+```
+
+**Flow notes:** `GET /comments` returns oldest-first pages (20/page) with author name, photo, time, and `can_delete` (FR-69). Admins receive `403` on writes, and members cannot delete others' comments (FR-70).
 
 #### 3.2.19 UC-18 — Browse Feeds
 **Task/FR:** T-17; FR-71–FR-74 | **Actors:** UT-02 | **Components:** CMP-01/02, 03, 07
@@ -593,9 +803,32 @@ sequenceDiagram
 *[Assigned to Melih Kart.]*
 
 #### 3.2.20 UC-19 — Discover and Search
-**Task/FR:** T-18; FR-75–FR-79 | **Actors:** UT-02 | **Components:** CMP-01/02, 03, 07
-<!-- TODO [Yusuf] (budget: ~120 words incl. diagram): Add compact sequenceDiagram + 2-sentence note for GET /api/discover/{clubs,events,posts} with Turkish search, filters, like ranking, and FR-78 exclusions. -->
-*[Assigned to Yusuf Erdem Cıdık.]*
+**Task/FR:** T-18; FR-75–FR-79 | **Actors:** UT-02 | **Components:** CMP-01/02, 03, 07 | **Pre/Post:** Logged-in user queries → 20/page approved clubs, upcoming public events, or popular posts.
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant UI as Client
+    participant DC as DiscoverCtrl
+    participant DB as TiDB
+
+    U->>UI: Search or filter Discover
+    alt Clubs tab
+        UI->>DC: GET /api/discover/clubs?q&category&kind&page
+        DC->>DB: Approved Clubs (ı->i, utf8mb4_0900_ai_ci)
+        DC-->>UI: 200 {clubs, total, has_next}
+    else Events tab
+        UI->>DC: GET /api/discover/events?q&event_type&page
+        DC->>DB: Upcoming public Events ORDER BY starts_at
+        DC-->>UI: 200 {events, total, has_next}
+    else Posts tab
+        UI->>DC: GET /api/discover/posts?category&page
+        DC->>DB: Approved Posts ORDER BY like_count DESC
+        DC-->>UI: 200 {posts, total, has_next}
+    end
+```
+
+**Flow notes:** Search folds `ı → i` with `autoescape=True`, combining search and filters at 20 items/page (FR-76, FR-77, FR-79). Pending/rejected clubs, member-only events, and past events are strictly excluded (FR-78).
 
 #### 3.2.21 UC-20 — Check Login and Role *(Supporting)*
 **Task/FR:** T-08; FR-15, FR-32, FR-35, FR-39 | **Actors:** All Authenticated | **Components:** CMP-03
