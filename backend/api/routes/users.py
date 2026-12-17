@@ -5,9 +5,10 @@ from ..authz import login_required
 from ..errors import APIError
 from ..extensions import db
 from ..models import Club, Follow, Membership, MembershipRequest, User
-from ..services.auth_service import validate_name
+from ..services.auth_service import utcnow, validate_name
 from ..services.media_service import delete_cloudinary_asset
 from ..services.profile_service import club_card, club_name_order, validate_club_visibility, visible_clubs_for
+from ..services.wrapped_service import build_wrapped, parse_month
 
 bp = Blueprint("users", __name__)
 
@@ -51,6 +52,15 @@ def _validate_photo_url(value) -> str:
 @login_required
 def get_own_profile():
     return jsonify({"user": g.current_user.to_dict()}), 200
+
+
+@bp.get("/me/wrapped")
+@login_required
+def get_own_wrapped():
+    """The logged-in user's month on Clublibrary ("Wrapped"); ?month=2026-12, this month by default."""
+    now = utcnow()
+    year, month = parse_month(request.args.get("month"), now)
+    return jsonify({"wrapped": build_wrapped(g.current_user, year, month, now)}), 200
 
 
 @bp.patch("/me")
