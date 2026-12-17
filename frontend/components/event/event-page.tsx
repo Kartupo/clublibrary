@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 
 import { Avatar } from "@/components/avatar";
 import { EventAnswer } from "@/components/event/event-answer";
+import { EventMap } from "@/components/event/event-map";
 import { ClubBadge } from "@/components/profile/club-badge";
 import { usePhonePage } from "@/components/shell-context";
 import { ActionMenu, type MenuAction } from "@/components/ui/action-menu";
@@ -179,6 +180,7 @@ export function EventPage({ id }: { id: number }) {
             </a>
           ) : null}
           {event.description ? <p className="leading-relaxed break-words whitespace-pre-line">{event.description}</p> : null}
+          <EventMap location={event.location} />
         </article>
 
         <aside className={cn(card, "px-4 lg:sticky lg:top-8 lg:px-5")}>
