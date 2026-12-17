@@ -38,8 +38,11 @@ def send_email(*, to: str, subject: str, body: str) -> None:
 
 
 def send_verification_email(*, to: str, name: str, token: str) -> None:
-    api_url = current_app.config["APP_API_URL"]
-    verify_link = f"{api_url}/api/auth/verify-email?token={token}"
+    # The website's page (frontend/app/verify) checks the token with POST /api/auth/verify-email and
+    # offers a new link when this one has expired (FR-09). Links in e-mails sent before this change
+    # open GET /api/auth/verify-email, which still works.
+    web_url = current_app.config["APP_WEB_URL"]
+    verify_link = f"{web_url}/verify?token={token}"
     subject = "Verify your Clublibrary e-mail address"
     body = (
         f"Hello {name},\n\n"

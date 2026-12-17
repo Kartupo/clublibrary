@@ -70,6 +70,14 @@ pip install -r backend/requirements-dev.txt
 python -m pytest tests
 ```
 
+The tests of the website (`frontend/__tests__`) answer every request themselves, so they reach no server:
+
+```powershell
+cd frontend
+npm install
+npm test
+```
+
 ## Environment Variables
 
 ### Backend (Vercel project `clublibrary-api`; also `backend/.env` for migrations)
@@ -79,8 +87,8 @@ python -m pytest tests
 | `SECRET_KEY`                     | Signs e-mail verification and password-reset tokens. Use a long random string (at least 32 characters). |
 | `JWT_SECRET_KEY`                 | Signs login tokens. Optional; defaults to `SECRET_KEY`.                                                 |
 | `DATABASE_URL`                   | TiDB Cloud connection string (`mysql+pymysql://...`).                                                   |
-| `APP_API_URL`                    | Public base URL of the API, without `/api`. Used in the e-mail verification link.                       |
-| `APP_WEB_URL`                    | Public base URL of the web app. Used in the password-reset link.                                        |
+| `APP_API_URL`                    | Public base URL of the API, without `/api`. Not used in e-mails any more; may be left out.              |
+| `APP_WEB_URL`                    | Public base URL of the web app. Used in the e-mail verification and password-reset links.               |
 | `CORS_ORIGINS`                   | Comma-separated origins allowed to call the API (web app, Expo web).                                    |
 | `CLOUDINARY_URL`                 | Cloudinary credentials for photo and video uploads.                                                     |
 | `MAIL_SERVER`, `MAIL_PORT`       | SMTP server (Gmail: `smtp.gmail.com`, `587`).                                                           |

@@ -4,12 +4,14 @@ import { Suspense } from "react";
 
 import { CheckEmail } from "./check-email";
 import { AuthShell } from "@/components/auth-shell";
+import { isUniversityEmail } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Check your e-mail · Clublibrary" };
 
 type SearchParams = PageProps<"/verify-email">["searchParams"];
 
-// The sign-up form sends the user here as /verify-email?email=name@itu.edu.tr
+// The sign-up form sends the user here as /verify-email?email=name@itu.edu.tr, and the log-in form
+// with &sent=0: that account is not verified yet, and no e-mail was sent just now.
 // The heading is prerendered; the part that reads the URL waits inside
 // <Suspense>, as Next.js 16 requires for search params.
 export default function VerifyEmailPage(props: PageProps<"/verify-email">) {
@@ -24,8 +26,8 @@ export default function VerifyEmailPage(props: PageProps<"/verify-email">) {
 }
 
 async function CheckEmailFromUrl({ searchParams }: { searchParams: SearchParams }) {
-  const { email } = await searchParams;
-  if (typeof email !== "string" || !email) {
+  const { email, sent } = await searchParams;
+  if (typeof email !== "string" || !isUniversityEmail(email)) {
     return (
       <p className="text-muted-foreground">
         We could not tell which e-mail address to check.{" "}
@@ -36,5 +38,5 @@ async function CheckEmailFromUrl({ searchParams }: { searchParams: SearchParams 
       </p>
     );
   }
-  return <CheckEmail email={email} />;
+  return <CheckEmail key={`${email} ${sent}`} email={email} sent={sent !== "0"} />;
 }

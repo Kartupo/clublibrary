@@ -32,23 +32,23 @@ flowchart LR
 | M-03 | Log in | none | T-04 | Built |
 | M-04 | Forgot password | none | T-04 | Built |
 | M-05 | Reset password | none | T-04 | Built |
-| M-06 | Home feed | Home | T-17 | Planned |
-| M-07 | Post detail and comments | Home | T-16 | Planned |
-| M-08 | Post composer | Home, Club page | T-15 | Planned |
-| M-09 | Discover | Discover | T-18 | Planned |
-| M-10 | Calendar | Calendar | T-14 | Planned |
-| M-11 | Event detail and RSVP | Calendar, Club page | T-13 | Planned |
-| M-12 | Event form | Club page | T-12 | Planned |
-| M-13 | My clubs | Clubs | T-10, T-11 | Planned |
-| M-14 | Club page | Clubs, Discover | T-09, T-10, T-11, T-12 | Planned |
-| M-15 | Members and join requests | Club page | T-10 | Planned |
-| M-16 | Manage roles (Captain) | Members | T-08 | Planned |
-| M-17 | Request a club or team | Clubs (from My requests) | T-06 | Planned |
-| M-18 | My requests | Clubs | T-06 | Planned |
-| M-19 | Profile (own and others) | Profile | T-05 | Planned |
-| M-20 | Edit profile | Profile | T-05 | Planned |
-| W-01 | Club requests (administrator) | web only | T-07 | Planned |
-| W-02 | Change Captain and read-only club view (administrator) | web only | T-07 | Planned |
+| M-06 | Home feed | Home | T-17 | Built |
+| M-07 | Post detail and comments | Home | T-16 | Built |
+| M-08 | Post composer | Home, Club page | T-15 | Built |
+| M-09 | Discover | Discover | T-18 | Built |
+| M-10 | Calendar | Calendar | T-14 | Built |
+| M-11 | Event detail and RSVP | Calendar, Club page | T-13 | Built |
+| M-12 | Event form | Club page | T-12 | Built |
+| M-13 | My clubs | Clubs | T-10, T-11 | Built |
+| M-14 | Club page | Clubs, Discover | T-09, T-10, T-11, T-12 | Built |
+| M-15 | Members and join requests | Club page | T-10 | Built |
+| M-16 | Manage roles (Captain) | Members | T-08 | Built |
+| M-17 | Request a club or team | Clubs (from My requests) | T-06 | Built |
+| M-18 | My requests | Clubs | T-06 | Built |
+| M-19 | Profile (own and others) | Profile | T-05 | Built |
+| M-20 | Edit profile | Profile | T-05 | Built |
+| W-01 | Club requests (administrator) | web only | T-07 | Built |
+| W-02 | Change Captain and read-only club view (administrator) | web only | T-07 | Built |
 
 ## 3. Authentication (built)
 

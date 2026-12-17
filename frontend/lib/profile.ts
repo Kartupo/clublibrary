@@ -12,8 +12,9 @@
 //                                           -> 200 signed Cloudinary upload values, 503 if uploads are not set up
 // A 401 means the session ended (logged out elsewhere, or the 7-day token expired).
 
-import { ApiError, request, USE_MOCK } from "./api";
+import { ApiError, request, unexpectedAnswer, USE_MOCK } from "./api";
 import type { ClubVisibility, User } from "./auth";
+import { uploadFile } from "./uploads";
 
 export type { ClubVisibility };
 
@@ -111,7 +112,13 @@ export async function getMe(token: string): Promise<User> {
     await delay();
     return mockUser;
   }
-  return (await request<{ user: User }>("/users/me", { token })).user;
+  return checkUser(await request("/users/me", { token }));
+}
+
+// The session keeps this user, so a wrong answer must not get into it
+function checkUser({ user }: { user?: User }): User {
+  if (typeof user?.id !== "number" || typeof user.name !== "string") unexpectedAnswer();
+  return user;
 }
 
 export async function updateMe(token: string, changes: ProfileChanges): Promise<User> {
@@ -122,7 +129,7 @@ export async function updateMe(token: string, changes: ProfileChanges): Promise<
     mockUser = { ...mockUser, ...rest, ...(remove_photo ? { photo_url: null } : {}) };
     return mockUser;
   }
-  return (await request<{ user: User }>("/users/me", { method: "PATCH", body: changes, token })).user;
+  return checkUser(await request("/users/me", { method: "PATCH", body: changes, token }));
 }
 
 export async function getMyClubs(token: string): Promise<MyClubs> {
@@ -130,7 +137,9 @@ export async function getMyClubs(token: string): Promise<MyClubs> {
     await delay();
     return mockClubs;
   }
-  return request<MyClubs>("/users/me/clubs", { token });
+  const data = await request<Partial<MyClubs>>("/users/me/clubs", { token });
+  if (!Array.isArray(data.memberships) || !Array.isArray(data.following) || !Array.isArray(data.pending_requests)) unexpectedAnswer();
+  return data as MyClubs;
 }
 
 export async function getUser(token: string, id: number): Promise<PublicUser> {
@@ -148,58 +157,19 @@ export async function getUser(token: string, id: number): Promise<PublicUser> {
           : [{ id: 3, name: "Tennis", kind: "club", category: "sports", logo_url: null, role: "manager" }];
     return { id, name: "Another Student", department: "Industrial Engineering", study_year: 2, interests: "Music, Hiking", photo_url: null, is_own_profile: false, clubs, clubs_hidden: clubs === null };
   }
-  const user = (await request<{ user: PublicUser }>(`/users/${id}`, { token })).user;
+  const { user } = await request<{ user?: PublicUser }>(`/users/${id}`, { token });
+  if (typeof user?.name !== "string") unexpectedAnswer();
   // A missing or odd clubs field (e.g. an API without T-05 yet) counts as private, as on mobile
   const clubs = Array.isArray(user.clubs) ? user.clubs : null;
   return { ...user, clubs, clubs_hidden: clubs === null || user.clubs_hidden === true };
 }
 
-type UploadSignature = {
-  cloud_name: string;
-  api_key: string;
-  timestamp: number;
-  signature: string;
-  folder: string;
-  allowed_formats: string[];
-  max_bytes: number;
-  upload_url: string;
-};
-
-export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
-export const PHOTO_MAX_BYTES = 10 * 1024 * 1024; // FR-21: 10 MB, same as the backend
-
-// FR-21: the photo goes straight from the browser to Cloudinary with a one-time
-// signature from our backend, then the backend saves its address with PATCH /users/me.
+// FR-21: the photo goes straight to Cloudinary (lib/uploads.ts), then the backend saves its
+// address with PATCH /users/me.
 export async function uploadProfilePhoto(token: string, file: File): Promise<{ url: string; publicId: string }> {
-  if (!PHOTO_TYPES.includes(file.type)) throw new ApiError(400, "Use a JPG, PNG or WebP image.");
-  if (file.size > PHOTO_MAX_BYTES) throw new ApiError(400, "The photo must be 10 MB or smaller.");
   if (USE_MOCK) {
     await delay(700);
     return { url: URL.createObjectURL(file), publicId: "mock" };
   }
-
-  const sign = await request<UploadSignature>("/uploads/sign", {
-    method: "POST",
-    body: { purpose: "profile_photo" },
-    token,
-  });
-  const form = new FormData();
-  form.append("file", file);
-  form.append("api_key", sign.api_key);
-  form.append("timestamp", String(sign.timestamp));
-  form.append("signature", sign.signature);
-  form.append("folder", sign.folder);
-  form.append("allowed_formats", sign.allowed_formats.join(","));
-
-  let response: Response;
-  try {
-    response = await fetch(sign.upload_url, { method: "POST", body: form });
-  } catch {
-    throw new ApiError(0, "Could not upload the photo. Check your connection and try again.");
-  }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data.secure_url) {
-    throw new ApiError(response.status, "The photo could not be uploaded. Try another image.");
-  }
-  return { url: data.secure_url as string, publicId: data.public_id as string };
+  return uploadFile(token, "profile_photo", file);
 }

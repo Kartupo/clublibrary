@@ -1,4 +1,4 @@
-import { CATEGORY, clubInitials } from "@/lib/display";
+import { categoryOf, clubInitials } from "@/lib/display";
 import type { ClubCard } from "@/lib/profile";
 
 // A club's logo in a small rounded square, or its initials on the category colour.
@@ -11,7 +11,7 @@ export function ClubBadge({ club, size, className = "" }: { club: ClubCard; size
   return (
     <span
       aria-hidden
-      style={{ ...style, background: CATEGORY[club.category].color, fontSize: size * 0.32 }}
+      style={{ ...style, background: categoryOf(club.category).color, fontSize: size * 0.32 }}
       className={`grid shrink-0 place-items-center font-bold text-white ${className}`}
     >
       {clubInitials(club.name)}
@@ -21,7 +21,7 @@ export function ClubBadge({ club, size, className = "" }: { club: ClubCard; size
 
 // The same, as a circle with a ring in the category colour (used in the "Following" row).
 export function ClubRing({ club, size }: { club: ClubCard; size: number }) {
-  const color = CATEGORY[club.category].color;
+  const color = categoryOf(club.category).color;
   return (
     <span
       aria-hidden

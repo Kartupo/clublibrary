@@ -37,7 +37,7 @@ export function ProfileHeader({ person, action, stats }: { person: Person; actio
           ) : null}
         </div>
         {action || stats ? (
-          <div className="flex flex-row-reverse items-center justify-between gap-4 sm:flex-col sm:items-end">
+          <div className="flex flex-col-reverse items-start gap-4 sm:flex-col sm:items-end">
             {action}
             {stats ? (
               <dl className="flex gap-6">

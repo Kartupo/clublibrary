@@ -21,6 +21,8 @@
 
 import { ApiError, request, USE_MOCK } from "./api";
 
+export { errorMessage } from "./api";
+
 export const UNIVERSITY_DOMAIN = "@itu.edu.tr";
 export const PASSWORD_MIN_CHARS = 8; // FR-05
 export const PASSWORD_MAX_BYTES = 72; // FR-05 (Turkish letters such as ğ count as 2 bytes)
@@ -166,9 +168,4 @@ export async function resetPassword(input: { token: string; password: string }):
     return { message: "Password updated successfully. You can now log in." };
   }
   return request<Message>("/auth/reset-password", { method: "POST", body: input });
-}
-
-// Turns any error into a message the user can read (NFR-15).
-export function errorMessage(err: unknown) {
-  return err instanceof ApiError ? err.message : "Could not reach the server. Try again.";
 }

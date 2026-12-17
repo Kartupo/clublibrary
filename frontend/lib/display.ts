@@ -1,12 +1,14 @@
-// How profile and club data is shown on screen: category colours (the same four
-// colours as the logo and the feed stickers), and readable labels.
+// How profile, club and event data is shown on screen: category colours and readable labels,
+// the same as in the mobile app (mobile/src/display.ts, mobile/src/theme.ts).
 
+import type { EventType } from "./events";
 import type { ClubCategory, ClubKind, MembershipRole } from "./profile";
 
-const TECH = "#2F7FA3";
-const SPORTS = "#2F8F6B";
-const ARTS = "#B4552D";
-const CAREER = "#9A7B3F";
+// Darker than the logo's shades, so white text on each one is at least 4.5:1 (NFR-13)
+const TECH = "#236B8E";
+const SPORTS = "#1F6E52";
+const ARTS = "#9A4524";
+const CAREER = "#7D6029";
 const OTHER = "#1F5F5B";
 
 export const CATEGORY: Record<ClubCategory, { label: string; color: string }> = {
@@ -23,6 +25,12 @@ export const CATEGORY: Record<ClubCategory, { label: string; color: string }> = 
   other: { label: "Other", color: OTHER },
 };
 
+// A category the website does not know yet looks like "Other" instead of breaking the page
+export const categoryOf = (category: ClubCategory) => CATEGORY[category] ?? CATEGORY.other;
+
+// "Club · Technology": what stands under a club's name
+export const clubLine = (club: { kind: ClubKind; category: ClubCategory }) => `${KIND[club.kind]} · ${categoryOf(club.category).label}`;
+
 export const ROLE: Record<MembershipRole, { label: string; color: string }> = {
   captain: { label: "Captain", color: "#AD512B" },
   manager: { label: "Manager", color: "#1F5F5B" },
@@ -31,11 +39,38 @@ export const ROLE: Record<MembershipRole, { label: string; color: string }> = {
 
 export const KIND: Record<ClubKind, string> = { club: "Club", project_team: "Project team" };
 
+export const EVENT_TYPE: Record<EventType, string> = {
+  social: "Social",
+  lecture: "Lecture / Talk",
+  meeting: "Meeting",
+  workshop: "Workshop",
+};
+
+// What became of a request for a new club; the tone is that of components/ui/badge.tsx
+export const REQUEST_STATUS = {
+  pending: { label: "Pending", tone: "accent" },
+  approved: { label: "Approved", tone: "primary" },
+  rejected: { label: "Rejected", tone: "neutral" },
+} as const;
+
+// For searching in names that are already on the page: "gunes" finds "Güneş", "isik" finds "Işık"
+export const searchKey = (text: string) =>
+  text.trim().toLocaleLowerCase("tr").replaceAll("ı", "i").normalize("NFD").replace(/\p{M}/gu, "");
+
+export function membersLabel(count: number) {
+  return `${count} ${count === 1 ? "member" : "members"}`;
+}
+
 export function studyYearLabel(year: number | null | undefined) {
   if (year === null || year === undefined) return null;
   if (year === 0) return "Prep year";
   const suffix = year === 1 ? "st" : year === 2 ? "nd" : year === 3 ? "rd" : "th";
   return `${year}${suffix} year`;
+}
+
+// "Computer Engineering, 3rd year": what stands under a person's name
+export function personLine(person: { department: string | null; study_year: number | null }) {
+  return [person.department, studyYearLabel(person.study_year)].filter(Boolean).join(", ");
 }
 
 // Interests are saved as one text; commas split it into chips.
