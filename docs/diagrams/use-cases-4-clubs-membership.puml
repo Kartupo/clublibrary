@@ -1,0 +1,49 @@
+@startuml use-cases-4-clubs-membership
+' Club page, membership, roles, and following
+' Requirements Specification, Section 3.3. IDs and names match Section 3.4.
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultTextAlignment center
+skinparam actorBackgroundColor white
+skinparam usecaseBackgroundColor white
+skinparam rectangleBackgroundColor white
+skinparam ArrowColor #333333
+skinparam nodesep 40
+skinparam ranksep 90
+
+actor "UT-06\nPlatform\nAdministrator" as Admin
+actor "UT-02\nStudent" as Student
+actor "UT-03\nMember" as Member
+actor "UT-04\nManager" as Manager
+actor "UT-05\nCaptain" as Captain
+actor "UT-08\nMedia storage\nservice" as Media <<External System>>
+
+rectangle "Clublibrary: Clubs and membership" {
+  usecase "UC-09 View a club profile\npage" as UC09
+  usecase "UC-10 Request to join a\nclub" as UC10
+  usecase "UC-12 Follow or unfollow a\nclub" as UC12
+  usecase "UC-11 Leave a club" as UC11
+  usecase "UC-22 Decide on a\nmembership request" as UC22
+  usecase "UC-23 Remove a member" as UC23
+  usecase "UC-21 Edit a club profile\npage" as UC21
+  usecase "UC-08 Manage member roles" as UC08
+}
+
+Admin -[hidden]> Student
+Student <|- Member
+Member <|- Manager
+Manager <|- Captain
+
+Admin -- UC09
+Student -- UC09
+Student -- UC10
+Student -- UC12
+Member -- UC11
+Manager -- UC22
+Manager -- UC23
+Manager -- UC21
+Captain -- UC08
+UC21 -- Media
+
+@enduml

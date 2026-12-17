@@ -57,10 +57,10 @@ export function CheckEmail({ email }: { email: string }) {
         {loading ? "Sending…" : cooldown > 0 ? `Resend e-mail (${cooldown}s)` : "Resend e-mail"}
       </Button>
 
-      <Link href="/login" className="text-center text-[15px] text-primary hover:underline">
+      <Link href="/login" className="text-[15px] text-primary hover:underline">
         I have verified, log in
       </Link>
-      <Link href="/signup" className="text-center text-[15px] text-primary hover:underline">
+      <Link href="/signup" className="text-[15px] text-primary hover:underline">
         Use a different e-mail
       </Link>
     </div>

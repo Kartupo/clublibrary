@@ -18,6 +18,7 @@ classDiagram
         +string photo_public_id
         +bool is_verified
         +bool is_admin
+        +enum club_visibility : clubs_and_roles | clubs_only | hidden
         +datetime sessions_valid_after
         +datetime last_email_sent_at
         +datetime created_at
@@ -203,9 +204,13 @@ Handing over Captaincy must demote the old Captain **before** promoting the new 
 - A post has at most 10 media items.
 - Platform Administrator accounts (`is_admin`) get no memberships, follows, RSVPs, likes, or comments.
 
-**Cloudinary.** Every stored file keeps its Cloudinary `public_id` (`users.photo_public_id`, `clubs.logo_public_id`, `clubs.proof_public_id`, `post_media.public_id`) so a replaced or deleted file can also be removed from Cloudinary. The proof of a club request is stored as a non-public (authenticated) file and opened only through a link that the server creates for the requester or a Platform Administrator; `proof_url` is never sent to other users. `proof_url` and `proof_public_id` are nullable so that seeded clubs need no file; the API requires a proof for every new request.
+**Cloudinary.** Every stored file keeps its Cloudinary `public_id` (`users.photo_public_id`, `clubs.logo_public_id`, `clubs.proof_public_id`, `post_media.public_id`) so a replaced or deleted file can also be removed from Cloudinary. The proof of a club request is stored as a non-public (authenticated) file and opened only through a link that the server creates for the requester or a Platform Administrator; `proof_url` is never sent to other users. That link is a Cloudinary private download link that stops working after 5 minutes. `proof_url` and `proof_public_id` are nullable so that seeded clubs need no file; the API requires a proof for every new request.
 
 **E-mail verification and password reset** need no table. Links carry signed, expiring `itsdangerous` tokens. A reset token also includes a short fragment of the current `password_hash`; once the password changes, the fragment no longer matches and every earlier reset link stops working.
+
+**Clubs on a profile.** `users.club_visibility` decides what other users see of the user's clubs on their profile: `clubs_and_roles` (default; the clubs and the role in each), `clubs_only` (the clubs without roles), or `hidden` (no clubs). It is `NOT NULL` with the server default `clubs_and_roles`, so existing users got that value when the column was added. It is one enum rather than two booleans, so roles can never be shown while the clubs are hidden. The API filters on the server (`backend/api/services/profile_service.py`): with `clubs_only` the `role` key is left out of every club, and with `hidden` `GET /users/<id>` returns `clubs: null, clubs_hidden: true`. The owner and Platform Administrators always see every club and role, and only approved clubs are ever listed. The setting is sent only to the user themselves (`GET /users/me`).
+
+**Hidden members in club lists.** Member lists (`GET /clubs/<id>` and `GET /clubs/<id>/members`) follow the same setting, filtered on the server (`backend/api/routes/clubs.py`). For students and ordinary members, a member with `hidden` is left out and only counted in `hidden_member_count`, and a member with `clubs_only` has no `role` key and stands among the ordinary members by joining date, so the order does not give the role away. `member_count` is always the size of the club. The Captain is always listed with the role, so every club shows who is responsible for it. The Captain, the Managers and Platform Administrators get every member with the role, with `hidden_from_others: true` on the hidden ones; members always get their own row in full.
 
 **Login sessions** need no table either. A login token (JWT) is valid for 7 days. Logging out sets `users.sessions_valid_after` to the current time, and the API refuses (401) every token that was issued before that time, so logging out ends the user's sessions on every device. `sessions_valid_after` is NULL until the first logout.
 

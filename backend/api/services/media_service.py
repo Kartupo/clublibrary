@@ -1,5 +1,6 @@
 """Cloudinary signed direct-upload and asset cleanup helpers (WBS-5.1, WBS-9.1, WBS-15.1)."""
 import time
+from pathlib import PurePosixPath
 from urllib.parse import urlparse
 
 import cloudinary
@@ -120,16 +121,38 @@ def delete_cloudinary_asset(public_id: str | None, *, resource_type: str = "imag
         current_app.logger.error("Failed to delete Cloudinary asset %s: %s", public_id, exc)
 
 
-def signed_proof_url(public_id: str, *, resource_type: str = "image", expires_in: int = 300) -> str:
-    """Create a short-lived signed URL for an authenticated club proof file."""
+def _configure_cloudinary() -> None:
     cloud_name, api_key, api_secret = _parse_cloudinary_url()
     cloudinary.config(cloud_name=cloud_name, api_key=api_key, api_secret=api_secret, secure=True)
-    url, _ = cloudinary.utils.cloudinary_url(
+
+
+def _url_format(url: str | None) -> str:
+    """File extension of a Cloudinary URL without the dot ("jpg"), or "" when it has none."""
+    if not url:
+        return ""
+    return PurePosixPath(urlparse(url).path).suffix.lstrip(".").lower()
+
+
+def signed_proof_url(
+    public_id: str,
+    *,
+    proof_url: str | None = None,
+    resource_type: str = "image",
+    expires_in: int = 300,
+) -> str:
+    """Create a link to an authenticated club proof file that stops working after expires_in seconds.
+
+    A signed delivery URL (res.cloudinary.com/.../s--sig--/...) ignores expires_at on Cloudinary's
+    free plan, so it would never expire. A private download URL goes through Cloudinary's API and
+    is refused once expires_at has passed.
+    """
+    _configure_cloudinary()
+    # A raw file keeps its extension in its public_id; images and PDFs take it as the format
+    file_format = "" if resource_type == "raw" else _url_format(proof_url)
+    return cloudinary.utils.private_download_url(
         public_id,
+        file_format,
         resource_type=resource_type,
         type="authenticated",
-        sign_url=True,
-        secure=True,
         expires_at=int(time.time()) + expires_in,
     )
-    return url

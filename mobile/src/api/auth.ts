@@ -6,6 +6,9 @@ export type User = {
   email: string;
   name: string;
   verified: boolean;
+  // A Platform Administrator moderates from the web: the backend refuses their likes, comments,
+  // answers and club requests (FR-40). Missing in sessions saved by older app versions.
+  is_admin?: boolean;
 };
 
 export type LoginResponse = { access_token: string; user: User };
@@ -17,6 +20,8 @@ const UNIVERSITY_DOMAIN = "@itu.edu.tr";
 //   POST /auth/resend-verification {email}                 -> 200 {message}
 //   POST /auth/login               {email, password}       -> 200 {access_token, user}
 //                                  403 if the e-mail is not verified yet
+//   POST /auth/logout              (Bearer token)          -> 200 {message}
+//                                  ends every session of the user on the server
 //   POST /auth/forgot-password     {email}                 -> 200 {message}
 //   POST /auth/reset-password      {token, password}       -> 200 {message}
 //                                  400 if the token is invalid or expired
@@ -25,6 +30,21 @@ const UNIVERSITY_DOMAIN = "@itu.edu.tr";
 // a wrong password is "wrong", and a reset token "expired" is rejected.
 export function isUniversityEmail(email: string) {
   return email.trim().toLowerCase().endsWith(UNIVERSITY_DOMAIN);
+}
+
+export const PASSWORD_MIN_CHARS = 8; // FR-05
+export const PASSWORD_MAX_BYTES = 72; // FR-05 (Turkish letters such as ğ count as 2 bytes)
+
+// Returns a message that says which password rule is broken, or null if the password is fine.
+// The same rules and words as the web (frontend/lib/auth.ts).
+export function passwordProblem(password: string): string | null {
+  if (password.length < PASSWORD_MIN_CHARS) {
+    return `Password must be at least ${PASSWORD_MIN_CHARS} characters`;
+  }
+  if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) {
+    return 'Password is too long. Use fewer characters (Turkish letters count double).';
+  }
+  return null;
 }
 
 const delay = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -70,7 +90,7 @@ export async function login(input: {
     }
     result = {
       access_token: "mock-token",
-      user: { id: 1, email: input.email, name: "Mock User", verified: true },
+      user: { id: 1, email: input.email, name: "Mock User", verified: true, is_admin: false },
     };
   } else {
     result = await request("/auth/login", { method: "POST", body: input });
@@ -87,7 +107,18 @@ export async function restoreSession(): Promise<User | null> {
   return session.user;
 }
 
+const LOGOUT_TIMEOUT_MS = 5000;
+
 export async function logout() {
+  if (!USE_MOCK) {
+    try {
+      // FR-15: the old token stops working on the server too (request sends the current token)
+      // A stalled connection must not keep the user logged in: stop waiting after 5 seconds
+      await request<{ message: string }>("/auth/logout", { method: "POST", timeoutMs: LOGOUT_TIMEOUT_MS });
+    } catch {
+      // Even if the server cannot be reached, the user is logged out on this device
+    }
+  }
   setAccessToken(null);
   await clearSession();
 }

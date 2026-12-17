@@ -107,7 +107,7 @@ export function SignUpForm() {
         {loading ? "Signing up…" : "Sign up"}
       </Button>
 
-      <p className="text-center text-[15px] text-muted-foreground">
+      <p className="text-[15px] text-muted-foreground">
         Already have an account?{" "}
         <Link href="/login" className="text-primary hover:underline">
           Log in

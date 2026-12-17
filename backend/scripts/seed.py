@@ -1,0 +1,1718 @@
+"""Repeatable dummy-data seed script for Clublibrary (WBS-19.1, R-03).
+
+Populates an empty (or partially populated) migrated database with realistic ITU
+users, Platform Administrator, approved/pending/rejected clubs and project teams,
+memberships and roles, membership requests, follows, events, RSVPs, posts with
+media, likes, and comments — using UTC timestamps and pre-verified demo accounts.
+
+Usage (from repository root or backend/):
+    python backend/scripts/seed.py
+"""
+from datetime import timedelta
+from pathlib import Path
+import sys
+
+# Allow running directly as `python backend/scripts/seed.py` or `python scripts/seed.py`
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+
+from api import create_app  # noqa: E402
+from api.extensions import db  # noqa: E402
+from api.models import (  # noqa: E402
+    Club,
+    Comment,
+    Event,
+    Follow,
+    Like,
+    Membership,
+    MembershipRequest,
+    Post,
+    PostMedia,
+    RSVP,
+    User,
+)
+from api.services.auth_service import hash_password, utcnow  # noqa: E402
+
+DEMO_PASSWORD = "Clublibrary123!"
+
+
+def _get_or_create_user(spec: dict, password_hash: str) -> tuple[User, bool]:
+    email = spec["email"].strip().lower()
+    existing = User.query.filter_by(email=email).first()
+    if existing is not None:
+        if spec.get("photo_url") and not existing.photo_url:
+            existing.photo_url = spec["photo_url"]
+            existing.photo_public_id = spec.get("photo_public_id")
+        desired_vis = spec.get("club_visibility")
+        if desired_vis and desired_vis != "clubs_and_roles" and existing.club_visibility == "clubs_and_roles":
+            existing.club_visibility = desired_vis
+        return existing, False
+
+    user = User(
+        email=email,
+        password_hash=password_hash,
+        name=spec["name"],
+        department=spec.get("department"),
+        study_year=spec.get("study_year"),
+        interests=spec.get("interests"),
+        photo_url=spec.get("photo_url"),
+        photo_public_id=spec.get("photo_public_id"),
+        is_verified=spec.get("is_verified", True),
+        is_admin=spec.get("is_admin", False),
+        club_visibility=spec.get("club_visibility", "clubs_and_roles"),
+    )
+    db.session.add(user)
+    db.session.flush()
+    return user, True
+
+
+def _get_or_create_club(spec: dict, users_by_email: dict[str, User]) -> tuple[Club, bool]:
+    requester = users_by_email.get(spec["requested_by"]) if spec.get("requested_by") else None
+    reviewer = users_by_email.get(spec["reviewed_by"]) if spec.get("reviewed_by") else None
+
+    # Match naturally by exact (name, status, requested_by_id) so duplicate pending names
+    # from different requesters remain distinct while repeated runs stay idempotent.
+    existing = Club.query.filter_by(
+        name=spec["name"],
+        status=spec["status"],
+        requested_by_id=requester.id if requester else None,
+    ).first()
+    if existing is not None:
+        if spec.get("logo_url") and not existing.logo_url:
+            existing.logo_url = spec["logo_url"]
+            existing.logo_public_id = spec.get("logo_public_id")
+        return existing, False
+
+    club = Club(
+        name=spec["name"],
+        kind=spec["kind"],
+        category=spec["category"],
+        description=spec.get("description"),
+        logo_url=spec.get("logo_url"),
+        logo_public_id=spec.get("logo_public_id"),
+        contact_info=spec.get("contact_info"),
+        proof_url=spec.get("proof_url"),
+        proof_public_id=spec.get("proof_public_id"),
+        status=spec["status"],
+        rejection_reason=spec.get("rejection_reason"),
+        requested_by_id=requester.id if requester else None,
+        reviewed_by_id=reviewer.id if reviewer else None,
+        reviewed_at=spec.get("reviewed_at"),
+    )
+    db.session.add(club)
+    db.session.flush()
+    return club, True
+
+
+def seed_database() -> dict[str, int]:
+    """Insert realistic demo data idempotently inside an active Flask app context.
+
+    Returns a dictionary of total row counts per entity after seeding.
+    """
+    now = utcnow()
+    # Hash the shared demo password once so seeding stays fast
+    shared_hash = hash_password(DEMO_PASSWORD)
+
+    # 1. Users (1 Platform Admin + 23 verified ITU students + 1 unverified student)
+    user_specs = [
+        {
+            "email": "admin@itu.edu.tr",
+            "name": "Clublibrary Admin",
+            "department": "Student Affairs",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971755/clublibrary/seed/profiles/admin.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/admin",
+            "is_verified": True,
+            "is_admin": True,
+        },
+        {
+            "email": "elif.demir@itu.edu.tr",
+            "name": "Elif Demir",
+            "department": "Computer Engineering",
+            "study_year": 3,
+            "interests": "Artificial Intelligence, Robotics, Open Source",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971759/clublibrary/seed/profiles/elif_demir.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/elif_demir",
+        },
+        {
+            "email": "kerem.yilmaz@itu.edu.tr",
+            "name": "Kerem Yılmaz",
+            "department": "Electronics and Communication Engineering",
+            "study_year": 4,
+            "interests": "Embedded Systems, Drones, Signal Processing",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971760/clublibrary/seed/profiles/kerem_yilmaz.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/kerem_yilmaz",
+        },
+        {
+            "email": "zeynep.kaya@itu.edu.tr",
+            "name": "Zeynep Kaya",
+            "department": "Environmental Engineering",
+            "study_year": 2,
+            "interests": "Sustainability, Climate Action, Photography",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008719/clublibrary/seed/profiles/zeynep_kaya.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/zeynep_kaya",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "mert.arslan@itu.edu.tr",
+            "name": "Mert Arslan",
+            "department": "Mechanical Engineering",
+            "study_year": 3,
+            "interests": "Autonomous Vehicles, Sailing, CAD",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008717/clublibrary/seed/profiles/mert_arslan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/mert_arslan",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "selin.ozturk@itu.edu.tr",
+            "name": "Selin Öztürk",
+            "department": "Industrial Engineering",
+            "study_year": 2,
+            "interests": "Entrepreneurship, Product Management, Startups",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008718/clublibrary/seed/profiles/selin_ozturk.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/selin_ozturk",
+        },
+        {
+            "email": "can.celik@itu.edu.tr",
+            "name": "Can Çelik",
+            "department": "Physics Engineering",
+            "study_year": 4,
+            "interests": "Quantum Computing, Photography, Music",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971757/clublibrary/seed/profiles/can_celik.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/can_celik",
+        },
+        {
+            "email": "ayse.sahin@itu.edu.tr",
+            "name": "Ayşe Şahin",
+            "department": "Architecture",
+            "study_year": 1,
+            "interests": "Photography, Urban Design, Sailing",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008716/clublibrary/seed/profiles/ayse_sahin.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/ayse_sahin",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "deniz.aksoy@itu.edu.tr",
+            "name": "Deniz Aksoy",
+            "department": "Aeronautical Engineering",
+            "study_year": 3,
+            "interests": "Rocketry, AI, Startups",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026313/clublibrary/seed/profiles/deniz_aksoy.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/deniz_aksoy",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "baris.tunc@itu.edu.tr",
+            "name": "Barış Tunç",
+            "department": "Control and Automation Engineering",
+            "study_year": 4,
+            "interests": "Electric Vehicles, Power Electronics, Telemetry",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026311/clublibrary/seed/profiles/baris_tunc.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/baris_tunc",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "defne.karaca@itu.edu.tr",
+            "name": "Defne Karaca",
+            "department": "Landscape Architecture",
+            "study_year": 2,
+            "interests": "Jazz, Violin, Urban Sketching, Sustainability",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026312/clublibrary/seed/profiles/defne_karaca.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/defne_karaca",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "emre.yildiz@itu.edu.tr",
+            "name": "Emre Yıldız",
+            "department": "Naval Architecture and Marine Engineering",
+            "study_year": 3,
+            "interests": "Theatre, Literature, Sailing",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026314/clublibrary/seed/profiles/emre_yildiz.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/emre_yildiz",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "melis.aydin@itu.edu.tr",
+            "name": "Melis Aydın",
+            "department": "Chemical Engineering",
+            "study_year": 4,
+            "interests": "Career Mentoring, Biotechnology, Product Strategy",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971760/clublibrary/seed/profiles/melis_aydin.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/melis_aydin",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "arda.kilic@itu.edu.tr",
+            "name": "Arda Kılıç",
+            "department": "Mathematical Engineering",
+            "study_year": 2,
+            "interests": "Chess, Board Games, Algorithms",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971756/clublibrary/seed/profiles/arda_kilic.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/arda_kilic",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "ece.polat@itu.edu.tr",
+            "name": "Ece Polat",
+            "department": "Civil Engineering",
+            "study_year": 3,
+            "interests": "Volunteering, Community Projects, Hiking",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971758/clublibrary/seed/profiles/ece_polat.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/ece_polat",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "kaan.dogan@itu.edu.tr",
+            "name": "Kaan Doğan",
+            "department": "Astronautical Engineering",
+            "study_year": 4,
+            "interests": "UAVs, Avionics, Flight Control",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026315/clublibrary/seed/profiles/kaan_dogan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/kaan_dogan",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "sude.koc@itu.edu.tr",
+            "name": "Sude Koç",
+            "department": "Textile Engineering",
+            "study_year": 1,
+            "interests": "Theatre, Cinema, Volunteering, Design",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026316/clublibrary/seed/profiles/sude_koc.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/sude_koc",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "betul.akpinar@itu.edu.tr",
+            "name": "Betül Akpınar",
+            "department": "Molecular Biology and Genetics",
+            "study_year": 3,
+            "interests": "Biotechnology, Sustainability, Academic Research",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026930/clublibrary/seed/profiles/betul_akpinar.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/betul_akpinar",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "sumeyye.yildirim@itu.edu.tr",
+            "name": "Sümeyye Yıldırım",
+            "department": "Urban and Regional Planning",
+            "study_year": 2,
+            "interests": "Urban Design, Analog Photography, Volunteering",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044042/clublibrary/seed/profiles/sumeyye_yildirim.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/sumeyye_yildirim",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "esra.karahan@itu.edu.tr",
+            "name": "Esra Karahan",
+            "department": "Management Engineering",
+            "study_year": 4,
+            "interests": "Product Strategy, Entrepreneurship, Career Mentoring",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044039/clublibrary/seed/profiles/esra_karahan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/esra_karahan",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "merve.ozkan@itu.edu.tr",
+            "name": "Merve Özkan",
+            "department": "Food Engineering",
+            "study_year": 1,
+            "interests": "Zero Waste, Community Projects, Classical Music",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044041/clublibrary/seed/profiles/merve_ozkan.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/merve_ozkan",
+            "club_visibility": "clubs_and_roles",
+        },
+        {
+            "email": "yusuf.demirci@itu.edu.tr",
+            "name": "Yusuf Demirci",
+            "department": "Metallurgical and Materials Engineering",
+            "study_year": 4,
+            "interests": "Composites, Solar Vehicles, Chess",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026932/clublibrary/seed/profiles/yusuf_demirci.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/yusuf_demirci",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "furkan.korkmaz@itu.edu.tr",
+            "name": "Furkan Korkmaz",
+            "department": "Geomatics Engineering",
+            "study_year": 3,
+            "interests": "GIS, Drones, Outdoor Photography, Hiking",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026931/clublibrary/seed/profiles/furkan_korkmaz.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/furkan_korkmaz",
+            "club_visibility": "hidden",
+        },
+        {
+            "email": "ilayda.sen@itu.edu.tr",
+            "name": "İlayda Şen",
+            "department": "Economics",
+            "study_year": 2,
+            "interests": "Startups, Jazz, Theatre, Board Games",
+            "photo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044040/clublibrary/seed/profiles/ilayda_sen.jpg",
+            "photo_public_id": "clublibrary/seed/profiles/ilayda_sen",
+            "club_visibility": "clubs_only",
+        },
+        {
+            "email": "unverified@itu.edu.tr",
+            "name": "Bekleyen Öğrenci",
+            "department": "Computer Engineering",
+            "study_year": 1,
+            "is_verified": False,
+        },
+    ]
+
+    users_by_email: dict[str, User] = {}
+    for spec in user_specs:
+        user, _ = _get_or_create_user(spec, shared_hash)
+        users_by_email[user.email] = user
+
+    # 2. Clubs & Project Teams (13 approved covering all 11 Discover categories, 3 pending, 1 rejected)
+    club_specs = [
+        {
+            "key": "ai",
+            "name": "İTÜ Yapay Zeka Kulübü",
+            "kind": "club",
+            "category": "technology",
+            "description": "İTÜ öğrencileri için yapay zeka, makine öğrenmesi ve derin öğrenme seminerleri, atölyeleri ve yarışma ekipleri.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998838/clublibrary/seed/logos/ai.jpg",
+            "logo_public_id": "clublibrary/seed/logos/ai",
+            "contact_info": "ai@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "elif.demir@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=30),
+        },
+        {
+            "key": "robotics",
+            "name": "ITU Robotics Team",
+            "kind": "project_team",
+            "category": "engineering",
+            "description": "Autonomous mobile robots and international robotics competition project team at Ayazağa Campus.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971752/clublibrary/seed/logos/robotics.jpg",
+            "logo_public_id": "clublibrary/seed/logos/robotics",
+            "contact_info": "robotics@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "kerem.yilmaz@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=28),
+        },
+        {
+            "key": "cevre",
+            "name": "İTÜ Çevre ve Sürdürülebilirlik Kulübü",
+            "kind": "club",
+            "category": "science",
+            "description": "Kampüste sıfır atık, iklim farkındalığı ve sürdürülebilir yaşam projeleri üreten öğrenci topluluğu.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971748/clublibrary/seed/logos/cevre.jpg",
+            "logo_public_id": "clublibrary/seed/logos/cevre",
+            "contact_info": "cevre@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "zeynep.kaya@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=25),
+        },
+        {
+            "key": "isik",
+            "name": "İTÜ Işık Fotoğrafçılık Kulübü",
+            "kind": "club",
+            "category": "arts",
+            "description": "Analog ve dijital fotoğrafçılık atölyeleri, kampüs sergileri ve hafta sonu fotoğraf gezileri.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971750/clublibrary/seed/logos/isik.jpg",
+            "logo_public_id": "clublibrary/seed/logos/isik",
+            "contact_info": "isikfoto@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "can.celik@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=22),
+        },
+        {
+            "key": "entrepreneurship",
+            "name": "ITU Entrepreneurship Society",
+            "kind": "club",
+            "category": "entrepreneurship",
+            "description": "Connecting student founders with mentors, startup weekends, and investor talks across ITU.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971749/clublibrary/seed/logos/entrepreneurship.jpg",
+            "logo_public_id": "clublibrary/seed/logos/entrepreneurship",
+            "contact_info": "girisim@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "selin.ozturk@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=20),
+        },
+        {
+            "key": "sailing",
+            "name": "İTÜ Yelken Kulübü",
+            "kind": "club",
+            "category": "sports",
+            "description": "Denizcilik kültürünü yaygınlaştıran, eğitim ve üniversiteler arası yarışlara katılan yelken kulübü.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971753/clublibrary/seed/logos/sailing.jpg",
+            "logo_public_id": "clublibrary/seed/logos/sailing",
+            "contact_info": "yelken@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "mert.arslan@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=18),
+        },
+        {
+            "key": "solar_car",
+            "name": "ITU Solar Car Team",
+            "kind": "project_team",
+            "category": "engineering",
+            "description": "Student engineering team designing solar-powered electric vehicles, carbon composites, and custom telemetry systems.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971754/clublibrary/seed/logos/solar_car.jpg",
+            "logo_public_id": "clublibrary/seed/logos/solar_car",
+            "contact_info": "solarcar@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "baris.tunc@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=17),
+        },
+        {
+            "key": "uav",
+            "name": "ITU Albatros UAV Team",
+            "kind": "project_team",
+            "category": "technology",
+            "description": "Fixed-wing and VTOL autonomous unmanned aerial vehicle team building avionics and computer vision payloads.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998854/clublibrary/seed/logos/uav.jpg",
+            "logo_public_id": "clublibrary/seed/logos/uav",
+            "contact_info": "albatros@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "kaan.dogan@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=16),
+        },
+        {
+            "key": "jazz",
+            "name": "İTÜ Caz ve Orkestra Topluluğu",
+            "kind": "club",
+            "category": "music",
+            "description": "Maçka ve Ayazağa kampüslerinde canlı caz akşamları, oda orkestrası provaları ve enstrüman atölyeleri.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971751/clublibrary/seed/logos/jazz.jpg",
+            "logo_public_id": "clublibrary/seed/logos/jazz",
+            "contact_info": "caz@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "defne.karaca@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=15),
+        },
+        {
+            "key": "theatre",
+            "name": "İTÜ Sahne ve Tiyatro Kulübü",
+            "kind": "club",
+            "category": "culture",
+            "description": "Taşkışla ve Gümüşsuyu sahnelerinde dönemlik oyunlar, doğaçlama atölyeleri ve dramaturji okumaları.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796971755/clublibrary/seed/logos/theatre.jpg",
+            "logo_public_id": "clublibrary/seed/logos/theatre",
+            "contact_info": "tiyatro@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "emre.yildiz@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=14),
+        },
+        {
+            "key": "social_impact",
+            "name": "İTÜ Sosyal Sorumluluk ve Gönüllülük Kulübü",
+            "kind": "club",
+            "category": "social",
+            "description": "Köy okulu kütüphaneleri, kan bağışı kampanyaları ve eğitim eşitliği için gönüllü öğrenci projeleri.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998850/clublibrary/seed/logos/social_impact.jpg",
+            "logo_public_id": "clublibrary/seed/logos/social_impact",
+            "contact_info": "gonullu@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "ece.polat@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=13),
+        },
+        {
+            "key": "career",
+            "name": "İTÜ Kariyer ve Gelişim Kulübü",
+            "kind": "club",
+            "category": "career",
+            "description": "Mühendislik ve teknoloji kariyer zirveleri, teknik mülakat simülasyonları ve mezun mentorluk programları.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998842/clublibrary/seed/logos/career.jpg",
+            "logo_public_id": "clublibrary/seed/logos/career",
+            "contact_info": "kariyer@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "melis.aydin@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=12),
+        },
+        {
+            "key": "boardgames",
+            "name": "İTÜ Strateji ve Kutu Oyunları Kulübü",
+            "kind": "club",
+            "category": "other",
+            "description": "Haftalık blitz satranç turnuvaları, strateji kutu oyunu akşamları ve masaüstü rol yapma oturumları.",
+            "logo_url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998840/clublibrary/seed/logos/boardgames.jpg",
+            "logo_public_id": "clublibrary/seed/logos/boardgames",
+            "contact_info": "strateji@itu.edu.tr",
+            "status": "approved",
+            "requested_by": "arda.kilic@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=11),
+        },
+        # Pending requests (two share the same name case-insensitively for FR-27)
+        {
+            "key": "pending_quantum_1",
+            "name": "ITU Quantum Project Team",
+            "kind": "project_team",
+            "category": "science",
+            "description": "Student research team focused on quantum algorithms and Qiskit workshops.",
+            "contact_info": "quantum1@itu.edu.tr",
+            "proof_url": "https://res.cloudinary.com/demo/image/authenticated/v1/clublibrary/proofs/quantum_advisor_1.pdf",
+            "proof_public_id": "clublibrary/proofs/quantum_advisor_1",
+            "status": "pending",
+            "requested_by": "can.celik@itu.edu.tr",
+        },
+        {
+            "key": "pending_quantum_2",
+            "name": "itu quantum project team",
+            "kind": "project_team",
+            "category": "science",
+            "description": "Duplicate pending request submitted by another student to test FR-27 duplicate marking.",
+            "contact_info": "quantum2@itu.edu.tr",
+            "proof_url": "https://res.cloudinary.com/demo/image/authenticated/v1/clublibrary/proofs/quantum_advisor_2.pdf",
+            "proof_public_id": "clublibrary/proofs/quantum_advisor_2",
+            "status": "pending",
+            "requested_by": "deniz.aksoy@itu.edu.tr",
+        },
+        {
+            "key": "pending_music",
+            "name": "İTÜ Müzik ve Sahne Kulübü",
+            "kind": "club",
+            "category": "music",
+            "description": "Kampüs konserleri, akustik akşamlar ve enstrüman çalışma grupları.",
+            "contact_info": "muzik@itu.edu.tr",
+            "proof_url": "https://res.cloudinary.com/demo/image/authenticated/v1/clublibrary/proofs/muzik_proof.png",
+            "proof_public_id": "clublibrary/proofs/muzik_proof",
+            "status": "pending",
+            "requested_by": "ayse.sahin@itu.edu.tr",
+        },
+        # Rejected request (with rejection_reason for FR-26 / FR-29)
+        {
+            "key": "rejected_rocket",
+            "name": "ITU Unverified Rocket Group",
+            "kind": "project_team",
+            "category": "engineering",
+            "description": "Experimental propulsion group.",
+            "proof_url": "https://res.cloudinary.com/demo/image/authenticated/v1/clublibrary/proofs/rocket_draft.pdf",
+            "proof_public_id": "clublibrary/proofs/rocket_draft",
+            "status": "rejected",
+            "rejection_reason": "The attached document does not include signed academic advisor approval.",
+            "requested_by": "deniz.aksoy@itu.edu.tr",
+            "reviewed_by": "admin@itu.edu.tr",
+            "reviewed_at": now - timedelta(days=5),
+        },
+    ]
+
+    clubs_by_key: dict[str, Club] = {}
+    for spec in club_specs:
+        club, _ = _get_or_create_club(spec, users_by_email)
+        clubs_by_key[spec["key"]] = club
+
+    # 3. Memberships (exactly one Captain per approved club, plus Managers and Members)
+    membership_specs = [
+        # İTÜ Yapay Zeka Kulübü
+        ("ai", "elif.demir@itu.edu.tr", "captain"),
+        ("ai", "kerem.yilmaz@itu.edu.tr", "manager"),
+        ("ai", "deniz.aksoy@itu.edu.tr", "member"),
+        ("ai", "can.celik@itu.edu.tr", "member"),
+        ("ai", "arda.kilic@itu.edu.tr", "member"),
+        # ITU Robotics Team
+        ("robotics", "kerem.yilmaz@itu.edu.tr", "captain"),
+        ("robotics", "mert.arslan@itu.edu.tr", "manager"),
+        ("robotics", "elif.demir@itu.edu.tr", "member"),
+        ("robotics", "baris.tunc@itu.edu.tr", "member"),
+        # İTÜ Çevre ve Sürdürülebilirlik Kulübü
+        ("cevre", "zeynep.kaya@itu.edu.tr", "captain"),
+        ("cevre", "ayse.sahin@itu.edu.tr", "manager"),
+        ("cevre", "selin.ozturk@itu.edu.tr", "member"),
+        ("cevre", "defne.karaca@itu.edu.tr", "member"),
+        # İTÜ Işık Fotoğrafçılık Kulübü
+        ("isik", "can.celik@itu.edu.tr", "captain"),
+        ("isik", "zeynep.kaya@itu.edu.tr", "manager"),
+        ("isik", "ayse.sahin@itu.edu.tr", "member"),
+        ("isik", "sude.koc@itu.edu.tr", "member"),
+        # ITU Entrepreneurship Society
+        ("entrepreneurship", "selin.ozturk@itu.edu.tr", "captain"),
+        ("entrepreneurship", "deniz.aksoy@itu.edu.tr", "manager"),
+        ("entrepreneurship", "elif.demir@itu.edu.tr", "member"),
+        ("entrepreneurship", "melis.aydin@itu.edu.tr", "member"),
+        # İTÜ Yelken Kulübü
+        ("sailing", "mert.arslan@itu.edu.tr", "captain"),
+        ("sailing", "emre.yildiz@itu.edu.tr", "manager"),
+        ("sailing", "ayse.sahin@itu.edu.tr", "member"),
+        # ITU Solar Car Team
+        ("solar_car", "baris.tunc@itu.edu.tr", "captain"),
+        ("solar_car", "mert.arslan@itu.edu.tr", "manager"),
+        ("solar_car", "kaan.dogan@itu.edu.tr", "member"),
+        ("solar_car", "melis.aydin@itu.edu.tr", "member"),
+        # ITU Albatros UAV Team
+        ("uav", "kaan.dogan@itu.edu.tr", "captain"),
+        ("uav", "deniz.aksoy@itu.edu.tr", "manager"),
+        ("uav", "kerem.yilmaz@itu.edu.tr", "member"),
+        ("uav", "baris.tunc@itu.edu.tr", "member"),
+        # İTÜ Caz ve Orkestra Topluluğu
+        ("jazz", "defne.karaca@itu.edu.tr", "captain"),
+        ("jazz", "can.celik@itu.edu.tr", "manager"),
+        ("jazz", "sude.koc@itu.edu.tr", "member"),
+        ("jazz", "ece.polat@itu.edu.tr", "member"),
+        # İTÜ Sahne ve Tiyatro Kulübü
+        ("theatre", "emre.yildiz@itu.edu.tr", "captain"),
+        ("theatre", "sude.koc@itu.edu.tr", "manager"),
+        ("theatre", "defne.karaca@itu.edu.tr", "member"),
+        ("theatre", "ayse.sahin@itu.edu.tr", "member"),
+        # İTÜ Sosyal Sorumluluk ve Gönüllülük Kulübü
+        ("social_impact", "ece.polat@itu.edu.tr", "captain"),
+        ("social_impact", "zeynep.kaya@itu.edu.tr", "manager"),
+        ("social_impact", "sude.koc@itu.edu.tr", "member"),
+        ("social_impact", "melis.aydin@itu.edu.tr", "member"),
+        # İTÜ Kariyer ve Gelişim Kulübü
+        ("career", "melis.aydin@itu.edu.tr", "captain"),
+        ("career", "selin.ozturk@itu.edu.tr", "manager"),
+        ("career", "baris.tunc@itu.edu.tr", "member"),
+        ("career", "ece.polat@itu.edu.tr", "member"),
+        # İTÜ Strateji ve Kutu Oyunları Kulübü
+        ("boardgames", "arda.kilic@itu.edu.tr", "captain"),
+        ("boardgames", "elif.demir@itu.edu.tr", "manager"),
+        ("boardgames", "emre.yildiz@itu.edu.tr", "member"),
+        ("boardgames", "kaan.dogan@itu.edu.tr", "member"),
+        # Additional memberships for expanded student roster
+        ("cevre", "betul.akpinar@itu.edu.tr", "member"),
+        ("cevre", "merve.ozkan@itu.edu.tr", "member"),
+        ("isik", "sumeyye.yildirim@itu.edu.tr", "member"),
+        ("isik", "furkan.korkmaz@itu.edu.tr", "member"),
+        ("entrepreneurship", "esra.karahan@itu.edu.tr", "member"),
+        ("solar_car", "yusuf.demirci@itu.edu.tr", "member"),
+        ("uav", "furkan.korkmaz@itu.edu.tr", "member"),
+        ("jazz", "merve.ozkan@itu.edu.tr", "member"),
+        ("jazz", "ilayda.sen@itu.edu.tr", "member"),
+        ("theatre", "ilayda.sen@itu.edu.tr", "member"),
+        ("social_impact", "sumeyye.yildirim@itu.edu.tr", "member"),
+        ("social_impact", "merve.ozkan@itu.edu.tr", "member"),
+        ("career", "betul.akpinar@itu.edu.tr", "member"),
+        ("career", "esra.karahan@itu.edu.tr", "member"),
+        ("boardgames", "yusuf.demirci@itu.edu.tr", "member"),
+    ]
+
+    member_pairs: set[tuple[int, int]] = set()
+    for club_key, email, role in membership_specs:
+        club = clubs_by_key[club_key]
+        user = users_by_email[email]
+        member_pairs.add((user.id, club.id))
+        existing = Membership.query.filter_by(user_id=user.id, club_id=club.id).first()
+        if existing is None:
+            db.session.add(Membership(user_id=user.id, club_id=club.id, role=role))
+    db.session.flush()
+
+    # 4. Membership Requests (pending & rejected requests from non-members)
+    join_request_specs = [
+        ("ai", "selin.ozturk@itu.edu.tr", "pending", None),
+        ("robotics", "deniz.aksoy@itu.edu.tr", "pending", None),
+        ("sailing", "zeynep.kaya@itu.edu.tr", "pending", None),
+        ("entrepreneurship", "mert.arslan@itu.edu.tr", "rejected", "selin.ozturk@itu.edu.tr"),
+        ("solar_car", "elif.demir@itu.edu.tr", "pending", None),
+        ("uav", "arda.kilic@itu.edu.tr", "pending", None),
+        ("jazz", "emre.yildiz@itu.edu.tr", "pending", None),
+        ("career", "can.celik@itu.edu.tr", "rejected", "melis.aydin@itu.edu.tr"),
+    ]
+    for club_key, email, status, decider_email in join_request_specs:
+        club = clubs_by_key[club_key]
+        user = users_by_email[email]
+        if (user.id, club.id) in member_pairs:
+            continue
+        existing = MembershipRequest.query.filter_by(
+            user_id=user.id, club_id=club.id, status=status
+        ).first()
+        if existing is None:
+            decider = users_by_email[decider_email] if decider_email else None
+            db.session.add(
+                MembershipRequest(
+                    user_id=user.id,
+                    club_id=club.id,
+                    status=status,
+                    decided_by_id=decider.id if decider else None,
+                    decided_at=(now - timedelta(days=2)) if decider else None,
+                )
+            )
+    db.session.flush()
+
+    # 5. Follows (students following approved clubs without being members)
+    follow_specs = [
+        ("ai", "ayse.sahin@itu.edu.tr"),
+        ("ai", "zeynep.kaya@itu.edu.tr"),
+        ("ai", "melis.aydin@itu.edu.tr"),
+        ("robotics", "can.celik@itu.edu.tr"),
+        ("robotics", "selin.ozturk@itu.edu.tr"),
+        ("robotics", "kaan.dogan@itu.edu.tr"),
+        ("cevre", "elif.demir@itu.edu.tr"),
+        ("cevre", "mert.arslan@itu.edu.tr"),
+        ("cevre", "ece.polat@itu.edu.tr"),
+        ("isik", "elif.demir@itu.edu.tr"),
+        ("isik", "defne.karaca@itu.edu.tr"),
+        ("entrepreneurship", "kerem.yilmaz@itu.edu.tr"),
+        ("entrepreneurship", "baris.tunc@itu.edu.tr"),
+        ("sailing", "elif.demir@itu.edu.tr"),
+        ("sailing", "deniz.aksoy@itu.edu.tr"),
+        ("solar_car", "kerem.yilmaz@itu.edu.tr"),
+        ("solar_car", "zeynep.kaya@itu.edu.tr"),
+        ("uav", "elif.demir@itu.edu.tr"),
+        ("uav", "mert.arslan@itu.edu.tr"),
+        ("jazz", "elif.demir@itu.edu.tr"),
+        ("jazz", "ayse.sahin@itu.edu.tr"),
+        ("theatre", "selin.ozturk@itu.edu.tr"),
+        ("theatre", "zeynep.kaya@itu.edu.tr"),
+        ("social_impact", "ayse.sahin@itu.edu.tr"),
+        ("social_impact", "emre.yildiz@itu.edu.tr"),
+        ("career", "elif.demir@itu.edu.tr"),
+        ("career", "arda.kilic@itu.edu.tr"),
+        ("boardgames", "deniz.aksoy@itu.edu.tr"),
+        ("boardgames", "sude.koc@itu.edu.tr"),
+        ("ai", "betul.akpinar@itu.edu.tr"),
+        ("ai", "esra.karahan@itu.edu.tr"),
+        ("social_impact", "betul.akpinar@itu.edu.tr"),
+        ("cevre", "sumeyye.yildirim@itu.edu.tr"),
+        ("theatre", "sumeyye.yildirim@itu.edu.tr"),
+        ("jazz", "esra.karahan@itu.edu.tr"),
+        ("isik", "merve.ozkan@itu.edu.tr"),
+        ("boardgames", "merve.ozkan@itu.edu.tr"),
+        ("robotics", "yusuf.demirci@itu.edu.tr"),
+        ("uav", "yusuf.demirci@itu.edu.tr"),
+        ("robotics", "furkan.korkmaz@itu.edu.tr"),
+        ("sailing", "furkan.korkmaz@itu.edu.tr"),
+        ("entrepreneurship", "ilayda.sen@itu.edu.tr"),
+        ("boardgames", "ilayda.sen@itu.edu.tr"),
+    ]
+    for club_key, email in follow_specs:
+        club = clubs_by_key[club_key]
+        user = users_by_email[email]
+        if db.session.get(Follow, (user.id, club.id)) is None:
+            db.session.add(Follow(user_id=user.id, club_id=club.id))
+    db.session.flush()
+
+    # 6. Events (22 total: 15 upcoming public, 4 upcoming members-only, 3 past public; UTC)
+    event_specs = [
+        {
+            "key": "ai_lecture",
+            "club": "ai",
+            "creator": "elif.demir@itu.edu.tr",
+            "title": "LLM Uygulamaları ve RAG Mimarisi Semineri",
+            "description": "Üretken yapay zeka sistemlerinin üretim ortamında kurulumu üzerine açık seminer.",
+            "event_type": "lecture",
+            "starts_at": now + timedelta(days=3, hours=2),
+            "ends_at": now + timedelta(days=3, hours=4),
+            "location": "MED A-101, Ayazağa Kampüsü",
+            "visibility": "public",
+        },
+        {
+            "key": "ai_members_meeting",
+            "club": "ai",
+            "creator": "kerem.yilmaz@itu.edu.tr",
+            "title": "Dönem Sonu Proje Sprint Toplantısı",
+            "description": "Sadece kulüp üyelerine açık proje ekibi dağılımı ve GPU erişim planlaması.",
+            "event_type": "meeting",
+            "starts_at": now + timedelta(days=5, hours=3),
+            "ends_at": now + timedelta(days=5, hours=5),
+            "location": "BBF Lab 3102",
+            "visibility": "members",
+        },
+        {
+            "key": "robotics_workshop",
+            "club": "robotics",
+            "creator": "kerem.yilmaz@itu.edu.tr",
+            "title": "ROS 2 & SLAM Hands-On Workshop",
+            "description": "Bring your laptop! We will configure a simulated mobile robot with Nav2.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=4, hours=1),
+            "ends_at": now + timedelta(days=4, hours=4),
+            "location": "EEB 2104 Robotics Lab",
+            "visibility": "public",
+        },
+        {
+            "key": "robotics_internal",
+            "club": "robotics",
+            "creator": "mert.arslan@itu.edu.tr",
+            "title": "Rover Chassis Assembly Session",
+            "description": "Members-only mechanical assembly and wiring check before competition.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=6, hours=2),
+            "ends_at": now + timedelta(days=6, hours=5),
+            "location": "Teknokent Arı-3 Atölye",
+            "visibility": "members",
+        },
+        {
+            "key": "cevre_social",
+            "club": "cevre",
+            "creator": "zeynep.kaya@itu.edu.tr",
+            "title": "Gölet Çevresi Kahve & Sürdürülebilirlik Buluşması",
+            "description": "Yeni dönem projelerimizi konuşmak ve tanışmak için herkesi bekliyoruz.",
+            "event_type": "social",
+            "starts_at": now + timedelta(days=2, hours=4),
+            "ends_at": now + timedelta(days=2, hours=6),
+            "location": "İTÜ Gölet Amfi",
+            "visibility": "public",
+        },
+        {
+            "key": "isik_workshop",
+            "club": "isik",
+            "creator": "can.celik@itu.edu.tr",
+            "title": "Karanlık Oda ve Analog Baskı Atölyesi",
+            "description": "35mm film banyosu ve temel pozlama teknikleri üzerine uygulamalı çalışma.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=7, hours=2),
+            "ends_at": now + timedelta(days=7, hours=5),
+            "location": "SDKM Fotoğraf Stüdyosu",
+            "visibility": "public",
+        },
+        {
+            "key": "ent_lecture",
+            "club": "entrepreneurship",
+            "creator": "selin.ozturk@itu.edu.tr",
+            "title": "ITU Founders Fireside Chat",
+            "description": "Q&A with ITU alumni founders on building early-stage B2B SaaS products.",
+            "event_type": "lecture",
+            "starts_at": now + timedelta(days=8, hours=3),
+            "ends_at": now + timedelta(days=8, hours=5),
+            "location": "İTÜ Çekirdek Konferans Salonu",
+            "visibility": "public",
+        },
+        {
+            "key": "sailing_social",
+            "club": "sailing",
+            "creator": "mert.arslan@itu.edu.tr",
+            "title": "Hafta Sonu Boğaz Antrenmanı ve Tanışma",
+            "description": "Yelken sporuna meraklı tüm İTÜ öğrencileri için temel tanıtım buluşması.",
+            "event_type": "social",
+            "starts_at": now + timedelta(days=9, hours=1),
+            "ends_at": now + timedelta(days=9, hours=4),
+            "location": "Kalamış Marina İskelesi",
+            "visibility": "public",
+        },
+        {
+            "key": "solar_lecture",
+            "club": "solar_car",
+            "creator": "baris.tunc@itu.edu.tr",
+            "title": "Güneş Arabalarında Kompozit Şasi ve Aerodinamik",
+            "description": "ARIBA XI aracının karbon fiber üretim süreci ve rüzgar tüneli sonuçları üzerine teknik söyleşi.",
+            "event_type": "lecture",
+            "starts_at": now + timedelta(days=5, hours=6),
+            "ends_at": now + timedelta(days=5, hours=8),
+            "location": "Gümüşsuyu Makina Fakültesi Amfi",
+            "visibility": "public",
+        },
+        {
+            "key": "solar_internal",
+            "club": "solar_car",
+            "creator": "baris.tunc@itu.edu.tr",
+            "title": "Battery Pack BMS Bench Test",
+            "description": "Members-only cell balancing, thermal sensor verification, and CAN-bus telemetry check.",
+            "event_type": "meeting",
+            "starts_at": now + timedelta(days=7, hours=6),
+            "ends_at": now + timedelta(days=7, hours=9),
+            "location": "Ayazağa Güneş Arabası Atölyesi",
+            "visibility": "members",
+        },
+        {
+            "key": "uav_workshop",
+            "club": "uav",
+            "creator": "kaan.dogan@itu.edu.tr",
+            "title": "PX4 Autopilot & Telemetry Ground Station Workshop",
+            "description": "Hands-on SITL flight simulation, mission planning in QGroundControl, and MAVLink scripting.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=6, hours=4),
+            "ends_at": now + timedelta(days=6, hours=7),
+            "location": "Uçak ve Uzay Bilimleri Lab 204",
+            "visibility": "public",
+        },
+        {
+            "key": "uav_internal",
+            "club": "uav",
+            "creator": "deniz.aksoy@itu.edu.tr",
+            "title": "Pre-Flight Range Check & Wing Load Test",
+            "description": "Members-only structural load verification and RC failsafe testing prior to weekend flight.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=10, hours=2),
+            "ends_at": now + timedelta(days=10, hours=5),
+            "location": "Ayazağa Stadyum Sahası",
+            "visibility": "members",
+        },
+        {
+            "key": "jazz_social",
+            "club": "jazz",
+            "creator": "defne.karaca@itu.edu.tr",
+            "title": "Maçka Bahçe Akşamı: Canlı Caz Dinletisi",
+            "description": "Açık hava caz performansı ve doğaçlama jam session. Tüm kampüse açık!",
+            "event_type": "social",
+            "starts_at": now + timedelta(days=4, hours=7),
+            "ends_at": now + timedelta(days=4, hours=9),
+            "location": "Maçka Kampüsü Bahçesi",
+            "visibility": "public",
+        },
+        {
+            "key": "theatre_workshop",
+            "club": "theatre",
+            "creator": "emre.yildiz@itu.edu.tr",
+            "title": "Doğaçlama Tiyatro ve Sahne Nefesi Atölyesi",
+            "description": "Sahne korkusunu aşma, beden dili ve grup doğaçlaması üzerine başlangıç seviyesi çalışma.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=10, hours=5),
+            "ends_at": now + timedelta(days=10, hours=7),
+            "location": "Taşkışla 109 Nolu Salon",
+            "visibility": "public",
+        },
+        {
+            "key": "social_meeting",
+            "club": "social_impact",
+            "creator": "ece.polat@itu.edu.tr",
+            "title": "Köy Okulu Kütüphanesi Kitap Toplama Koordinasyonu",
+            "description": "Bağış stantlarının nöbet planlaması ve gönderim kolilerinin hazırlanması toplantısı.",
+            "event_type": "meeting",
+            "starts_at": now + timedelta(days=3, hours=6),
+            "ends_at": now + timedelta(days=3, hours=8),
+            "location": "MED B-204",
+            "visibility": "public",
+        },
+        {
+            "key": "career_lecture",
+            "club": "career",
+            "creator": "melis.aydin@itu.edu.tr",
+            "title": "İTÜ Mühendislik ve Teknoloji Kariyer Zirvesi '26",
+            "description": "Sektör liderleriyle paneller, CV geri bildirim masaları ve staj ağ kurma oturumu.",
+            "event_type": "lecture",
+            "starts_at": now + timedelta(days=12, hours=2),
+            "ends_at": now + timedelta(days=12, hours=7),
+            "location": "Süleyman Demirel Kültür Merkezi",
+            "visibility": "public",
+        },
+        {
+            "key": "boardgames_social",
+            "club": "boardgames",
+            "creator": "arda.kilic@itu.edu.tr",
+            "title": "Ayazağa Gece Kutu Oyunu ve Blitz Satranç Turnuvası",
+            "description": "5+0 satranç eşleşmeleri ve Catan, Wingspan, Terraforming Mars masaları!",
+            "event_type": "social",
+            "starts_at": now + timedelta(days=11, hours=6),
+            "ends_at": now + timedelta(days=11, hours=9),
+            "location": "Ayazağa Öğrenci Merkezi 2. Kat",
+            "visibility": "public",
+        },
+        {
+            "key": "ai_vision_workshop",
+            "club": "ai",
+            "creator": "elif.demir@itu.edu.tr",
+            "title": "PyTorch ile Bilgisayarlı Görü Uygulamaları",
+            "description": "Sıfırdan nesne tespiti ve görüntü sınıflandırma modeli eğitimi.",
+            "event_type": "workshop",
+            "starts_at": now + timedelta(days=13, hours=3),
+            "ends_at": now + timedelta(days=13, hours=6),
+            "location": "BBF Amfi 1",
+            "visibility": "public",
+        },
+        {
+            "key": "ent_pitch_meeting",
+            "club": "entrepreneurship",
+            "creator": "selin.ozturk@itu.edu.tr",
+            "title": "Campus Startup Pitch Night — Open Mic",
+            "description": "3-minute student pitches with live feedback from İTÜ Çekirdek mentors.",
+            "event_type": "meeting",
+            "starts_at": now + timedelta(days=14, hours=4),
+            "ends_at": now + timedelta(days=14, hours=6),
+            "location": "İTÜ Çekirdek Açık Alan",
+            "visibility": "public",
+        },
+        # Past events (to test upcoming-only filtering and club past-events tab)
+        {
+            "key": "ai_past_kickoff",
+            "club": "ai",
+            "creator": "elif.demir@itu.edu.tr",
+            "title": "Güz Dönemi Açılış Toplantısı",
+            "description": "Dönem başı tanışma ve ekip tanıtımı.",
+            "event_type": "social",
+            "starts_at": now - timedelta(days=10),
+            "ends_at": now - timedelta(days=10) + timedelta(hours=2),
+            "location": "SDKM Büyük Salon",
+            "visibility": "public",
+        },
+        {
+            "key": "jazz_past_concert",
+            "club": "jazz",
+            "creator": "defne.karaca@itu.edu.tr",
+            "title": "Kış Dönemi Oda Müziği ve Caz Gecesi",
+            "description": "İTÜ Caz Topluluğu ve konuk müzisyenlerin kış konseri.",
+            "event_type": "social",
+            "starts_at": now - timedelta(days=14),
+            "ends_at": now - timedelta(days=14) + timedelta(hours=3),
+            "location": "SDKM Konser Salonu",
+            "visibility": "public",
+        },
+        {
+            "key": "career_past_cv",
+            "club": "career",
+            "creator": "melis.aydin@itu.edu.tr",
+            "title": "CV İnceleme ve Teknik Mülakat Hazırlık Günü",
+            "description": "Mezun mühendislerle birebir özgeçmiş değerlendirme ve mock interview oturumları.",
+            "event_type": "workshop",
+            "starts_at": now - timedelta(days=7),
+            "ends_at": now - timedelta(days=7) + timedelta(hours=4),
+            "location": "MED A-202",
+            "visibility": "public",
+        },
+    ]
+
+    events_by_key: dict[str, Event] = {}
+    for spec in event_specs:
+        club = clubs_by_key[spec["club"]]
+        existing = Event.query.filter_by(club_id=club.id, title=spec["title"]).first()
+        if existing is not None:
+            events_by_key[spec["key"]] = existing
+            continue
+        event = Event(
+            club_id=club.id,
+            created_by_id=users_by_email[spec["creator"]].id,
+            title=spec["title"],
+            description=spec["description"],
+            event_type=spec["event_type"],
+            starts_at=spec["starts_at"],
+            ends_at=spec["ends_at"],
+            location=spec["location"],
+            visibility=spec["visibility"],
+        )
+        db.session.add(event)
+        db.session.flush()
+        events_by_key[spec["key"]] = event
+
+    # 7. RSVPs (respecting FR-58: only members RSVP to member-only events)
+    rsvp_specs = [
+        ("ai_lecture", "elif.demir@itu.edu.tr", "going"),
+        ("ai_lecture", "kerem.yilmaz@itu.edu.tr", "going"),
+        ("ai_lecture", "ayse.sahin@itu.edu.tr", "going"),
+        ("ai_lecture", "selin.ozturk@itu.edu.tr", "not_going"),
+        ("ai_lecture", "arda.kilic@itu.edu.tr", "going"),
+        ("ai_members_meeting", "elif.demir@itu.edu.tr", "going"),
+        ("ai_members_meeting", "deniz.aksoy@itu.edu.tr", "going"),
+        ("ai_members_meeting", "can.celik@itu.edu.tr", "not_going"),
+        ("robotics_workshop", "kerem.yilmaz@itu.edu.tr", "going"),
+        ("robotics_workshop", "mert.arslan@itu.edu.tr", "going"),
+        ("robotics_workshop", "can.celik@itu.edu.tr", "going"),
+        ("robotics_workshop", "baris.tunc@itu.edu.tr", "going"),
+        ("robotics_internal", "kerem.yilmaz@itu.edu.tr", "going"),
+        ("robotics_internal", "elif.demir@itu.edu.tr", "going"),
+        ("robotics_internal", "baris.tunc@itu.edu.tr", "going"),
+        ("cevre_social", "zeynep.kaya@itu.edu.tr", "going"),
+        ("cevre_social", "elif.demir@itu.edu.tr", "going"),
+        ("cevre_social", "defne.karaca@itu.edu.tr", "going"),
+        ("isik_workshop", "can.celik@itu.edu.tr", "going"),
+        ("isik_workshop", "ayse.sahin@itu.edu.tr", "going"),
+        ("isik_workshop", "sude.koc@itu.edu.tr", "going"),
+        ("ent_lecture", "selin.ozturk@itu.edu.tr", "going"),
+        ("ent_lecture", "melis.aydin@itu.edu.tr", "going"),
+        ("sailing_social", "mert.arslan@itu.edu.tr", "going"),
+        ("sailing_social", "deniz.aksoy@itu.edu.tr", "going"),
+        ("sailing_social", "emre.yildiz@itu.edu.tr", "going"),
+        ("solar_lecture", "baris.tunc@itu.edu.tr", "going"),
+        ("solar_lecture", "mert.arslan@itu.edu.tr", "going"),
+        ("solar_lecture", "kaan.dogan@itu.edu.tr", "going"),
+        ("solar_internal", "baris.tunc@itu.edu.tr", "going"),
+        ("solar_internal", "melis.aydin@itu.edu.tr", "going"),
+        ("uav_workshop", "kaan.dogan@itu.edu.tr", "going"),
+        ("uav_workshop", "deniz.aksoy@itu.edu.tr", "going"),
+        ("uav_workshop", "kerem.yilmaz@itu.edu.tr", "going"),
+        ("uav_internal", "kaan.dogan@itu.edu.tr", "going"),
+        ("uav_internal", "baris.tunc@itu.edu.tr", "not_going"),
+        ("jazz_social", "defne.karaca@itu.edu.tr", "going"),
+        ("jazz_social", "can.celik@itu.edu.tr", "going"),
+        ("jazz_social", "sude.koc@itu.edu.tr", "going"),
+        ("jazz_social", "elif.demir@itu.edu.tr", "going"),
+        ("theatre_workshop", "emre.yildiz@itu.edu.tr", "going"),
+        ("theatre_workshop", "sude.koc@itu.edu.tr", "going"),
+        ("theatre_workshop", "ayse.sahin@itu.edu.tr", "going"),
+        ("social_meeting", "ece.polat@itu.edu.tr", "going"),
+        ("social_meeting", "zeynep.kaya@itu.edu.tr", "going"),
+        ("career_lecture", "melis.aydin@itu.edu.tr", "going"),
+        ("career_lecture", "selin.ozturk@itu.edu.tr", "going"),
+        ("career_lecture", "elif.demir@itu.edu.tr", "going"),
+        ("career_lecture", "baris.tunc@itu.edu.tr", "going"),
+        ("boardgames_social", "arda.kilic@itu.edu.tr", "going"),
+        ("boardgames_social", "emre.yildiz@itu.edu.tr", "going"),
+        ("boardgames_social", "kaan.dogan@itu.edu.tr", "going"),
+        ("ai_vision_workshop", "elif.demir@itu.edu.tr", "going"),
+        ("ai_vision_workshop", "arda.kilic@itu.edu.tr", "going"),
+        ("ent_pitch_meeting", "selin.ozturk@itu.edu.tr", "going"),
+        ("ent_pitch_meeting", "deniz.aksoy@itu.edu.tr", "going"),
+        ("cevre_social", "betul.akpinar@itu.edu.tr", "going"),
+        ("cevre_social", "merve.ozkan@itu.edu.tr", "going"),
+        ("career_lecture", "betul.akpinar@itu.edu.tr", "going"),
+        ("career_lecture", "esra.karahan@itu.edu.tr", "going"),
+        ("isik_workshop", "sumeyye.yildirim@itu.edu.tr", "going"),
+        ("isik_workshop", "furkan.korkmaz@itu.edu.tr", "going"),
+        ("social_meeting", "sumeyye.yildirim@itu.edu.tr", "going"),
+        ("ent_lecture", "esra.karahan@itu.edu.tr", "going"),
+        ("jazz_social", "merve.ozkan@itu.edu.tr", "going"),
+        ("jazz_social", "ilayda.sen@itu.edu.tr", "going"),
+        ("solar_lecture", "yusuf.demirci@itu.edu.tr", "going"),
+        ("solar_internal", "yusuf.demirci@itu.edu.tr", "going"),
+        ("boardgames_social", "yusuf.demirci@itu.edu.tr", "going"),
+        ("uav_workshop", "furkan.korkmaz@itu.edu.tr", "going"),
+        ("uav_internal", "furkan.korkmaz@itu.edu.tr", "going"),
+        ("theatre_workshop", "ilayda.sen@itu.edu.tr", "going"),
+        ("ent_pitch_meeting", "ilayda.sen@itu.edu.tr", "going"),
+    ]
+    for event_key, email, response in rsvp_specs:
+        event = events_by_key[event_key]
+        user = users_by_email[email]
+        if db.session.get(RSVP, (user.id, event.id)) is None:
+            db.session.add(RSVP(user_id=user.id, event_id=event.id, response=response))
+    db.session.flush()
+
+    # 8. Posts & PostMedia (20 posts across all 13 approved clubs; staggered UTC timestamps)
+    post_specs = [
+        {
+            "key": "post_ai_rag",
+            "club": "ai",
+            "author": "elif.demir@itu.edu.tr",
+            "body": "Bu hafta MED A-101'de LLM & RAG seminerimizde buluşuyoruz! Katılım tüm İTÜ öğrencilerine açıktır.",
+            "created_at": now - timedelta(hours=3),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998864/clublibrary/seed/posts/post_ai_rag.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_rag",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_robotics_rover",
+            "club": "robotics",
+            "author": "kerem.yilmaz@itu.edu.tr",
+            "body": "Our new autonomous rover passed its first outdoor navigation test on Ayazağa Campus!",
+            "created_at": now - timedelta(hours=8),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998871/clublibrary/seed/posts/post_robotics_rover_1.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_rover_1",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998874/clublibrary/seed/posts/post_robotics_rover_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_rover_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_solar_telemetry",
+            "club": "solar_car",
+            "author": "baris.tunc@itu.edu.tr",
+            "body": "ARIBA XI güneş aracımızın karbon fiber üst gövde kalıbı tamamlandı! Bu hafta Gümüşsuyu'nda aerodinamik seminerinde detayları paylaşıyoruz.",
+            "created_at": now - timedelta(hours=11),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998877/clublibrary/seed/posts/post_solar_telemetry.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_telemetry",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_uav_flight",
+            "club": "uav",
+            "author": "kaan.dogan@itu.edu.tr",
+            "body": "Albatros-V autonomous VTOL transition test succeeded at 18 m/s cruise speed. Join our PX4 autopilot workshop this week!",
+            "created_at": now - timedelta(hours=16),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998879/clublibrary/seed/posts/post_uav_flight.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_flight",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_cevre_golet",
+            "club": "cevre",
+            "author": "zeynep.kaya@itu.edu.tr",
+            "body": "Gölet çevresi sıfır atık buluşmamız için kayıtlar açık. Termosunu kap gel!",
+            "created_at": now - timedelta(days=1, hours=2),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998866/clublibrary/seed/posts/post_cevre_golet.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_golet",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_jazz_concert",
+            "club": "jazz",
+            "author": "defne.karaca@itu.edu.tr",
+            "body": "Maçka Bahçesi'nde canlı caz akşamı! Enstrümanını al jam session'a katıl ya da çimlerde müziğin tadını çıkar.",
+            "created_at": now - timedelta(days=1, hours=7),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008726/clublibrary/seed/posts/post_jazz_concert.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_concert",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_career_summit",
+            "club": "career",
+            "author": "melis.aydin@itu.edu.tr",
+            "body": "İTÜ Kariyer Zirvesi '26 kayıtları açıldı! 25+ teknoloji şirketinden mühendislik liderleri SDKM'de buluşuyor.",
+            "created_at": now - timedelta(days=1, hours=14),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008721/clublibrary/seed/posts/post_career_summit.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_summit",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_isik_exhibition",
+            "club": "isik",
+            "author": "can.celik@itu.edu.tr",
+            "body": "Güz dönemi kampüs fotoğraf sergimizden kareler. Haftaya karanlık oda atölyesinde görüşmek üzere!",
+            "created_at": now - timedelta(days=2),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998868/clublibrary/seed/posts/post_isik_exhibition.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_exhibition",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_theatre_improv",
+            "club": "theatre",
+            "author": "emre.yildiz@itu.edu.tr",
+            "body": "Taşkışla'da doğaçlama sahne atölyesi başlıyor! Deneyim şart değil, merak ve enerji yeterli.",
+            "created_at": now - timedelta(days=2, hours=6),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008734/clublibrary/seed/posts/post_theatre_improv.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_improv",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_social_books",
+            "club": "social_impact",
+            "author": "ece.polat@itu.edu.tr",
+            "body": "Anadolu'daki 3 köy okulu için 1.500 kitap hedefimize %70 yaklaştık. MED girişindeki standımıza destek bekliyoruz!",
+            "created_at": now - timedelta(days=2, hours=15),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008729/clublibrary/seed/posts/post_social_books.jpg",
+                    "public_id": "clublibrary/seed/posts/post_social_books",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ent_founders",
+            "club": "entrepreneurship",
+            "author": "selin.ozturk@itu.edu.tr",
+            "body": "ITU Founders Fireside Chat is next week at İTÜ Çekirdek. Drop your questions in the comments!",
+            "created_at": now - timedelta(days=3),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008722/clublibrary/seed/posts/post_ent_founders.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_founders",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_boardgames_night",
+            "club": "boardgames",
+            "author": "arda.kilic@itu.edu.tr",
+            "body": "Cuma akşamı Öğrenci Merkezi'nde Catan, Wingspan ve 5+0 blitz satranç turnuvası var. Masalar hazır!",
+            "created_at": now - timedelta(days=3, hours=10),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797026317/clublibrary/seed/posts/post_boardgames_night.jpg",
+                    "public_id": "clublibrary/seed/posts/post_boardgames_night",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_sailing_bosphorus",
+            "club": "sailing",
+            "author": "mert.arslan@itu.edu.tr",
+            "body": "Rüzgar harika! Hafta sonu Kalamış antrenmanımız için kontenjan açıldı.",
+            "created_at": now - timedelta(days=4),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998876/clublibrary/seed/posts/post_sailing_bosphorus.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_bosphorus",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ai_vision",
+            "club": "ai",
+            "author": "elif.demir@itu.edu.tr",
+            "body": "PyTorch Bilgisayarlı Görü atölyemizde sıfırdan nesne tespiti modeli eğiteceğiz. Kontenjan dolmadan yerini ayırt!",
+            "created_at": now - timedelta(days=4, hours=8),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008720/clublibrary/seed/posts/post_ai_vision.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_vision",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_isik_walk",
+            "club": "isik",
+            "author": "zeynep.kaya@itu.edu.tr",
+            "body": "Pazar sabahı Karaköy – Galata analog fotoğraf yürüyüşümüzden seçkiler. 35mm kareler karanlık odada!",
+            "created_at": now - timedelta(days=5),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008724/clublibrary/seed/posts/post_isik_walk.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_walk",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_sailing_regatta",
+            "club": "sailing",
+            "author": "emre.yildiz@itu.edu.tr",
+            "body": "Üniversiteler arası bahar kupasında 2. olduk! Tüm ekibimize ve destekleyen İTÜ'lülere teşekkürler.",
+            "created_at": now - timedelta(days=5, hours=12),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008728/clublibrary/seed/posts/post_sailing_regatta.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_regatta",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_solar_recruit",
+            "club": "solar_car",
+            "author": "baris.tunc@itu.edu.tr",
+            "body": "Gömülü sistemler, güç elektroniği ve kompozit alt ekiplerimize yeni dönem başvuruları açıldı!",
+            "created_at": now - timedelta(days=6),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008731/clublibrary/seed/posts/post_solar_recruit.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_recruit",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ent_pitch",
+            "club": "entrepreneurship",
+            "author": "deniz.aksoy@itu.edu.tr",
+            "body": "Got a campus startup idea? Pitch in 3 minutes at İTÜ Çekirdek Open Mic and get instant mentor feedback.",
+            "created_at": now - timedelta(days=6, hours=14),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008723/clublibrary/seed/posts/post_ent_pitch.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_pitch",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_robotics_ros2",
+            "club": "robotics",
+            "author": "mert.arslan@itu.edu.tr",
+            "body": "Bring your laptop to EEB 2104 for our ROS 2 & SLAM Hands-On Workshop! We'll build and test a Nav2 costmap live.",
+            "created_at": now - timedelta(hours=5),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044043/clublibrary/seed/posts/post_robotics_ros2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_ros2",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_theatre_play",
+            "club": "theatre",
+            "author": "emre.yildiz@itu.edu.tr",
+            "body": "Bahar dönemi oyunumuz Gümüşsuyu Sahnesi'nde prömiyer yapıyor! Giriş tüm İTÜ öğrencilerine ücretsizdir.",
+            "created_at": now - timedelta(days=1, hours=18),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044044/clublibrary/seed/posts/post_theatre_play.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_play",
+                    "position": 0,
+                }
+            ],
+        },
+    ]
+
+    posts_by_key: dict[str, Post] = {}
+    for spec in post_specs:
+        club = clubs_by_key[spec["club"]]
+        existing = Post.query.filter_by(club_id=club.id, body=spec["body"]).first()
+        if existing is not None:
+            # Sync media when an existing seeded post still has placeholder demo URLs or missing media
+            has_demo_media = any(
+                "res.cloudinary.com/demo/" in (m.url or "") for m in existing.media
+            )
+            spec_has_real_media = bool(spec["media"]) and all(
+                "res.cloudinary.com/demo/" not in m["url"] for m in spec["media"]
+            )
+            if spec_has_real_media and (not existing.media or has_demo_media):
+                existing.media.clear()
+                db.session.flush()
+                for m in spec["media"]:
+                    db.session.add(
+                        PostMedia(
+                            post_id=existing.id,
+                            media_type=m["media_type"],
+                            url=m["url"],
+                            public_id=m["public_id"],
+                            position=m["position"],
+                        )
+                    )
+            posts_by_key[spec["key"]] = existing
+            continue
+        post = Post(
+            club_id=club.id,
+            author_id=users_by_email[spec["author"]].id,
+            body=spec["body"],
+            created_at=spec["created_at"],
+        )
+        db.session.add(post)
+        db.session.flush()
+        for m in spec["media"]:
+            db.session.add(
+                PostMedia(
+                    post_id=post.id,
+                    media_type=m["media_type"],
+                    url=m["url"],
+                    public_id=m["public_id"],
+                    position=m["position"],
+                )
+            )
+        posts_by_key[spec["key"]] = post
+    db.session.flush()
+
+    # 9. Likes (varied counts per post so Discover "popular posts" ranking is meaningful)
+    like_specs = [
+        # post_robotics_rover: 9 likes (top popular)
+        ("post_robotics_rover", "elif.demir@itu.edu.tr"),
+        ("post_robotics_rover", "kerem.yilmaz@itu.edu.tr"),
+        ("post_robotics_rover", "mert.arslan@itu.edu.tr"),
+        ("post_robotics_rover", "zeynep.kaya@itu.edu.tr"),
+        ("post_robotics_rover", "selin.ozturk@itu.edu.tr"),
+        ("post_robotics_rover", "deniz.aksoy@itu.edu.tr"),
+        ("post_robotics_rover", "baris.tunc@itu.edu.tr"),
+        ("post_robotics_rover", "kaan.dogan@itu.edu.tr"),
+        ("post_robotics_rover", "arda.kilic@itu.edu.tr"),
+        # post_solar_telemetry: 7 likes
+        ("post_solar_telemetry", "baris.tunc@itu.edu.tr"),
+        ("post_solar_telemetry", "mert.arslan@itu.edu.tr"),
+        ("post_solar_telemetry", "kaan.dogan@itu.edu.tr"),
+        ("post_solar_telemetry", "kerem.yilmaz@itu.edu.tr"),
+        ("post_solar_telemetry", "melis.aydin@itu.edu.tr"),
+        ("post_solar_telemetry", "elif.demir@itu.edu.tr"),
+        ("post_solar_telemetry", "zeynep.kaya@itu.edu.tr"),
+        # post_uav_flight: 6 likes
+        ("post_uav_flight", "kaan.dogan@itu.edu.tr"),
+        ("post_uav_flight", "deniz.aksoy@itu.edu.tr"),
+        ("post_uav_flight", "kerem.yilmaz@itu.edu.tr"),
+        ("post_uav_flight", "baris.tunc@itu.edu.tr"),
+        ("post_uav_flight", "elif.demir@itu.edu.tr"),
+        ("post_uav_flight", "mert.arslan@itu.edu.tr"),
+        # post_jazz_concert: 5 likes
+        ("post_jazz_concert", "defne.karaca@itu.edu.tr"),
+        ("post_jazz_concert", "can.celik@itu.edu.tr"),
+        ("post_jazz_concert", "sude.koc@itu.edu.tr"),
+        ("post_jazz_concert", "ece.polat@itu.edu.tr"),
+        ("post_jazz_concert", "ayse.sahin@itu.edu.tr"),
+        # post_ai_rag: 4 likes
+        ("post_ai_rag", "elif.demir@itu.edu.tr"),
+        ("post_ai_rag", "kerem.yilmaz@itu.edu.tr"),
+        ("post_ai_rag", "can.celik@itu.edu.tr"),
+        ("post_ai_rag", "ayse.sahin@itu.edu.tr"),
+        # post_career_summit: 4 likes
+        ("post_career_summit", "melis.aydin@itu.edu.tr"),
+        ("post_career_summit", "selin.ozturk@itu.edu.tr"),
+        ("post_career_summit", "elif.demir@itu.edu.tr"),
+        ("post_career_summit", "baris.tunc@itu.edu.tr"),
+        # post_social_books: 4 likes
+        ("post_social_books", "ece.polat@itu.edu.tr"),
+        ("post_social_books", "zeynep.kaya@itu.edu.tr"),
+        ("post_social_books", "sude.koc@itu.edu.tr"),
+        ("post_social_books", "defne.karaca@itu.edu.tr"),
+        # post_sailing_bosphorus: 3 likes
+        ("post_sailing_bosphorus", "mert.arslan@itu.edu.tr"),
+        ("post_sailing_bosphorus", "ayse.sahin@itu.edu.tr"),
+        ("post_sailing_bosphorus", "deniz.aksoy@itu.edu.tr"),
+        # post_theatre_improv: 3 likes
+        ("post_theatre_improv", "emre.yildiz@itu.edu.tr"),
+        ("post_theatre_improv", "sude.koc@itu.edu.tr"),
+        ("post_theatre_improv", "defne.karaca@itu.edu.tr"),
+        # post_boardgames_night: 3 likes
+        ("post_boardgames_night", "arda.kilic@itu.edu.tr"),
+        ("post_boardgames_night", "emre.yildiz@itu.edu.tr"),
+        ("post_boardgames_night", "kaan.dogan@itu.edu.tr"),
+        # post_sailing_regatta: 3 likes
+        ("post_sailing_regatta", "mert.arslan@itu.edu.tr"),
+        ("post_sailing_regatta", "emre.yildiz@itu.edu.tr"),
+        ("post_sailing_regatta", "ayse.sahin@itu.edu.tr"),
+        # post_cevre_golet: 2 likes
+        ("post_cevre_golet", "zeynep.kaya@itu.edu.tr"),
+        ("post_cevre_golet", "elif.demir@itu.edu.tr"),
+        # post_ai_vision: 2 likes
+        ("post_ai_vision", "elif.demir@itu.edu.tr"),
+        ("post_ai_vision", "arda.kilic@itu.edu.tr"),
+        # post_isik_walk: 2 likes
+        ("post_isik_walk", "can.celik@itu.edu.tr"),
+        ("post_isik_walk", "zeynep.kaya@itu.edu.tr"),
+        # post_isik_exhibition: 1 like
+        ("post_isik_exhibition", "ayse.sahin@itu.edu.tr"),
+        # post_solar_recruit: 1 like
+        ("post_solar_recruit", "baris.tunc@itu.edu.tr"),
+        # post_ent_pitch: 3 likes
+        ("post_ent_pitch", "selin.ozturk@itu.edu.tr"),
+        ("post_ent_pitch", "esra.karahan@itu.edu.tr"),
+        ("post_ent_pitch", "ilayda.sen@itu.edu.tr"),
+        # Additional likes from expanded student roster (keeps post_robotics_rover #1 at 9)
+        ("post_solar_telemetry", "yusuf.demirci@itu.edu.tr"),
+        ("post_uav_flight", "furkan.korkmaz@itu.edu.tr"),
+        ("post_jazz_concert", "merve.ozkan@itu.edu.tr"),
+        ("post_jazz_concert", "ilayda.sen@itu.edu.tr"),
+        ("post_social_books", "betul.akpinar@itu.edu.tr"),
+        ("post_social_books", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_social_books", "merve.ozkan@itu.edu.tr"),
+        ("post_career_summit", "esra.karahan@itu.edu.tr"),
+        ("post_cevre_golet", "betul.akpinar@itu.edu.tr"),
+        ("post_cevre_golet", "merve.ozkan@itu.edu.tr"),
+        ("post_boardgames_night", "yusuf.demirci@itu.edu.tr"),
+        ("post_theatre_improv", "ilayda.sen@itu.edu.tr"),
+        ("post_isik_walk", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_isik_walk", "furkan.korkmaz@itu.edu.tr"),
+        ("post_isik_exhibition", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_solar_recruit", "yusuf.demirci@itu.edu.tr"),
+        # post_robotics_ros2: 5 likes
+        ("post_robotics_ros2", "kerem.yilmaz@itu.edu.tr"),
+        ("post_robotics_ros2", "mert.arslan@itu.edu.tr"),
+        ("post_robotics_ros2", "elif.demir@itu.edu.tr"),
+        ("post_robotics_ros2", "baris.tunc@itu.edu.tr"),
+        ("post_robotics_ros2", "furkan.korkmaz@itu.edu.tr"),
+        # post_theatre_play: 4 likes
+        ("post_theatre_play", "emre.yildiz@itu.edu.tr"),
+        ("post_theatre_play", "sude.koc@itu.edu.tr"),
+        ("post_theatre_play", "ilayda.sen@itu.edu.tr"),
+        ("post_theatre_play", "defne.karaca@itu.edu.tr"),
+        # post_ent_founders: 0 likes
+    ]
+    for post_key, email in like_specs:
+        post = posts_by_key[post_key]
+        user = users_by_email[email]
+        if db.session.get(Like, (user.id, post.id)) is None:
+            db.session.add(Like(user_id=user.id, post_id=post.id))
+    db.session.flush()
+
+    # 10. Comments (staggered UTC timestamps for oldest-first display)
+    comment_specs = [
+        ("post_ai_rag", "can.celik@itu.edu.tr", "Sunum slaytları etkinlik sonrası paylaşılacak mı?", now - timedelta(hours=2, minutes=30)),
+        ("post_ai_rag", "elif.demir@itu.edu.tr", "Evet! Etkinlikten sonra GitHub repomuzda paylaşacağız.", now - timedelta(hours=2)),
+        ("post_ai_rag", "ayse.sahin@itu.edu.tr", "Harika görünüyor, mutlaka geliyorum!", now - timedelta(hours=1)),
+        ("post_robotics_rover", "elif.demir@itu.edu.tr", "Congrats team, autonomous navigation looks super smooth!", now - timedelta(hours=6)),
+        ("post_robotics_rover", "mert.arslan@itu.edu.tr", "Thanks! Next week we are integrating the new LiDAR mount.", now - timedelta(hours=5)),
+        ("post_solar_telemetry", "kerem.yilmaz@itu.edu.tr", "Kalıp çok temiz çıkmış, Gümüşsuyu'nda görüşürüz!", now - timedelta(hours=9)),
+        ("post_solar_telemetry", "baris.tunc@itu.edu.tr", "Teşekkürler, kompozit ekibi 3 hafta aralıksız çalıştı.", now - timedelta(hours=8)),
+        ("post_uav_flight", "baris.tunc@itu.edu.tr", "Clean transition! What flight controller firmware version are you running?", now - timedelta(hours=13)),
+        ("post_uav_flight", "kaan.dogan@itu.edu.tr", "PX4 v1.15 with a custom airspeed fusion tune.", now - timedelta(hours=12)),
+        ("post_cevre_golet", "selin.ozturk@itu.edu.tr", "Termosumu hazırladım, Gölet'te görüşürüz!", now - timedelta(hours=20)),
+        ("post_jazz_concert", "ayse.sahin@itu.edu.tr", "Maçka bahçesi akşamları efsane oluyor, mutlaka oradayım.", now - timedelta(days=1, hours=4)),
+        ("post_career_summit", "arda.kilic@itu.edu.tr", "Katılım belgesi verilecek mi?", now - timedelta(days=1, hours=10)),
+        ("post_career_summit", "melis.aydin@itu.edu.tr", "Evet, en az 3 oturuma katılanlara dijital sertifika gönderiyoruz.", now - timedelta(days=1, hours=9)),
+        ("post_theatre_improv", "sude.koc@itu.edu.tr", "Taşkışla 109'da buluşuyoruz, çok heyecanlı!", now - timedelta(days=2, hours=3)),
+        ("post_social_books", "zeynep.kaya@itu.edu.tr", "Yarın 15 kitap daha bırakıyorum standa.", now - timedelta(days=2, hours=11)),
+        ("post_ent_founders", "deniz.aksoy@itu.edu.tr", "Will there be a networking session after the Q&A?", now - timedelta(days=2, hours=12)),
+        ("post_boardgames_night", "emre.yildiz@itu.edu.tr", "Terraforming Mars masasına ilk ben yazıldım!", now - timedelta(days=3, hours=6)),
+        ("post_cevre_golet", "betul.akpinar@itu.edu.tr", "Biyoteknoloji ekibinden arkadaşlarla geliyoruz, harika etkinlik!", now - timedelta(hours=18)),
+        ("post_isik_walk", "sumeyye.yildirim@itu.edu.tr", "Galata kareleri şahane çıkmış, bir sonraki yürüyüşe ben de katılacağım.", now - timedelta(days=4, hours=18)),
+        ("post_career_summit", "esra.karahan@itu.edu.tr", "Ürün yönetimi oturumu için kayıt yaptırdım, sabırsızlıkla bekliyorum.", now - timedelta(days=1, hours=7)),
+        ("post_social_books", "merve.ozkan@itu.edu.tr", "Bu hafta sonu kolileme için MED standında gönüllü olabilirim!", now - timedelta(days=2, hours=8)),
+        ("post_boardgames_night", "yusuf.demirci@itu.edu.tr", "5+0 blitz turnuvası saat kaçta başlıyor?", now - timedelta(days=3, hours=4)),
+        ("post_uav_flight", "furkan.korkmaz@itu.edu.tr", "Harika uçuş! Haritalama görevi için kamera payload testi de olacak mı?", now - timedelta(hours=10)),
+        ("post_theatre_improv", "ilayda.sen@itu.edu.tr", "İlk kez katılacağım, çok heyecanlı görünüyor!", now - timedelta(days=2, hours=1)),
+        ("post_robotics_ros2", "baris.tunc@itu.edu.tr", "Should we install ROS 2 Jazzy or Humble before coming to EEB 2104?", now - timedelta(hours=4)),
+        ("post_robotics_ros2", "kerem.yilmaz@itu.edu.tr", "Humble on Ubuntu 22.04 or our Docker image — we'll share the repo link at the lab!", now - timedelta(hours=3, minutes=30)),
+        ("post_theatre_play", "defne.karaca@itu.edu.tr", "Aylardır provalarını izliyorduk, prömiyerde ön sıradayız!", now - timedelta(days=1, hours=12)),
+    ]
+    for post_key, email, body, created_at in comment_specs:
+        post = posts_by_key[post_key]
+        user = users_by_email[email]
+        existing = Comment.query.filter_by(post_id=post.id, user_id=user.id, body=body).first()
+        if existing is None:
+            db.session.add(
+                Comment(
+                    post_id=post.id,
+                    user_id=user.id,
+                    body=body,
+                    created_at=created_at,
+                )
+            )
+
+    db.session.commit()
+
+    return {
+        "users": User.query.count(),
+        "clubs": Club.query.count(),
+        "memberships": Membership.query.count(),
+        "membership_requests": MembershipRequest.query.count(),
+        "follows": Follow.query.count(),
+        "events": Event.query.count(),
+        "rsvps": RSVP.query.count(),
+        "posts": Post.query.count(),
+        "post_media": PostMedia.query.count(),
+        "likes": Like.query.count(),
+        "comments": Comment.query.count(),
+    }
+
+
+def main() -> None:
+    app = create_app()
+    with app.app_context():
+        counts = seed_database()
+
+    print("Clublibrary seed completed successfully:")
+    for table, count in counts.items():
+        print(f"  - {table}: {count}")
+    print(f"\nDemo accounts (password: {DEMO_PASSWORD}):")
+    print("  - Platform Admin : admin@itu.edu.tr")
+    print("  - AI Captain     : elif.demir@itu.edu.tr")
+    print("  - Robotics Capt. : kerem.yilmaz@itu.edu.tr")
+    print("  - Student        : ayse.sahin@itu.edu.tr")
+
+
+if __name__ == "__main__":
+    main()

@@ -247,3 +247,107 @@ class TestUserProfiles:
         # Unverified or missing user profile -> 404
         assert client.get(f"/api/users/{unverified_id}", headers=headers).status_code == 404
         assert client.get("/api/users/999999", headers=headers).status_code == 404
+
+
+class TestProfileClubVisibility:
+    """Who can see a user's clubs on their profile (T-05): clubs_and_roles, clubs_only, hidden."""
+
+    def _setup(self, app):
+        owner_id, owner_h = _create_user(app, email="vis.owner@itu.edu.tr", name="Visible Owner")
+        _, viewer_h = _create_user(app, email="vis.viewer@itu.edu.tr", name="Viewer")
+        _, admin_h = _create_user(app, email="vis.admin@clublibrary.test", name="Admin", is_admin=True)
+        with app.app_context():
+            approved = Club(name="Approved Club", kind="club", category="technology", status="approved")
+            team = Club(name="Approved Team", kind="project_team", category="engineering", status="approved")
+            pending = Club(name="Pending Club", kind="club", category="arts", status="pending")
+            rejected = Club(name="Rejected Club", kind="club", category="music", status="rejected")
+            db.session.add_all([approved, team, pending, rejected])
+            db.session.flush()
+            db.session.add_all([
+                Membership(user_id=owner_id, club_id=approved.id, role="captain"),
+                Membership(user_id=owner_id, club_id=team.id, role="member"),
+                Membership(user_id=owner_id, club_id=pending.id, role="captain"),
+                Membership(user_id=owner_id, club_id=rejected.id, role="manager"),
+            ])
+            db.session.commit()
+        return owner_id, owner_h, viewer_h, admin_h
+
+    @staticmethod
+    def _set(client, headers, value):
+        res = client.patch("/api/users/me", json={"club_visibility": value}, headers=headers)
+        assert res.status_code == 200, res.get_json()
+        assert res.get_json()["user"]["club_visibility"] == value
+
+    def test_default_is_clubs_and_roles_and_viewer_sees_roles(self, client, app):
+        owner_id, owner_h, viewer_h, _ = self._setup(app)
+        assert client.get("/api/users/me", headers=owner_h).get_json()["user"]["club_visibility"] == "clubs_and_roles"
+
+        user = client.get(f"/api/users/{owner_id}", headers=viewer_h).get_json()["user"]
+        assert user["clubs_hidden"] is False
+        assert [(c["name"], c["role"]) for c in user["clubs"]] == [("Approved Club", "captain"), ("Approved Team", "member")]
+        assert set(user["clubs"][0]) == {"id", "name", "kind", "category", "logo_url", "role"}
+
+    def test_clubs_only_omits_role_key(self, client, app):
+        owner_id, owner_h, viewer_h, _ = self._setup(app)
+        self._set(client, owner_h, "clubs_only")
+
+        user = client.get(f"/api/users/{owner_id}", headers=viewer_h).get_json()["user"]
+        assert user["clubs_hidden"] is False
+        assert [c["name"] for c in user["clubs"]] == ["Approved Club", "Approved Team"]
+        assert all("role" not in c for c in user["clubs"])
+
+    def test_hidden_returns_null_clubs(self, client, app):
+        owner_id, owner_h, viewer_h, _ = self._setup(app)
+        self._set(client, owner_h, "hidden")
+
+        res = client.get(f"/api/users/{owner_id}", headers=viewer_h)
+        user = res.get_json()["user"]
+        assert user["clubs"] is None
+        assert user["clubs_hidden"] is True
+        assert "Approved Club" not in res.get_data(as_text=True)
+
+    def test_owner_and_admin_always_get_full_data(self, client, app):
+        owner_id, owner_h, _, admin_h = self._setup(app)
+        for value in ("clubs_and_roles", "clubs_only", "hidden"):
+            self._set(client, owner_h, value)
+            for headers in (owner_h, admin_h):
+                user = client.get(f"/api/users/{owner_id}", headers=headers).get_json()["user"]
+                assert user["clubs_hidden"] is False, value
+                assert [(c["name"], c["role"]) for c in user["clubs"]] == [
+                    ("Approved Club", "captain"),
+                    ("Approved Team", "member"),
+                ], value
+            # Own club list keeps the roles whatever the setting
+            mine = client.get("/api/users/me/clubs", headers=owner_h).get_json()
+            assert [m["role"] for m in mine["memberships"]] == ["captain", "member"]
+
+    def test_pending_and_rejected_clubs_never_appear(self, client, app):
+        owner_id, owner_h, viewer_h, admin_h = self._setup(app)
+        for value in ("clubs_and_roles", "clubs_only"):
+            self._set(client, owner_h, value)
+            for headers in (owner_h, viewer_h, admin_h):
+                text = client.get(f"/api/users/{owner_id}", headers=headers).get_data(as_text=True)
+                assert "Pending Club" not in text
+                assert "Rejected Club" not in text
+
+    def test_patch_rejects_invalid_values_and_saves_valid_ones(self, client, app):
+        _, owner_h, _, _ = self._setup(app)
+        for bad in ("public", "", None, 1, True, ["hidden"], "HIDDEN"):
+            res = client.patch("/api/users/me", json={"club_visibility": bad}, headers=owner_h)
+            assert res.status_code == 400, bad
+            assert "error" in res.get_json()
+        assert client.get("/api/users/me", headers=owner_h).get_json()["user"]["club_visibility"] == "clubs_and_roles"
+
+        self._set(client, owner_h, "clubs_only")
+        assert client.get("/api/users/me", headers=owner_h).get_json()["user"]["club_visibility"] == "clubs_only"
+        # Unauthenticated users cannot change anyone's setting
+        assert client.patch("/api/users/me", json={"club_visibility": "hidden"}).status_code == 401
+
+    def test_other_profile_never_contains_club_visibility(self, client, app):
+        owner_id, owner_h, viewer_h, admin_h = self._setup(app)
+        for value in ("clubs_and_roles", "clubs_only", "hidden"):
+            self._set(client, owner_h, value)
+            for headers in (viewer_h, admin_h):
+                res = client.get(f"/api/users/{owner_id}", headers=headers)
+                assert "club_visibility" not in res.get_json()["user"]
+                assert "club_visibility" not in res.get_data(as_text=True)

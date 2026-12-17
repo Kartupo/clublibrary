@@ -1,0 +1,86 @@
+"""Automated tests for the repeatable dummy-data seed script (WBS-19.1)."""
+from api.models import Club, Comment, Event, Follow, Like, Membership, RSVP, User
+from scripts.seed import DEMO_PASSWORD, seed_database
+
+
+class TestSeedScript:
+    def test_seed_populates_all_entities_and_is_idempotent(self, app, client):
+        # First run on an empty database
+        with app.app_context():
+            counts_first = seed_database()
+
+        for table in (
+            "users",
+            "clubs",
+            "memberships",
+            "membership_requests",
+            "follows",
+            "events",
+            "rsvps",
+            "posts",
+            "post_media",
+            "likes",
+            "comments",
+        ):
+            assert counts_first[table] > 0, f"Expected seeded rows in {table}"
+
+        # Second run must succeed with identical counts (repeatable / idempotent)
+        with app.app_context():
+            counts_second = seed_database()
+        assert counts_second == counts_first
+
+        # Verify domain invariants on seeded data
+        with app.app_context():
+            # Platform Admin exists, is verified, and has zero student social records
+            admin = User.query.filter_by(email="admin@itu.edu.tr").one()
+            assert admin.is_admin is True
+            assert admin.is_verified is True
+            assert Membership.query.filter_by(user_id=admin.id).count() == 0
+            assert Follow.query.filter_by(user_id=admin.id).count() == 0
+            assert RSVP.query.filter_by(user_id=admin.id).count() == 0
+            assert Like.query.filter_by(user_id=admin.id).count() == 0
+            assert Comment.query.filter_by(user_id=admin.id).count() == 0
+
+            # Approved, pending (with duplicate names for FR-27), and rejected clubs exist
+            approved_clubs = Club.query.filter_by(status="approved").all()
+            pending_clubs = Club.query.filter_by(status="pending").all()
+            rejected_clubs = Club.query.filter_by(status="rejected").all()
+            assert len(approved_clubs) >= 5
+            assert len(pending_clubs) >= 2
+            assert len(rejected_clubs) >= 1
+            assert all(c.rejection_reason for c in rejected_clubs)
+
+            pending_lower_names = [c.name.strip().lower() for c in pending_clubs]
+            assert len(pending_lower_names) != len(set(pending_lower_names))
+
+            # Every approved club has exactly one Captain
+            for club in approved_clubs:
+                captains = Membership.query.filter_by(club_id=club.id, role="captain").all()
+                assert len(captains) == 1, f"Club {club.name} must have exactly 1 captain"
+
+            # All 4 event types and both visibilities are represented
+            events = Event.query.all()
+            assert {e.event_type for e in events} == {"social", "lecture", "meeting", "workshop"}
+            assert {e.visibility for e in events} == {"public", "members"}
+
+            # Every RSVP to a member-only event belongs to a member of that club (FR-58)
+            for event in events:
+                if event.visibility == "members":
+                    member_ids = {
+                        m.user_id for m in Membership.query.filter_by(club_id=event.club_id).all()
+                    }
+                    rsvp_user_ids = {r.user_id for r in RSVP.query.filter_by(event_id=event.id).all()}
+                    assert rsvp_user_ids.issubset(member_ids)
+
+        # Pre-verified demo user can log in immediately; unverified demo account is blocked (R-03)
+        ok_login = client.post(
+            "/api/auth/login",
+            json={"email": "elif.demir@itu.edu.tr", "password": DEMO_PASSWORD},
+        )
+        assert ok_login.status_code == 200
+
+        blocked_login = client.post(
+            "/api/auth/login",
+            json={"email": "unverified@itu.edu.tr", "password": DEMO_PASSWORD},
+        )
+        assert blocked_login.status_code == 403

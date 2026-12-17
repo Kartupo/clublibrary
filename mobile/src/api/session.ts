@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { clearPreferences } from '../preferences';
+
 const TOKEN_KEY = 'access_token';
 const USER_KEY = 'user';
 
@@ -29,5 +31,18 @@ export async function clearSession() {
     await SecureStore.deleteItemAsync(USER_KEY);
   } catch {
     // ignore
+  }
+  // Choices like the Discover filters belong to the person, not the phone
+  await clearPreferences();
+}
+
+export async function updateSavedUser(user: unknown) {
+  try {
+    const token = await SecureStore.getItemAsync(TOKEN_KEY);
+    if (token) {
+      await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    }
+  } catch {
+    // Storage unavailable (e.g. web)
   }
 }

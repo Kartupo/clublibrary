@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -8,15 +8,19 @@ type TextFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   id: string;
   label: string;
   error?: string;
+  labelAside?: ReactNode; // optional link on the right of the label, e.g. "Forgot password?"
 };
 
-export function TextField({ id, label, error, className, ...props }: TextFieldProps) {
+export function TextField({ id, label, error, labelAside, className, ...props }: TextFieldProps) {
   const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-foreground">
-        {label}
-      </label>
+      <div className="flex items-baseline justify-between gap-3">
+        <label htmlFor={id} className="text-sm font-medium text-foreground">
+          {label}
+        </label>
+        {labelAside}
+      </div>
       <input
         id={id}
         aria-invalid={error ? true : undefined}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { CheckEmail } from "./check-email";
+import { AuthShell } from "@/components/auth-shell";
 
 export const metadata: Metadata = { title: "Check your e-mail · Clublibrary" };
 
@@ -13,12 +14,12 @@ type SearchParams = PageProps<"/verify-email">["searchParams"];
 // <Suspense>, as Next.js 16 requires for search params.
 export default function VerifyEmailPage(props: PageProps<"/verify-email">) {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-6 py-12">
-      <h1 className="mb-3 text-[26px] font-bold text-foreground">Check your e-mail</h1>
+    <AuthShell>
+      <h1 className="mb-3 font-display text-[26px] tracking-[-0.02em] text-foreground">Check your e-mail</h1>
       <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}>
         <CheckEmailFromUrl searchParams={props.searchParams} />
       </Suspense>
-    </main>
+    </AuthShell>
   );
 }
 
