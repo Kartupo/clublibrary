@@ -10,8 +10,8 @@
 |**Group name / number**|Al-ı Memnu|
 |**Group members**|Melih Kart — 150200701, Beyza Arısan — 150230069, Eslem Azra Yılmaz — 150220110, Yusuf Erdem Cıdık — 040230205|
 |**Instructor**|Ayşe Tosun Kühn, Tolga Ovatman|
-|**Submission date**|2026-12-18|
-|**Document version**|0.4|
+|**Submission date**|2026-12-20|
+|**Document version**|1.0|
 
 ---
 
@@ -23,6 +23,7 @@
 |0.2|2026-12-17|Yusuf Erdem Cıdık|Sections 3.1 (CMP-05, CMP-07), 3.2 (UC-05–07, UC-12, UC-17, UC-19)|Added|Added class diagrams for `CMP-05` and `CMP-07` and sequence diagrams for club requests, admin review/captain change, follows, likes/comments, and Discover.|
 |0.3|2026-12-18|Melih Kart|All|Added, Updated|Added CMP-02 and the sequence diagrams of UC-16, UC-18, and UC-24; aligned all sections with the template and the requirements v1.1.|
 |0.4|2026-12-19|Eslem Azra Yılmaz|Sections 3.1 (CMP-01), 3.2 (UC-04, UC-09–UC-11, UC-21–UC-23)|Added|Added the class diagram of the web application (`CMP-01`) and the sequence diagrams of profiles, the club page, joining and leaving, editing the club page, membership requests, and removing members.|
+|1.0|2026-12-19|Beyza Arısan|Cover Page, Change Log|Updated|Finalized document version 1.0 for `design-spec-v1.0` release.|
 
 ---
 
