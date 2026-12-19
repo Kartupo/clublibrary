@@ -11,7 +11,7 @@
 |**Group members**|Melih Kart — 150200701, Beyza Arısan — 150230069, Eslem Azra Yılmaz — 150220110, Yusuf Erdem Cıdık — 040230205|
 |**Instructor**|Ayşe Tosun Kühn, Tolga Ovatman|
 |**Submission date**|2026-12-18|
-|**Document version**|0.3 (Draft — CMP-01 and UC-04, UC-09–UC-11, UC-21–UC-23 are pending)|
+|**Document version**|0.4|
 
 ---
 
@@ -22,6 +22,7 @@
 |0.1|2026-12-16|Beyza Arısan|Cover Page, Sections 1, 2, 3.1 (CMP-03/04/06/08), 3.2 (Matrix, UC-01–03, UC-08, UC-13–15), 3.3|Added|Initial design draft: system architecture, component decomposition (`CMP-01`–`CMP-08`), core backend class/sequence diagrams, updated Level 0–2 DFDs, and teammate templates.|
 |0.2|2026-12-17|Yusuf Erdem Cıdık|Sections 3.1 (CMP-05, CMP-07), 3.2 (UC-05–07, UC-12, UC-17, UC-19)|Added|Added class diagrams for `CMP-05` and `CMP-07` and sequence diagrams for club requests, admin review/captain change, follows, likes/comments, and Discover.|
 |0.3|2026-12-18|Melih Kart|All|Added, Updated|Added CMP-02 and the sequence diagrams of UC-16, UC-18, and UC-24; aligned all sections with the template and the requirements v1.1.|
+|0.4|2026-12-19|Eslem Azra Yılmaz|Sections 3.1 (CMP-01), 3.2 (UC-04, UC-09–UC-11, UC-21–UC-23)|Added|Added the class diagram of the web application (`CMP-01`) and the sequence diagrams of profiles, the club page, joining and leaving, editing the club page, membership requests, and removing members.|
 
 ---
 
@@ -146,8 +147,48 @@ flowchart TB
 ### 3.1 Class Diagrams
 
 #### 3.1.1 CMP-01 — Web Application
-<!-- TODO [Eslem] (budget: ~150 words, diagram code included): Add a Mermaid classDiagram and a short **Notes:** paragraph for the frontend/lib clients, the session store and the core UI (AppShell, pages), as in 3.1.2. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+classDiagram
+    class Page {
+        +params: PageProps
+        +render() JSX
+    }
+    class AppShell {
+        +session: Session
+        +logout() Promise
+    }
+    class SessionStore {
+        +saveSession(session) void
+        +loadSession() Session
+        +endSession() void
+    }
+    class useRemoteData {
+        +data: T
+        +reload() void
+    }
+    class ClubsApi {
+        +getClub(token, id) Promise
+        +updateClub(token, id, changes) Promise
+        +requestToJoin(token, id) Promise
+        +leaveClub(token, id) Promise
+    }
+    class Uploads {
+        +uploadFile(token, purpose, file) Promise
+    }
+    class ApiClient {
+        +request(path, options) Promise
+    }
+    AppShell --> Page : wraps
+    AppShell --> SessionStore : reads, clears
+    Page --> useRemoteData : loads
+    useRemoteData ..> SessionStore : 401 ends session
+    Page ..> ClubsApi : calls
+    ClubsApi --> Uploads : sends logo
+    ClubsApi --> ApiClient
+    Uploads --> ApiClient : asks signature
+```
+
+**Notes:** `Page` stands for the 28 `page.tsx` files of the Next.js App Router in `frontend/app/`. Those in the `(app)` group open inside `AppShell`, which sends a logged-out user to `/login?next=` (FR-35). The `auth`, `profile`, `events`, `posts`, `discover`, and `club-requests` modules are built like `ClubsApi`. `SessionStore` keeps the token in the browser's `localStorage`; a `401` ends the session (FR-13, FR-15).
 
 #### 3.1.2 CMP-02 — Mobile Application
 ```mermaid
@@ -656,11 +697,36 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-20–FR-22, FR-80|
 |**Actor(s)**|UT-02, UT-08|
 |**Participating components**|CMP-01/02, 03, 04, 08|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Logged-in, verified user (FR-35); editing only the own profile.|
+|**Post-condition(s)**|Viewer sees the clubs `club_visibility` allows; saved values shown, old photo deleted.|
 
-<!-- TODO [Eslem] (budget: ~155 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover GET /api/users/<id> (clubs filtered by club_visibility, FR-80) and PATCH /api/users/me with the signed photo upload and old photo cleanup. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant UI as Client
+    participant UP as UserProfileController
+    participant PS as ProfileService
+    participant UC as UploadController
+    participant MS as Cloudinary
+    participant DB as TiDB
+
+    S->>UI: Open a user's profile
+    UI->>UP: GET /api/users/{id}
+    UP->>PS: visible_clubs_for(target, viewer)
+    UP-->>UI: 200 {user, clubs | null, clubs_hidden}
+    S->>UI: Edit own profile (+ new photo)
+    UI->>UC: POST /api/uploads/sign {profile_photo}
+    UI->>MS: Upload photo (<=10MB)
+    MS-->>UI: photo_url, photo_public_id
+    UI->>UP: PATCH /api/users/me
+    UP->>DB: UPDATE User, COMMIT
+    UP->>MS: Delete old photo
+    UP-->>UI: 200 {user}
+```
+
+**Main success flow:** `get_user_profile` returns public fields; `ProfileService` filters clubs by the owner's `club_visibility` (FR-80). `update_own_profile` saves changed fields and the signed upload's URL, then deletes the old photo after commit (FR-21).
+
+**Alternative / exception flows:** Unknown or unverified users return `404`. Empty name or invalid year returns `400`. `hidden` returns `clubs: null`; owners and administrators always see roles.
 
 #### 3.2.6 UC-05 — Request a New Club or Project Team
 
@@ -830,11 +896,30 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-41, FR-55, FR-80|
 |**Actor(s)**|UT-02, UT-06|
 |**Participating components**|CMP-01/02, 03, 05|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Logged-in user (FR-35); the club is approved.|
+|**Post-condition(s)**|None (read only); the page shows what the viewer's role allows.|
 
-<!-- TODO [Eslem] (budget: ~130 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover GET /api/clubs/<id>: event teasers for non-members (FR-55) and the member list, where hidden members are only counted (FR-80). Editing is UC-21. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor U as Student / Admin
+    participant UI as Client
+    participant CC as ClubController
+    participant DB as TiDB
+
+    U->>UI: Open a club page
+    UI->>CC: GET /api/clubs/{id}
+    CC->>DB: Club, viewer's role, members, events
+    alt Approved club
+        CC->>CC: Filter members (FR-80), teasers (FR-55)
+        CC-->>UI: 200 {club, members, hidden_member_count, events}
+    else Pending / rejected / unknown
+        CC-->>UI: 404 Club not found
+    end
+```
+
+**Main success flow:** `get_club_profile` returns the profile, `my_role`, and the events. Captain, Managers, and administrators see every member with roles; others get each member's `club_visibility` (FR-80).
+
+**Alternative / exception flows:** `hidden` members are only counted; the Captain is always listed. Non-members see member-only events as teasers: title, type, start (FR-55).
 
 #### 3.2.11 UC-10 — Request to Join a Club
 
@@ -846,11 +931,29 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-43, FR-44, FR-48|
 |**Actor(s)**|UT-02|
 |**Participating components**|CMP-01/02, 03, 05|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Logged-in Student, not a member, no pending request.|
+|**Post-condition(s)**|One `pending` `MembershipRequest` exists.|
 
-<!-- TODO [Eslem] (budget: ~115 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover POST /api/clubs/<id>/membership-requests (409 for members and duplicate pending requests). Approve/reject is UC-22. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor S as Student
+    participant UI as Client
+    participant CC as ClubController
+    participant DB as TiDB
+
+    S->>UI: Request to join
+    UI->>CC: POST /api/clubs/{id}/membership-requests
+    alt Not a member, nothing pending
+        CC->>DB: INSERT MembershipRequest(pending)
+        CC-->>UI: 201 {membership_request}
+    else Member or pending exists
+        CC-->>UI: 409 Conflict
+    end
+```
+
+**Main success flow:** `create_membership_request` (`@student_only`) stores a `pending` request; it appears as Pending to the student (FR-43, FR-48).
+
+**Alternative / exception flows:** Members and duplicate requests get `409`; `pending_flag` blocks parallel duplicates (FR-44). Administrators get `403`.
 
 #### 3.2.12 UC-11 — Leave a Club
 
@@ -862,11 +965,29 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-46|
 |**Actor(s)**|UT-03, UT-04|
 |**Participating components**|CMP-01/02, 03, 05, 06|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Caller is a Member or Manager of the club.|
+|**Post-condition(s)**|Membership deleted; RSVPs to upcoming member-only events removed.|
 
-<!-- TODO [Eslem] (budget: ~110 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover POST /api/clubs/<id>/leave (400 Captain guard) and member-only RSVP pruning. Removing a member is UC-23. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor M as Member / Manager
+    participant UI as Client
+    participant CC as ClubController
+    participant DB as TiDB
+
+    M->>UI: Leave club (confirm)
+    UI->>CC: POST /api/clubs/{id}/leave
+    alt Member or Manager
+        CC->>DB: DELETE Membership, upcoming member-only RSVPs
+        CC-->>UI: 200 You have left the club
+    else Captain
+        CC-->>UI: 400 Hand over first
+    end
+```
+
+**Main success flow:** `leave_club` deletes the membership and the user's RSVPs to the club's upcoming member-only events in one commit (FR-46).
+
+**Alternative / exception flows:** The Captain gets `400` until UC-08's handover. Non-members get `403`. Public and past RSVPs stay.
 
 #### 3.2.13 UC-12 — Follow or Unfollow a Club
 
@@ -1205,11 +1326,32 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-42|
 |**Actor(s)**|UT-04, UT-05, UT-08|
 |**Participating components**|CMP-01/02, 03, 05, 08|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Caller is the club's Captain or a Manager.|
+|**Post-condition(s)**|New description, contact, or logo shown; old logo deleted.|
 
-<!-- TODO [Eslem] (budget: ~135 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover PATCH /api/clubs/<id> (Captain/Manager only) with the signed logo upload and old logo cleanup. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor M as Manager/Captain
+    participant UI as Client
+    participant UC as UploadController
+    participant MS as Cloudinary
+    participant CC as ClubController
+    participant DB as TiDB
+
+    M->>UI: Edit club (+ new logo)
+    UI->>UC: POST /api/uploads/sign {club_logo}
+    UC-->>UI: 200 {upload_url, signature, ...}
+    UI->>MS: Upload logo (<=10MB)
+    MS-->>UI: logo_url, logo_public_id
+    UI->>CC: PATCH /api/clubs/{id}
+    CC->>DB: UPDATE Club, COMMIT
+    CC->>MS: Delete old logo
+    CC-->>UI: 200 {club}
+```
+
+**Main success flow:** `update_club_profile` (`@club_role_required("captain", "manager")`) saves the changes and the logo's URL and ID, deletes the old logo after commit, and the page shows them at once (FR-42).
+
+**Alternative / exception flows:** Others get `403`. Over 5,000-character descriptions, 255-character contacts, or bad logo URLs return `400`. `remove_logo` clears it.
 
 #### 3.2.22 UC-22 — Decide on a Membership Request
 
@@ -1221,11 +1363,33 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-45|
 |**Actor(s)**|UT-04, UT-05|
 |**Participating components**|CMP-01/02, 03, 05|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Caller is the Captain or a Manager; the request is `pending`.|
+|**Post-condition(s)**|Request approved with a new Member, or rejected.|
 
-<!-- TODO [Eslem] (budget: ~120 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover GET /api/clubs/<id>/membership-requests and POST .../<req_id>/approve (adds the Membership in the same transaction) or .../reject. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor M as Manager/Captain
+    participant UI as Client
+    participant CC as ClubController
+    participant DB as TiDB
+
+    M->>UI: Open join requests
+    UI->>CC: GET /api/clubs/{id}/membership-requests
+    CC-->>UI: 200 {requests[pending]}
+    alt Approve
+        UI->>CC: POST .../{req_id}/approve
+        CC->>DB: TX: request=approved + INSERT Membership(member)
+        CC-->>UI: 200 {membership}
+    else Reject
+        UI->>CC: POST .../{req_id}/reject
+        CC->>DB: request=rejected
+        CC-->>UI: 200 {membership_request}
+    end
+```
+
+**Main success flow:** `approve_membership_request` marks the request and adds the `Membership` in one transaction; the requester becomes a Member (FR-45).
+
+**Alternative / exception flows:** Decided requests return `400`, existing members `409`, unknown requests `404`, others `403`.
 
 #### 3.2.23 UC-23 — Remove a Member
 
@@ -1237,11 +1401,30 @@ sequenceDiagram
 |**Related functional requirement(s)**|FR-47|
 |**Actor(s)**|UT-04, UT-05|
 |**Participating components**|CMP-01/02, 03, 05, 06|
-|**Pre-condition(s)**|*[Eslem]*|
-|**Post-condition(s)**|*[Eslem]*|
+|**Pre-condition(s)**|Caller is the Captain or a Manager; the target is a member.|
+|**Post-condition(s)**|Membership deleted; RSVPs to upcoming member-only events removed.|
 
-<!-- TODO [Eslem] (budget: ~130 words, diagram code included): Fill the two condition rows, then add a compact sequenceDiagram, a **Main success flow:** paragraph and an **Alternative / exception flows:** paragraph, as in the other use cases. Cover DELETE /api/clubs/<id>/members/<uid> (Captain never removed, Managers remove only Members) and member-only RSVP pruning. -->
-*[Assigned to Eslem Azra Yılmaz.]*
+```mermaid
+sequenceDiagram
+    actor M as Manager/Captain
+    participant UI as Client
+    participant CC as ClubController
+    participant DB as TiDB
+
+    M->>UI: Remove a member (confirm)
+    UI->>CC: DELETE /api/clubs/{id}/members/{uid}
+    CC->>DB: Target's membership and role
+    alt Allowed
+        CC->>DB: DELETE Membership, upcoming member-only RSVPs
+        CC-->>UI: 200 Member removed
+    else Target is Captain / Manager removes Manager
+        CC-->>UI: 403 Not allowed
+    end
+```
+
+**Main success flow:** `remove_member` deletes the membership and the user's RSVPs to the club's upcoming member-only events in one commit (FR-47).
+
+**Alternative / exception flows:** Nobody removes the Captain; only the Captain removes a Manager (`403`). Non-members return `404`, other callers `403`.
 
 #### 3.2.24 UC-24 — Moderate Comments
 
