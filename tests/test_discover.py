@@ -214,10 +214,10 @@ class TestDiscoverPopularPosts:
         assert client.get("/api/discover/posts").status_code == 401
 
         # FR-75 & FR-67: Ranked by likes descending with club, media, like_count, comment_count
-        res = client.get("/api/discover/posts", headers=stu_h)
+        res = client.get("/api/discover/posts?per_page=100", headers=stu_h)
         assert res.status_code == 200
         posts = res.get_json()["posts"]
-        assert len(posts) == 20
+        assert len(posts) == 58
         like_counts = [p["like_count"] for p in posts]
         assert like_counts == sorted(like_counts, reverse=True)
         assert like_counts[0] == 9
@@ -231,13 +231,13 @@ class TestDiscoverPopularPosts:
         assert top_post["liked"] is True  # elif liked post_robotics_rover
 
         # Admin sees same popular posts with liked=False
-        adm_posts = client.get("/api/discover/posts", headers=adm_h).get_json()["posts"]
-        assert len(adm_posts) == 20
+        adm_posts = client.get("/api/discover/posts?per_page=100", headers=adm_h).get_json()["posts"]
+        assert len(adm_posts) == 58
         assert all(p["liked"] is False for p in adm_posts)
 
         # Category filter on popular posts
         tech_posts = client.get("/api/discover/posts?category=technology", headers=stu_h).get_json()["posts"]
-        assert len(tech_posts) == 4
+        assert len(tech_posts) == 9
         assert all(p["club"]["category"] == "technology" for p in tech_posts)
 
         # Invalid category -> 400

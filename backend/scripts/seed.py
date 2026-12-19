@@ -1325,7 +1325,7 @@ def seed_database() -> dict[str, int]:
             db.session.add(RSVP(user_id=user.id, event_id=event.id, response=response))
     db.session.flush()
 
-    # 8. Posts & PostMedia (20 posts across all 13 approved clubs; staggered UTC timestamps)
+    # 8. Posts & PostMedia (58 posts across all 13 approved clubs, incl. 20 carousels; UTC)
     post_specs = [
         {
             "key": "post_ai_rag",
@@ -1339,7 +1339,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998864/clublibrary/seed/posts/post_ai_rag.jpg",
                     "public_id": "clublibrary/seed/posts/post_ai_rag",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637789/clublibrary/seed/posts/post_ai_rag_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_rag_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1375,7 +1381,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1796998877/clublibrary/seed/posts/post_solar_telemetry.jpg",
                     "public_id": "clublibrary/seed/posts/post_solar_telemetry",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637799/clublibrary/seed/posts/post_solar_telemetry_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_telemetry_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1420,7 +1432,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008726/clublibrary/seed/posts/post_jazz_concert.jpg",
                     "public_id": "clublibrary/seed/posts/post_jazz_concert",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637793/clublibrary/seed/posts/post_jazz_concert_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_concert_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1435,7 +1453,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008721/clublibrary/seed/posts/post_career_summit.jpg",
                     "public_id": "clublibrary/seed/posts/post_career_summit",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617842/clublibrary/seed/posts/post_career_summit_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_summit_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1555,7 +1579,19 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008724/clublibrary/seed/posts/post_isik_walk.jpg",
                     "public_id": "clublibrary/seed/posts/post_isik_walk",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617848/clublibrary/seed/posts/post_isik_walk_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_walk_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617850/clublibrary/seed/posts/post_isik_walk_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_walk_3",
+                    "position": 2,
+                },
             ],
         },
         {
@@ -1570,7 +1606,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797008728/clublibrary/seed/posts/post_sailing_regatta.jpg",
                     "public_id": "clublibrary/seed/posts/post_sailing_regatta",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637796/clublibrary/seed/posts/post_sailing_regatta_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_regatta_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1615,7 +1657,13 @@ def seed_database() -> dict[str, int]:
                     "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797044043/clublibrary/seed/posts/post_robotics_ros2.jpg",
                     "public_id": "clublibrary/seed/posts/post_robotics_ros2",
                     "position": 0,
-                }
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637795/clublibrary/seed/posts/post_robotics_ros2_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_ros2_2",
+                    "position": 1,
+                },
             ],
         },
         {
@@ -1633,14 +1681,628 @@ def seed_database() -> dict[str, int]:
                 }
             ],
         },
+        {
+            "key": "post_uav_px4",
+            "club": "uav",
+            "author": "kaan.dogan@itu.edu.tr",
+            "body": "PX4 Autopilot & Ground Station Workshop at Lab 204! Bring your laptop for SITL flight simulation and MAVLink mission planning.",
+            "created_at": now - timedelta(hours=6),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797486690/clublibrary/seed/posts/post_uav_px4.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_px4",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ent_networking",
+            "club": "entrepreneurship",
+            "author": "selin.ozturk@itu.edu.tr",
+            "body": "Great energy at İTÜ Çekirdek Founders Meetup! Thanks to our alumni mentors and every student founder who shared their early prototypes.",
+            "created_at": now - timedelta(hours=10),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797486727/clublibrary/seed/posts/post_ent_networking.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_networking",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_cevre_campus",
+            "club": "cevre",
+            "author": "zeynep.kaya@itu.edu.tr",
+            "body": "Ayazağa'da bisiklet ve geri dönüşüm günümüzden harika kareler! Bez çantanı ve bisikletini al, bir sonraki kampüs turumuza katıl.",
+            "created_at": now - timedelta(hours=4),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576990/clublibrary/seed/posts/post_cevre_campus.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_campus",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_jazz_rehearsal",
+            "club": "jazz",
+            "author": "defne.karaca@itu.edu.tr",
+            "body": "Maçka provalarımız tüm hızıyla devam ediyor! Yeni dönem orkestra seçmeleri için enstrümanını kap gel.",
+            "created_at": now - timedelta(hours=7),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576993/clublibrary/seed/posts/post_jazz_rehearsal.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_rehearsal",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637794/clublibrary/seed/posts/post_jazz_rehearsal_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_rehearsal_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_career_cv",
+            "club": "career",
+            "author": "melis.aydin@itu.edu.tr",
+            "body": "MED A-202'de mezun mentorlarımızla birebir CV inceleme ve teknik mülakat simülasyonu yaptık. Katılan herkese teşekkürler!",
+            "created_at": now - timedelta(hours=9),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576989/clublibrary/seed/posts/post_career_cv.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_cv",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637790/clublibrary/seed/posts/post_career_cv_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_cv_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_social_blood",
+            "club": "social_impact",
+            "author": "ece.polat@itu.edu.tr",
+            "body": "Ayazağa Meydan'daki kan bağışı ve dayanışma standımız 17.00'ye kadar açık! Sıcak çayımız hazır, bekliyoruz.",
+            "created_at": now - timedelta(hours=12),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576995/clublibrary/seed/posts/post_social_blood.jpg",
+                    "public_id": "clublibrary/seed/posts/post_social_blood",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_boardgames_chess",
+            "club": "boardgames",
+            "author": "arda.kilic@itu.edu.tr",
+            "body": "Bahar 5+0 Blitz Satranç Turnuvamızda kıyasıya hamleler vardı! Haftaya yeni masa oyunlarıyla Öğrenci Merkezi'ndeyiz.",
+            "created_at": now - timedelta(hours=14),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576988/clublibrary/seed/posts/post_boardgames_chess.jpg",
+                    "public_id": "clublibrary/seed/posts/post_boardgames_chess",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617841/clublibrary/seed/posts/post_boardgames_chess_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_boardgames_chess_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_ai_hackathon",
+            "club": "ai",
+            "author": "elif.demir@itu.edu.tr",
+            "body": "24 Saat AI Hackathon başvuruları açıldı! Takımını kur, BBF ve Teknokent'te üretken yapay zeka projeni geliştir.",
+            "created_at": now - timedelta(hours=18),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576987/clublibrary/seed/posts/post_ai_hackathon.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_hackathon",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617838/clublibrary/seed/posts/post_ai_hackathon_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_hackathon_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617839/clublibrary/seed/posts/post_ai_hackathon_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_hackathon_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_isik_darkroom",
+            "club": "isik",
+            "author": "can.celik@itu.edu.tr",
+            "body": "SDKM karanlık odasında 35mm negatiflerimizi banyo edip ışık masasında inceledik. Yeni başlayanlar için sıradaki atölye haftaya!",
+            "created_at": now - timedelta(days=1, hours=4),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576991/clublibrary/seed/posts/post_isik_darkroom.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_darkroom",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637792/clublibrary/seed/posts/post_isik_darkroom_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_darkroom_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_solar_workshop",
+            "club": "solar_car",
+            "author": "baris.tunc@itu.edu.tr",
+            "body": "Atölye günlüğü: güneş paneli bağlantıları ve BMS telemetri testleri başarıyla tamamlandı! Yarış öncesi son kalibrasyonlardayız.",
+            "created_at": now - timedelta(days=1, hours=10),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576996/clublibrary/seed/posts/post_solar_workshop.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_workshop",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617853/clublibrary/seed/posts/post_solar_workshop_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_workshop_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654085/clublibrary/seed/posts/post_solar_workshop_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_workshop_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_sailing_crew",
+            "club": "sailing",
+            "author": "mert.arslan@itu.edu.tr",
+            "body": "Boğaz'da rüzgarı yakaladık! Yeni katılan ekip arkadaşlarımızla hafta sonu antrenmanından keyifli bir kare.",
+            "created_at": now - timedelta(days=2, hours=3),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576994/clublibrary/seed/posts/post_sailing_crew.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_crew",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617852/clublibrary/seed/posts/post_sailing_crew_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_crew_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654083/clublibrary/seed/posts/post_sailing_crew_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_crew_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_uav_field",
+            "club": "uav",
+            "author": "kaan.dogan@itu.edu.tr",
+            "body": "Field flight day at Ayazağa! Pre-flight telemetry, control surface checks, and autonomous waypoint mission verified on grass.",
+            "created_at": now - timedelta(days=2, hours=9),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576999/clublibrary/seed/posts/post_uav_field.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_field",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637802/clublibrary/seed/posts/post_uav_field_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_field_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637804/clublibrary/seed/posts/post_uav_field_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_field_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_theatre_backstage",
+            "club": "theatre",
+            "author": "sude.koc@itu.edu.tr",
+            "body": "Taşkışla sahne provalarından kamera arkası! Replik okumaları ve doğaçlama ısınmalarıyla prömiyere hazırlanıyoruz.",
+            "created_at": now - timedelta(days=3, hours=5),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797576997/clublibrary/seed/posts/post_theatre_backstage.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_backstage",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617855/clublibrary/seed/posts/post_theatre_backstage_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_backstage_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654086/clublibrary/seed/posts/post_theatre_backstage_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_backstage_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_robotics_pcb",
+            "club": "robotics",
+            "author": "kerem.yilmaz@itu.edu.tr",
+            "body": "Custom motor driver PCB Rev 3.2 passed bench load & CAN-bus telemetry tests in EEB Lab! Ready to mount onto the rover.",
+            "created_at": now - timedelta(hours=2),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797582135/clublibrary/seed/posts/post_robotics_pcb.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_pcb",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_cevre_compost",
+            "club": "cevre",
+            "author": "betul.akpinar@itu.edu.tr",
+            "body": "Kampüs kafelerinden topladığımız kahve telveleri kompost kutularımızda yeni fidelere can veriyor! Katılmak isteyenleri bekliyoruz.",
+            "created_at": now - timedelta(hours=15),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797582134/clublibrary/seed/posts/post_cevre_compost.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_compost",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_jazz_vinyl",
+            "club": "jazz",
+            "author": "defne.karaca@itu.edu.tr",
+            "body": "Cuma 19.00'da Maçka Stüdyo'da plak ve caz dinletisi var! Klasik 60'lar baskıları eşliğinde keyifli bir akşam için bekliyoruz.",
+            "created_at": now - timedelta(hours=1, minutes=30),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595308/clublibrary/seed/posts/post_jazz_vinyl.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_vinyl",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_career_panel",
+            "club": "career",
+            "author": "melis.aydin@itu.edu.tr",
+            "body": "Mezun Mühendisler Paneli: Yapay Zeka Çağında Kariyer! Farklı sektörlerden İTÜ mezunları deneyimlerini SDKM'de paylaşıyor.",
+            "created_at": now - timedelta(hours=5, minutes=30),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595305/clublibrary/seed/posts/post_career_panel.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_panel",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_social_trees",
+            "club": "social_impact",
+            "author": "ece.polat@itu.edu.tr",
+            "body": "Hafta sonu Belgrad Ormanı'nda 500 fidan dikiyoruz! Servisler Ayazağa kampüs kapısından sabah 09.00'da hareket edecek.",
+            "created_at": now - timedelta(hours=13),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595312/clublibrary/seed/posts/post_social_trees.jpg",
+                    "public_id": "clublibrary/seed/posts/post_social_trees",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637798/clublibrary/seed/posts/post_social_trees_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_social_trees_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_boardgames_rpg",
+            "club": "boardgames",
+            "author": "arda.kilic@itu.edu.tr",
+            "body": "Çarşamba akşamı yeni oyunculara açık FRP One-Shot gecesi başlıyor! Zarlar ve hazır karakter kağıtları bizden.",
+            "created_at": now - timedelta(hours=17),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595304/clublibrary/seed/posts/post_boardgames_rpg.jpg",
+                    "public_id": "clublibrary/seed/posts/post_boardgames_rpg",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ai_reading",
+            "club": "ai",
+            "author": "elif.demir@itu.edu.tr",
+            "body": "Bu haftaki Makale Okuma Grubu'nda multimodal ajan mimarilerini tartışıyoruz. BBF 2101'de herkese açık!",
+            "created_at": now - timedelta(hours=20),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595302/clublibrary/seed/posts/post_ai_reading.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ai_reading",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_robotics_ramp",
+            "club": "robotics",
+            "author": "mert.arslan@itu.edu.tr",
+            "body": "Rocker-bogie süspansiyonumuz Ayazağa'daki 30 derece eğim ve engel parkurunu sorunsuz geçti!",
+            "created_at": now - timedelta(days=1, hours=5),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595309/clublibrary/seed/posts/post_robotics_ramp.jpg",
+                    "public_id": "clublibrary/seed/posts/post_robotics_ramp",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_solar_aero",
+            "club": "solar_car",
+            "author": "baris.tunc@itu.edu.tr",
+            "body": "ARIBA XI gövdesinin son CFD akış analizinde sürtünme katsayısını %8 daha düşürdük! Detaylar hafta içi atölye sunumunda.",
+            "created_at": now - timedelta(days=1, hours=12),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595313/clublibrary/seed/posts/post_solar_aero.jpg",
+                    "public_id": "clublibrary/seed/posts/post_solar_aero",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_uav_avionics",
+            "club": "uav",
+            "author": "kaan.dogan@itu.edu.tr",
+            "body": "New carbon-fiber avionics bay wiring and dual-redundant flight controller integration completed on the bench!",
+            "created_at": now - timedelta(days=2, hours=1),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595317/clublibrary/seed/posts/post_uav_avionics.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_avionics",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_isik_studio",
+            "club": "isik",
+            "author": "can.celik@itu.edu.tr",
+            "body": "SDKM stüdyosunda tek ışıkla portre ve gölge teknikleri atölyesi! Kamera getirmenize gerek yok, ekipman kulüpten.",
+            "created_at": now - timedelta(days=2, hours=11),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595307/clublibrary/seed/posts/post_isik_studio.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_studio",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_sailing_knots",
+            "club": "sailing",
+            "author": "emre.yildiz@itu.edu.tr",
+            "body": "İzbarço, camadan ve kazık bağı! Kalamış temel denizcilik eğitim akşamı için kayıtlar açıldı.",
+            "created_at": now - timedelta(days=3, hours=8),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595310/clublibrary/seed/posts/post_sailing_knots.jpg",
+                    "public_id": "clublibrary/seed/posts/post_sailing_knots",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_theatre_set",
+            "club": "theatre",
+            "author": "sude.koc@itu.edu.tr",
+            "body": "Taşkışla'da sahne dekoru boyama ve kostüm eskiz atölyemizden kareler! Sahne arkası ekibimize yeni arkadaşlar arıyoruz.",
+            "created_at": now - timedelta(days=4, hours=4),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595315/clublibrary/seed/posts/post_theatre_set.jpg",
+                    "public_id": "clublibrary/seed/posts/post_theatre_set",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ent_demoday",
+            "club": "entrepreneurship",
+            "author": "selin.ozturk@itu.edu.tr",
+            "body": "Spring Demo Day is here! 10 student-led startups will pitch live at İTÜ Çekirdek in front of alumni investors and mentors.",
+            "created_at": now - timedelta(days=4, hours=16),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797595306/clublibrary/seed/posts/post_ent_demoday.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_demoday",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797637791/clublibrary/seed/posts/post_ent_demoday_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_demoday_2",
+                    "position": 1,
+                },
+            ],
+        },
+        {
+            "key": "post_cevre_swap",
+            "club": "cevre",
+            "author": "zeynep.kaya@itu.edu.tr",
+            "body": "Kampüs Takas Şenliği Gölet Amfi'de! Temiz kitap ve kıyafetlerini getir, kuponunu al, yeni parçanı seç — detaylar kaydırarak incele!",
+            "created_at": now - timedelta(hours=1),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617844/clublibrary/seed/posts/post_cevre_swap_1.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_swap_1",
+                    "position": 0,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617845/clublibrary/seed/posts/post_cevre_swap_2.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_swap_2",
+                    "position": 1,
+                },
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797617847/clublibrary/seed/posts/post_cevre_swap_3.jpg",
+                    "public_id": "clublibrary/seed/posts/post_cevre_swap_3",
+                    "position": 2,
+                },
+            ],
+        },
+        {
+            "key": "post_uav_windtunnel",
+            "club": "uav",
+            "author": "kaan.dogan@itu.edu.tr",
+            "body": "Yeni kompozit kanat profilimizi rüzgar tünelinde duman akışıyla test ettik! Taşıma/sürtünme oranı hedeflerimizin üzerinde.",
+            "created_at": now - timedelta(minutes=45),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654087/clublibrary/seed/posts/post_uav_windtunnel.jpg",
+                    "public_id": "clublibrary/seed/posts/post_uav_windtunnel",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_jazz_acoustic",
+            "club": "jazz",
+            "author": "defne.karaca@itu.edu.tr",
+            "body": "Taşkışla Avlu'da öğle arası oda müziği dinletimizden! Çello ve keman ikilimize eşlik eden herkese teşekkürler.",
+            "created_at": now - timedelta(hours=3, minutes=30),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654082/clublibrary/seed/posts/post_jazz_acoustic.jpg",
+                    "public_id": "clublibrary/seed/posts/post_jazz_acoustic",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_career_factory",
+            "club": "career",
+            "author": "melis.aydin@itu.edu.tr",
+            "body": "Otomasyon ve Ar-Ge Merkezi teknik gezimizi tamamladık! Endüstriyel robot hatlarını yerinde inceleme fırsatı bulduk.",
+            "created_at": now - timedelta(hours=6, minutes=30),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654078/clublibrary/seed/posts/post_career_factory.jpg",
+                    "public_id": "clublibrary/seed/posts/post_career_factory",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_social_cinema",
+            "club": "social_impact",
+            "author": "ece.polat@itu.edu.tr",
+            "body": "Gölet Amfi'de Açık Hava Film Gecesi! Tüm bilet gelirleri köy okulu kütüphaneleri projemize aktarılacak.",
+            "created_at": now - timedelta(hours=11, minutes=30),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654084/clublibrary/seed/posts/post_social_cinema.jpg",
+                    "public_id": "clublibrary/seed/posts/post_social_cinema",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_isik_night",
+            "club": "isik",
+            "author": "can.celik@itu.edu.tr",
+            "body": "Ortaköy gece uzun pozlama gezisi bu akşam 20.00'de! Tripodunu al gel, Boğaz ışıklarını yakalayalım.",
+            "created_at": now - timedelta(days=1, hours=8),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654080/clublibrary/seed/posts/post_isik_night.jpg",
+                    "public_id": "clublibrary/seed/posts/post_isik_night",
+                    "position": 0,
+                }
+            ],
+        },
+        {
+            "key": "post_ent_coffee",
+            "club": "entrepreneurship",
+            "author": "selin.ozturk@itu.edu.tr",
+            "body": "Founders Coffee is back this Wednesday at 10:00! Bring a notebook, test your startup idea, and grab a cup with fellow builders.",
+            "created_at": now - timedelta(days=2, hours=14),
+            "media": [
+                {
+                    "media_type": "image",
+                    "url": "https://res.cloudinary.com/txoqdp1n/image/upload/v1797654079/clublibrary/seed/posts/post_ent_coffee.jpg",
+                    "public_id": "clublibrary/seed/posts/post_ent_coffee",
+                    "position": 0,
+                }
+            ],
+        },
     ]
 
-    posts_by_key: dict[str, Post] = {}
-    # Text posts that announce the events added above
+    # Text posts that announce the events added above (post_ai_hackathon is already defined above with a 3-slide carousel)
     post_specs += [
-        {"key": "post_ai_hackathon", "club": "ai", "author": "kerem.yilmaz@itu.edu.tr",
-         "body": "24 saatlik Yapay Zeka Hackathon'umuzun kayıtları açıldı! Takımını kur, Arı Teknokent'te buluşalım. Yemek ve GPU kredisi bizden.",
-         "created_at": now - timedelta(hours=1), "media": []},
         {"key": "post_jazz_bigband", "club": "jazz", "author": "defne.karaca@itu.edu.tr",
          "body": "Kış Konseri için son provalardayız 🎷 SDKM Konser Salonu'nda görüşmek üzere. Giriş ücretsiz!",
          "created_at": now - timedelta(hours=5), "media": []},
@@ -1655,11 +2317,13 @@ def seed_database() -> dict[str, int]:
          "created_at": now - timedelta(days=1, hours=7), "media": []},
     ]
 
+    posts_by_key: dict[str, Post] = {}
     for spec in post_specs:
         club = clubs_by_key[spec["club"]]
         existing = Post.query.filter_by(club_id=club.id, body=spec["body"]).first()
         if existing is not None:
-            # Sync media when an existing seeded post still has placeholder demo URLs or missing media
+            # Sync media when an existing seeded post still has placeholder demo URLs,
+            # missing media, or newly added seed carousel slides.
             has_demo_media = any(
                 "res.cloudinary.com/demo/" in (m.url or "") for m in existing.media
             )
@@ -1670,6 +2334,21 @@ def seed_database() -> dict[str, int]:
                 existing.media.clear()
                 db.session.flush()
                 for m in spec["media"]:
+                    db.session.add(
+                        PostMedia(
+                            post_id=existing.id,
+                            media_type=m["media_type"],
+                            url=m["url"],
+                            public_id=m["public_id"],
+                            position=m["position"],
+                        )
+                    )
+            elif spec_has_real_media and len(existing.media) < len(spec["media"]):
+                existing_ids = {m.public_id for m in existing.media if m.public_id}
+                existing_positions = {m.position for m in existing.media}
+                for m in spec["media"]:
+                    if m["public_id"] in existing_ids or m["position"] in existing_positions:
+                        continue
                     db.session.add(
                         PostMedia(
                             post_id=existing.id,
@@ -1811,6 +2490,220 @@ def seed_database() -> dict[str, int]:
         ("post_theatre_play", "sude.koc@itu.edu.tr"),
         ("post_theatre_play", "ilayda.sen@itu.edu.tr"),
         ("post_theatre_play", "defne.karaca@itu.edu.tr"),
+        # post_uav_px4: 5 likes
+        ("post_uav_px4", "kaan.dogan@itu.edu.tr"),
+        ("post_uav_px4", "deniz.aksoy@itu.edu.tr"),
+        ("post_uav_px4", "furkan.korkmaz@itu.edu.tr"),
+        ("post_uav_px4", "kerem.yilmaz@itu.edu.tr"),
+        ("post_uav_px4", "baris.tunc@itu.edu.tr"),
+        # post_ent_networking: 6 likes
+        ("post_ent_networking", "selin.ozturk@itu.edu.tr"),
+        ("post_ent_networking", "esra.karahan@itu.edu.tr"),
+        ("post_ent_networking", "ilayda.sen@itu.edu.tr"),
+        ("post_ent_networking", "melis.aydin@itu.edu.tr"),
+        ("post_ent_networking", "elif.demir@itu.edu.tr"),
+        ("post_ent_networking", "deniz.aksoy@itu.edu.tr"),
+        # post_ai_hackathon: 8 likes
+        ("post_ai_hackathon", "elif.demir@itu.edu.tr"),
+        ("post_ai_hackathon", "kerem.yilmaz@itu.edu.tr"),
+        ("post_ai_hackathon", "arda.kilic@itu.edu.tr"),
+        ("post_ai_hackathon", "deniz.aksoy@itu.edu.tr"),
+        ("post_ai_hackathon", "baris.tunc@itu.edu.tr"),
+        ("post_ai_hackathon", "kaan.dogan@itu.edu.tr"),
+        ("post_ai_hackathon", "betul.akpinar@itu.edu.tr"),
+        ("post_ai_hackathon", "esra.karahan@itu.edu.tr"),
+        # post_sailing_crew: 7 likes
+        ("post_sailing_crew", "mert.arslan@itu.edu.tr"),
+        ("post_sailing_crew", "emre.yildiz@itu.edu.tr"),
+        ("post_sailing_crew", "ayse.sahin@itu.edu.tr"),
+        ("post_sailing_crew", "furkan.korkmaz@itu.edu.tr"),
+        ("post_sailing_crew", "elif.demir@itu.edu.tr"),
+        ("post_sailing_crew", "deniz.aksoy@itu.edu.tr"),
+        ("post_sailing_crew", "merve.ozkan@itu.edu.tr"),
+        # post_cevre_campus: 6 likes
+        ("post_cevre_campus", "zeynep.kaya@itu.edu.tr"),
+        ("post_cevre_campus", "betul.akpinar@itu.edu.tr"),
+        ("post_cevre_campus", "merve.ozkan@itu.edu.tr"),
+        ("post_cevre_campus", "defne.karaca@itu.edu.tr"),
+        ("post_cevre_campus", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_cevre_campus", "ece.polat@itu.edu.tr"),
+        # post_solar_workshop: 6 likes
+        ("post_solar_workshop", "baris.tunc@itu.edu.tr"),
+        ("post_solar_workshop", "yusuf.demirci@itu.edu.tr"),
+        ("post_solar_workshop", "mert.arslan@itu.edu.tr"),
+        ("post_solar_workshop", "kaan.dogan@itu.edu.tr"),
+        ("post_solar_workshop", "melis.aydin@itu.edu.tr"),
+        ("post_solar_workshop", "kerem.yilmaz@itu.edu.tr"),
+        # post_jazz_rehearsal: 5 likes
+        ("post_jazz_rehearsal", "defne.karaca@itu.edu.tr"),
+        ("post_jazz_rehearsal", "can.celik@itu.edu.tr"),
+        ("post_jazz_rehearsal", "merve.ozkan@itu.edu.tr"),
+        ("post_jazz_rehearsal", "ilayda.sen@itu.edu.tr"),
+        ("post_jazz_rehearsal", "sude.koc@itu.edu.tr"),
+        # post_social_blood: 5 likes
+        ("post_social_blood", "ece.polat@itu.edu.tr"),
+        ("post_social_blood", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_social_blood", "merve.ozkan@itu.edu.tr"),
+        ("post_social_blood", "zeynep.kaya@itu.edu.tr"),
+        ("post_social_blood", "betul.akpinar@itu.edu.tr"),
+        # post_career_cv: 4 likes
+        ("post_career_cv", "melis.aydin@itu.edu.tr"),
+        ("post_career_cv", "esra.karahan@itu.edu.tr"),
+        ("post_career_cv", "betul.akpinar@itu.edu.tr"),
+        ("post_career_cv", "selin.ozturk@itu.edu.tr"),
+        # post_boardgames_chess: 4 likes
+        ("post_boardgames_chess", "arda.kilic@itu.edu.tr"),
+        ("post_boardgames_chess", "yusuf.demirci@itu.edu.tr"),
+        ("post_boardgames_chess", "emre.yildiz@itu.edu.tr"),
+        ("post_boardgames_chess", "ilayda.sen@itu.edu.tr"),
+        # post_isik_darkroom: 4 likes
+        ("post_isik_darkroom", "can.celik@itu.edu.tr"),
+        ("post_isik_darkroom", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_isik_darkroom", "furkan.korkmaz@itu.edu.tr"),
+        ("post_isik_darkroom", "ayse.sahin@itu.edu.tr"),
+        # post_uav_field: 4 likes
+        ("post_uav_field", "kaan.dogan@itu.edu.tr"),
+        ("post_uav_field", "furkan.korkmaz@itu.edu.tr"),
+        ("post_uav_field", "deniz.aksoy@itu.edu.tr"),
+        ("post_uav_field", "kerem.yilmaz@itu.edu.tr"),
+        # post_theatre_backstage: 3 likes
+        ("post_theatre_backstage", "sude.koc@itu.edu.tr"),
+        ("post_theatre_backstage", "emre.yildiz@itu.edu.tr"),
+        ("post_theatre_backstage", "ilayda.sen@itu.edu.tr"),
+        # post_robotics_pcb: 6 likes
+        ("post_robotics_pcb", "kerem.yilmaz@itu.edu.tr"),
+        ("post_robotics_pcb", "baris.tunc@itu.edu.tr"),
+        ("post_robotics_pcb", "mert.arslan@itu.edu.tr"),
+        ("post_robotics_pcb", "elif.demir@itu.edu.tr"),
+        ("post_robotics_pcb", "kaan.dogan@itu.edu.tr"),
+        ("post_robotics_pcb", "yusuf.demirci@itu.edu.tr"),
+        # post_cevre_compost: 5 likes
+        ("post_cevre_compost", "zeynep.kaya@itu.edu.tr"),
+        ("post_cevre_compost", "betul.akpinar@itu.edu.tr"),
+        ("post_cevre_compost", "merve.ozkan@itu.edu.tr"),
+        ("post_cevre_compost", "defne.karaca@itu.edu.tr"),
+        ("post_cevre_compost", "sumeyye.yildirim@itu.edu.tr"),
+        # post_robotics_ramp: 8 likes
+        ("post_robotics_ramp", "kerem.yilmaz@itu.edu.tr"),
+        ("post_robotics_ramp", "mert.arslan@itu.edu.tr"),
+        ("post_robotics_ramp", "elif.demir@itu.edu.tr"),
+        ("post_robotics_ramp", "baris.tunc@itu.edu.tr"),
+        ("post_robotics_ramp", "kaan.dogan@itu.edu.tr"),
+        ("post_robotics_ramp", "yusuf.demirci@itu.edu.tr"),
+        ("post_robotics_ramp", "furkan.korkmaz@itu.edu.tr"),
+        ("post_robotics_ramp", "deniz.aksoy@itu.edu.tr"),
+        # post_social_trees: 7 likes
+        ("post_social_trees", "ece.polat@itu.edu.tr"),
+        ("post_social_trees", "zeynep.kaya@itu.edu.tr"),
+        ("post_social_trees", "merve.ozkan@itu.edu.tr"),
+        ("post_social_trees", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_social_trees", "betul.akpinar@itu.edu.tr"),
+        ("post_social_trees", "defne.karaca@itu.edu.tr"),
+        ("post_social_trees", "sude.koc@itu.edu.tr"),
+        # post_solar_aero: 6 likes
+        ("post_solar_aero", "baris.tunc@itu.edu.tr"),
+        ("post_solar_aero", "yusuf.demirci@itu.edu.tr"),
+        ("post_solar_aero", "mert.arslan@itu.edu.tr"),
+        ("post_solar_aero", "kaan.dogan@itu.edu.tr"),
+        ("post_solar_aero", "kerem.yilmaz@itu.edu.tr"),
+        ("post_solar_aero", "melis.aydin@itu.edu.tr"),
+        # post_ent_demoday: 6 likes
+        ("post_ent_demoday", "selin.ozturk@itu.edu.tr"),
+        ("post_ent_demoday", "esra.karahan@itu.edu.tr"),
+        ("post_ent_demoday", "ilayda.sen@itu.edu.tr"),
+        ("post_ent_demoday", "deniz.aksoy@itu.edu.tr"),
+        ("post_ent_demoday", "melis.aydin@itu.edu.tr"),
+        ("post_ent_demoday", "elif.demir@itu.edu.tr"),
+        # post_jazz_vinyl: 5 likes
+        ("post_jazz_vinyl", "defne.karaca@itu.edu.tr"),
+        ("post_jazz_vinyl", "can.celik@itu.edu.tr"),
+        ("post_jazz_vinyl", "ilayda.sen@itu.edu.tr"),
+        ("post_jazz_vinyl", "merve.ozkan@itu.edu.tr"),
+        ("post_jazz_vinyl", "ayse.sahin@itu.edu.tr"),
+        # post_boardgames_rpg: 5 likes
+        ("post_boardgames_rpg", "arda.kilic@itu.edu.tr"),
+        ("post_boardgames_rpg", "yusuf.demirci@itu.edu.tr"),
+        ("post_boardgames_rpg", "emre.yildiz@itu.edu.tr"),
+        ("post_boardgames_rpg", "ilayda.sen@itu.edu.tr"),
+        ("post_boardgames_rpg", "kaan.dogan@itu.edu.tr"),
+        # post_ai_reading: 5 likes
+        ("post_ai_reading", "elif.demir@itu.edu.tr"),
+        ("post_ai_reading", "arda.kilic@itu.edu.tr"),
+        ("post_ai_reading", "betul.akpinar@itu.edu.tr"),
+        ("post_ai_reading", "can.celik@itu.edu.tr"),
+        ("post_ai_reading", "kerem.yilmaz@itu.edu.tr"),
+        # post_career_panel: 4 likes
+        ("post_career_panel", "melis.aydin@itu.edu.tr"),
+        ("post_career_panel", "esra.karahan@itu.edu.tr"),
+        ("post_career_panel", "selin.ozturk@itu.edu.tr"),
+        ("post_career_panel", "baris.tunc@itu.edu.tr"),
+        # post_uav_avionics: 4 likes
+        ("post_uav_avionics", "kaan.dogan@itu.edu.tr"),
+        ("post_uav_avionics", "furkan.korkmaz@itu.edu.tr"),
+        ("post_uav_avionics", "kerem.yilmaz@itu.edu.tr"),
+        ("post_uav_avionics", "deniz.aksoy@itu.edu.tr"),
+        # post_isik_studio: 4 likes
+        ("post_isik_studio", "can.celik@itu.edu.tr"),
+        ("post_isik_studio", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_isik_studio", "zeynep.kaya@itu.edu.tr"),
+        ("post_isik_studio", "sude.koc@itu.edu.tr"),
+        # post_sailing_knots: 3 likes
+        ("post_sailing_knots", "emre.yildiz@itu.edu.tr"),
+        ("post_sailing_knots", "mert.arslan@itu.edu.tr"),
+        ("post_sailing_knots", "ayse.sahin@itu.edu.tr"),
+        # post_theatre_set: 3 likes
+        ("post_theatre_set", "sude.koc@itu.edu.tr"),
+        ("post_theatre_set", "emre.yildiz@itu.edu.tr"),
+        ("post_theatre_set", "defne.karaca@itu.edu.tr"),
+        # post_cevre_swap: 7 likes
+        ("post_cevre_swap", "zeynep.kaya@itu.edu.tr"),
+        ("post_cevre_swap", "betul.akpinar@itu.edu.tr"),
+        ("post_cevre_swap", "merve.ozkan@itu.edu.tr"),
+        ("post_cevre_swap", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_cevre_swap", "defne.karaca@itu.edu.tr"),
+        ("post_cevre_swap", "ilayda.sen@itu.edu.tr"),
+        ("post_cevre_swap", "ayse.sahin@itu.edu.tr"),
+        # post_isik_night: 8 likes
+        ("post_isik_night", "can.celik@itu.edu.tr"),
+        ("post_isik_night", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_isik_night", "zeynep.kaya@itu.edu.tr"),
+        ("post_isik_night", "ayse.sahin@itu.edu.tr"),
+        ("post_isik_night", "furkan.korkmaz@itu.edu.tr"),
+        ("post_isik_night", "sude.koc@itu.edu.tr"),
+        ("post_isik_night", "defne.karaca@itu.edu.tr"),
+        ("post_isik_night", "elif.demir@itu.edu.tr"),
+        # post_social_cinema: 7 likes
+        ("post_social_cinema", "ece.polat@itu.edu.tr"),
+        ("post_social_cinema", "merve.ozkan@itu.edu.tr"),
+        ("post_social_cinema", "sumeyye.yildirim@itu.edu.tr"),
+        ("post_social_cinema", "sude.koc@itu.edu.tr"),
+        ("post_social_cinema", "ilayda.sen@itu.edu.tr"),
+        ("post_social_cinema", "zeynep.kaya@itu.edu.tr"),
+        ("post_social_cinema", "betul.akpinar@itu.edu.tr"),
+        # post_uav_windtunnel: 6 likes
+        ("post_uav_windtunnel", "kaan.dogan@itu.edu.tr"),
+        ("post_uav_windtunnel", "deniz.aksoy@itu.edu.tr"),
+        ("post_uav_windtunnel", "baris.tunc@itu.edu.tr"),
+        ("post_uav_windtunnel", "kerem.yilmaz@itu.edu.tr"),
+        ("post_uav_windtunnel", "furkan.korkmaz@itu.edu.tr"),
+        ("post_uav_windtunnel", "yusuf.demirci@itu.edu.tr"),
+        # post_career_factory: 5 likes
+        ("post_career_factory", "melis.aydin@itu.edu.tr"),
+        ("post_career_factory", "esra.karahan@itu.edu.tr"),
+        ("post_career_factory", "betul.akpinar@itu.edu.tr"),
+        ("post_career_factory", "baris.tunc@itu.edu.tr"),
+        ("post_career_factory", "mert.arslan@itu.edu.tr"),
+        # post_jazz_acoustic: 5 likes
+        ("post_jazz_acoustic", "defne.karaca@itu.edu.tr"),
+        ("post_jazz_acoustic", "ilayda.sen@itu.edu.tr"),
+        ("post_jazz_acoustic", "merve.ozkan@itu.edu.tr"),
+        ("post_jazz_acoustic", "can.celik@itu.edu.tr"),
+        ("post_jazz_acoustic", "ayse.sahin@itu.edu.tr"),
+        # post_ent_coffee: 4 likes
+        ("post_ent_coffee", "selin.ozturk@itu.edu.tr"),
+        ("post_ent_coffee", "esra.karahan@itu.edu.tr"),
+        ("post_ent_coffee", "ilayda.sen@itu.edu.tr"),
+        ("post_ent_coffee", "elif.demir@itu.edu.tr"),
         # post_ent_founders: 0 likes
     ]
     for post_key, email in like_specs:
@@ -1849,6 +2742,44 @@ def seed_database() -> dict[str, int]:
         ("post_robotics_ros2", "baris.tunc@itu.edu.tr", "Should we install ROS 2 Jazzy or Humble before coming to EEB 2104?", now - timedelta(hours=4)),
         ("post_robotics_ros2", "kerem.yilmaz@itu.edu.tr", "Humble on Ubuntu 22.04 or our Docker image — we'll share the repo link at the lab!", now - timedelta(hours=3, minutes=30)),
         ("post_theatre_play", "defne.karaca@itu.edu.tr", "Aylardır provalarını izliyorduk, prömiyerde ön sıradayız!", now - timedelta(days=1, hours=12)),
+        ("post_uav_px4", "furkan.korkmaz@itu.edu.tr", "QGroundControl kurulumunu önceden yapıp geliyoruz, süper atölye olacak!", now - timedelta(hours=4, minutes=30)),
+        ("post_ent_networking", "esra.karahan@itu.edu.tr", "Mentor geri bildirimleri yol haritamızı netleştirdi, harika bir akşamdı!", now - timedelta(hours=7)),
+        ("post_ent_networking", "ilayda.sen@itu.edu.tr", "Bir sonraki networking buluşması ne zaman olacak?", now - timedelta(hours=5)),
+        ("post_cevre_campus", "merve.ozkan@itu.edu.tr", "Ayazağa yolları sabah bisikletle çok keyifliydi, bir sonraki tura da varım!", now - timedelta(hours=2)),
+        ("post_jazz_rehearsal", "ilayda.sen@itu.edu.tr", "Keman seçmeleri için parça hazırlamak gerekiyor mu?", now - timedelta(hours=5, minutes=30)),
+        ("post_jazz_rehearsal", "defne.karaca@itu.edu.tr", "Kısa bir doğaçlama veya sevdiğin bir standart yeterli, bekliyoruz!", now - timedelta(hours=4, minutes=45)),
+        ("post_career_cv", "betul.akpinar@itu.edu.tr", "Özgeçmişimdeki proje bölümünü baştan düzenledik, çok verimli geçti.", now - timedelta(hours=6)),
+        ("post_social_blood", "sumeyye.yildirim@itu.edu.tr", "Öğleden sonra 15.00'te arkadaşlarla geliyoruz!", now - timedelta(hours=8)),
+        ("post_boardgames_chess", "yusuf.demirci@itu.edu.tr", "Final turunda 3 saniye kala mat etmek unutulmazdı!", now - timedelta(hours=10)),
+        ("post_ai_hackathon", "arda.kilic@itu.edu.tr", "3 kişilik takımımız hazır, mentor desteği olacak mı?", now - timedelta(hours=15)),
+        ("post_isik_darkroom", "sumeyye.yildirim@itu.edu.tr", "İlk kez 35mm banyo yaptım, ışık masasında kareleri görmek harikaydı!", now - timedelta(days=1, hours=1)),
+        ("post_solar_workshop", "yusuf.demirci@itu.edu.tr", "Hücre sıcaklık verileri beklediğimizden bile stabil çıktı.", now - timedelta(days=1, hours=6)),
+        ("post_sailing_crew", "emre.yildiz@itu.edu.tr", "Boğaz rüzgarı bugün tam ayarındaydı, emeğine sağlık ekip!", now - timedelta(days=1, hours=22)),
+        ("post_uav_field", "furkan.korkmaz@itu.edu.tr", "Rüzgara rağmen otonom iniş çok temizdi!", now - timedelta(days=2, hours=5)),
+        ("post_theatre_backstage", "emre.yildiz@itu.edu.tr", "Taşkışla'daki provaların enerjisi sahneye taşacak!", now - timedelta(days=3, hours=2)),
+        ("post_robotics_pcb", "baris.tunc@itu.edu.tr", "Super clean layout! What CAN transceiver IC did you pick for Rev 3.2?", now - timedelta(hours=1, minutes=20)),
+        ("post_cevre_compost", "defne.karaca@itu.edu.tr", "Peyzaj ekibiyle bahçe kutuları için destek olmaya hazırız!", now - timedelta(hours=11)),
+        ("post_jazz_vinyl", "can.celik@itu.edu.tr", "Miles Davis ve John Coltrane plaklarımı da getiriyorum!", now - timedelta(minutes=45)),
+        ("post_career_panel", "esra.karahan@itu.edu.tr", "Soru-cevap kısmı olacak mı? Ürün ve AI rolleri üzerine sormak istediklerim var.", now - timedelta(hours=4)),
+        ("post_social_trees", "merve.ozkan@itu.edu.tr", "Eldiven ve su şişelerimiz hazır, sabah 09.00'da kapıdayız!", now - timedelta(hours=10)),
+        ("post_boardgames_rpg", "ilayda.sen@itu.edu.tr", "İlk kez FRP deneyeceğim, masa kontejanı hâlâ açık mı?", now - timedelta(hours=14)),
+        ("post_boardgames_rpg", "arda.kilic@itu.edu.tr", "Açık! Yeni oyuncular için 2 ayrı başlangıç masası kurduk.", now - timedelta(hours=13)),
+        ("post_ai_reading", "betul.akpinar@itu.edu.tr", "Okuma listesinin PDF linkini paylaşabilir misiniz?", now - timedelta(hours=16)),
+        ("post_robotics_ramp", "kaan.dogan@itu.edu.tr", "Süspansiyon hareketi çok akıcı, tebrikler ekip!", now - timedelta(days=1, hours=2)),
+        ("post_solar_aero", "yusuf.demirci@itu.edu.tr", "Yeni arka difüzör tasarımı gerçekten fark yaratmış.", now - timedelta(days=1, hours=8)),
+        ("post_uav_avionics", "kerem.yilmaz@itu.edu.tr", "Clean cable harnessing! Are you running dual compasses on that bay?", now - timedelta(days=1, hours=20)),
+        ("post_isik_studio", "sumeyye.yildirim@itu.edu.tr", "Stüdyo ışığını ilk kez denemek için süper fırsat!", now - timedelta(days=2, hours=7)),
+        ("post_sailing_knots", "ayse.sahin@itu.edu.tr", "İzbarço bağını sonunda ezberleyeceğim!", now - timedelta(days=3, hours=4)),
+        ("post_theatre_set", "defne.karaca@itu.edu.tr", "Dekor renkleri şimdiden harika görünüyor!", now - timedelta(days=4, hours=1)),
+        ("post_ent_demoday", "esra.karahan@itu.edu.tr", "Excited to cheer for all 10 student teams on stage!", now - timedelta(days=4, hours=12)),
+        ("post_cevre_swap", "merve.ozkan@itu.edu.tr", "Dolabımdan 5 temiz kitap ve 2 ceket ayırdım bile, Gölet Amfi'de görüşürüz!", now - timedelta(minutes=40)),
+        ("post_cevre_swap", "sumeyye.yildirim@itu.edu.tr", "Artan ürünlerin bağışlanacak olması harika düşünülmüş.", now - timedelta(minutes=20)),
+        ("post_uav_windtunnel", "baris.tunc@itu.edu.tr", "Duman akış çizgileri müthiş net çıkmış, hücum açısı kaç dereceydi?", now - timedelta(minutes=25)),
+        ("post_jazz_acoustic", "ayse.sahin@itu.edu.tr", "Taşkışla avlusunun akustiği gerçekten büyüleyici!", now - timedelta(hours=2)),
+        ("post_career_factory", "esra.karahan@itu.edu.tr", "Harika bir teknik geziydi, bir sonraki fabrika ziyareti ne zaman?", now - timedelta(hours=4)),
+        ("post_social_cinema", "merve.ozkan@itu.edu.tr", "Hangi film gösterilecek? Battaniyelerimizi kapıp geliyoruz!", now - timedelta(hours=9)),
+        ("post_isik_night", "furkan.korkmaz@itu.edu.tr", "Ortaköy'de mavi saat tam 20.00'ye denk geliyor, mükemmel kareler çıkacak.", now - timedelta(days=1, hours=4)),
+        ("post_ent_coffee", "esra.karahan@itu.edu.tr", "Bringing my Figma wireframe sketches on Wednesday morning!", now - timedelta(days=2, hours=10)),
     ]
     comment_specs += [
         ("post_ai_hackathon", "ayse.sahin@itu.edu.tr", "Takım arkadaşı arayanlar için bir kanal açılacak mı?", now - timedelta(minutes=40)),
