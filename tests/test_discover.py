@@ -119,8 +119,12 @@ class TestDiscoverEvents:
         res = client.get("/api/discover/events", headers=headers)
         assert res.status_code == 200
         events = res.get_json()["events"]
-        # Seed has 22 events total: 15 upcoming public, 4 upcoming members-only, 3 past public
-        assert len(events) == 15
+        # Seed has 48 events total: 38 upcoming public, 7 upcoming members-only, 3 past public.
+        # A page holds 20, so the public ones fill two pages.
+        assert len(events) == 20
+        assert res.get_json()["total"] == 38
+        events += client.get("/api/discover/events?page=2", headers=headers).get_json()["events"]
+        assert len(events) == 38
         assert all(ev["visibility"] == "public" for ev in events)
         # Soonest first
         starts = [ev["starts_at"] for ev in events]
@@ -139,7 +143,7 @@ class TestDiscoverEvents:
         # FR-77: Filter by event_type (and combined with search)
         res_ws = client.get("/api/discover/events?event_type=workshop", headers=headers)
         ws_events = res_ws.get_json()["events"]
-        assert len(ws_events) == 5
+        assert len(ws_events) == 7
         assert all(ev["event_type"] == "workshop" for ev in ws_events)
 
         res_combo = client.get("/api/discover/events?q=ros&event_type=workshop", headers=headers)
@@ -210,10 +214,10 @@ class TestDiscoverPopularPosts:
         assert client.get("/api/discover/posts").status_code == 401
 
         # FR-75 & FR-67: Ranked by likes descending with club, media, like_count, comment_count
-        res = client.get("/api/discover/posts", headers=stu_h)
+        res = client.get("/api/discover/posts?per_page=100", headers=stu_h)
         assert res.status_code == 200
         posts = res.get_json()["posts"]
-        assert len(posts) == 20
+        assert len(posts) == 58
         like_counts = [p["like_count"] for p in posts]
         assert like_counts == sorted(like_counts, reverse=True)
         assert like_counts[0] == 9
@@ -227,13 +231,13 @@ class TestDiscoverPopularPosts:
         assert top_post["liked"] is True  # elif liked post_robotics_rover
 
         # Admin sees same popular posts with liked=False
-        adm_posts = client.get("/api/discover/posts", headers=adm_h).get_json()["posts"]
-        assert len(adm_posts) == 20
+        adm_posts = client.get("/api/discover/posts?per_page=100", headers=adm_h).get_json()["posts"]
+        assert len(adm_posts) == 58
         assert all(p["liked"] is False for p in adm_posts)
 
         # Category filter on popular posts
         tech_posts = client.get("/api/discover/posts?category=technology", headers=stu_h).get_json()["posts"]
-        assert len(tech_posts) == 3
+        assert len(tech_posts) == 9
         assert all(p["club"]["category"] == "technology" for p in tech_posts)
 
         # Invalid category -> 400

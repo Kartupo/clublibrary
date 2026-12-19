@@ -46,6 +46,15 @@ export const EVENT_TYPE: Record<EventType, string> = {
   workshop: "Workshop",
 };
 
+// One colour per event type, in the calendar. The category colours above, so white text on each
+// one is at least 4.5:1 and the colour itself reads as text on white (NFR-13).
+export const EVENT_TYPE_COLOR: Record<EventType, string> = {
+  lecture: TECH,
+  workshop: SPORTS,
+  meeting: CAREER,
+  social: ARTS,
+};
+
 // What became of a request for a new club; the tone is that of components/ui/badge.tsx
 export const REQUEST_STATUS = {
   pending: { label: "Pending", tone: "accent" },
