@@ -84,6 +84,7 @@ def main() -> int:
         ("GET /api/health/db", f"{base}/health/db", None),
         ("GET /api/users/me", f"{base}/users/me", token),
         ("GET /api/users/me/clubs", f"{base}/users/me/clubs", token),
+        ("GET /api/users/me/wrapped", f"{base}/users/me/wrapped", token),
         (f"GET /api/clubs/{club_id}", f"{base}/clubs/{club_id}", token),
         (f"GET /api/clubs/{club_id}/posts", f"{base}/clubs/{club_id}/posts", token),
         ("GET /api/feed", f"{base}/feed", token),

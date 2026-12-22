@@ -32,6 +32,7 @@ class TestSeededApiPerformance:
         endpoints = [
             ("GET /api/health", "/api/health", {}),
             ("GET /api/users/me/clubs", "/api/users/me/clubs", stu_h),
+            ("GET /api/users/me/wrapped", "/api/users/me/wrapped", stu_h),
             (f"GET /api/clubs/{club_id}", f"/api/clubs/{club_id}", stu_h),
             (f"GET /api/clubs/{club_id}/posts", f"/api/clubs/{club_id}/posts", stu_h),
             ("GET /api/feed", "/api/feed", stu_h),
