@@ -68,7 +68,7 @@ class TestAuthenticationAndTokenLifecycle:
         user_id, valid_headers = _create_user(app, email="tok@itu.edu.tr", name="Token User")
         unverified_id, _ = _create_user(app, email="unvtok@itu.edu.tr", name="Unverified", is_verified=False)
 
-        protected_paths = ["/api/users/me", "/api/discover/clubs", "/api/feed", "/api/calendar"]
+        protected_paths = ["/api/users/me", "/api/users/me/wrapped", "/api/discover/clubs", "/api/feed", "/api/calendar"]
 
         # 1. Malformed / tampered JWT -> 401
         bad_headers = {"Authorization": "Bearer not.a.real.jwt.token"}
@@ -203,6 +203,7 @@ class TestSecretAndPrivacyLeakAudit:
         read_paths = [
             "/api/auth/me",
             "/api/users/me",
+            "/api/users/me/wrapped",
             f"/api/users/{other_id}",
             "/api/users/me/clubs",
             f"/api/clubs/{club_id}",
@@ -227,3 +228,49 @@ class TestSecretAndPrivacyLeakAudit:
             raw_text = res.get_data(as_text=True)
             for secret in forbidden_substrings:
                 assert secret not in raw_text, f"Sensitive token '{secret}' leaked in {label}"
+
+    def test_sql_injection_and_script_inputs_treated_strictly_as_plain_data(self, app, client):
+        """NFR-06: SQL commands and <script> tags in search, profile, and comments are stored/returned as plain data."""
+        with app.app_context():
+            seed_database()
+            student = User.query.filter_by(email="elif.demir@itu.edu.tr").one()
+            club = Club.query.filter_by(status="approved").first()
+            post = Post.query.filter_by(club_id=club.id).first()
+            headers = {"Authorization": f"Bearer {issue_access_token(student)}"}
+            post_id = post.id
+
+        sqli_payload = "' OR '1'='1"
+        xss_payload = "<script>alert('xss')</script>"
+
+        # SQL injection in Discover club & event search must not dump all rows or crash (NFR-06)
+        club_search = client.get("/api/discover/clubs", query_string={"q": sqli_payload}, headers=headers)
+        assert club_search.status_code == 200
+        assert club_search.get_json()["clubs"] == []
+
+        event_search = client.get("/api/discover/events", query_string={"q": sqli_payload}, headers=headers)
+        assert event_search.status_code == 200
+        assert event_search.get_json()["events"] == []
+
+        # SQLi & XSS in profile interests are stored literally as plain text
+        patch_res = client.patch(
+            "/api/users/me",
+            json={"interests": f"{sqli_payload}, {xss_payload}"},
+            headers=headers,
+        )
+        assert patch_res.status_code == 200
+        assert patch_res.get_json()["user"]["interests"] == f"{sqli_payload}, {xss_payload}"
+
+        # XSS payload in post comment is stored and returned verbatim as JSON data without server error
+        comment_res = client.post(
+            f"/api/posts/{post_id}/comments",
+            json={"body": xss_payload},
+            headers=headers,
+        )
+        assert comment_res.status_code == 201
+        assert comment_res.get_json()["comment"]["body"] == xss_payload
+        assert "application/json" in comment_res.content_type
+
+        # Verify database tables remain intact after SQL injection probes
+        with app.app_context():
+            assert User.query.count() >= 5
+            assert Club.query.filter_by(status="approved").count() >= 5
