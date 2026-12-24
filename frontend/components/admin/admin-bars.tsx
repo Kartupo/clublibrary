@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { usePendingRequests } from "@/components/admin/pending-requests";
 import { Logo, LogoMark } from "@/components/logo";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { useShell } from "@/components/shell-context";
 import { Badge } from "@/components/ui/badge";
 import { focusRing } from "@/lib/styles";
@@ -49,11 +50,12 @@ export function AdminBars({ place, onPhones }: { place: string; onPhones: boolea
           </Link>
         ))}
       </nav>
+      <ThemeSwitch compact className="ml-auto" />
       <button
         type="button"
         onClick={logOut}
         disabled={leaving}
-        className={cn("ml-auto flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl px-3 text-[15px] hover:bg-wash disabled:opacity-60", focusRing)}
+        className={cn("ml-1.5 flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2.5 rounded-xl px-3 text-[15px] hover:bg-wash disabled:opacity-60", focusRing)}
       >
         <LogOut className="size-5" strokeWidth={1.8} aria-hidden />
         <span className="max-lg:sr-only">{leaving ? "Logging out…" : "Log out"}</span>

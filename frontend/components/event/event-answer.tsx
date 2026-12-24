@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const ANSWERS: { response: RsvpResponse; label: string; chosen: string }[] = [
   { response: "going", label: "Going", chosen: "border-accent bg-accent text-accent-foreground" },
-  { response: "not_going", label: "Not going", chosen: "border-foreground bg-foreground text-white" },
+  { response: "not_going", label: "Not going", chosen: "border-foreground bg-foreground text-background" },
 ];
 
 // "Are you going?" (FR-57, FR-58): both answers side by side, the chosen one filled and with a check

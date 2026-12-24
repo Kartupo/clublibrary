@@ -20,16 +20,17 @@ export function LogoMark({ size = 32, className }: { size?: number; className?: 
   );
 }
 
-// tone="dark" is for dark backgrounds: light word, sand "library"
+// tone="dark" is for dark backgrounds: light word, sand "library". The default follows the theme:
+// the text and teal colours of the page (app/globals.css), so it stays readable in the dark theme.
 export function Logo({ size = 32, tone = "light" }: { size?: number; tone?: "light" | "dark" }) {
   return (
     <span className="inline-flex items-center gap-2.5">
       <LogoMark size={size} />
       <span
         className="font-display tracking-[-0.03em]"
-        style={{ fontSize: size * 0.66, color: tone === "dark" ? "#F5F3EF" : "#3B2F26" }}
+        style={{ fontSize: size * 0.66, color: tone === "dark" ? "#F5F3EF" : "var(--foreground)" }}
       >
-        Club<span style={{ color: tone === "dark" ? "#E3C9A0" : "#1F5F5B" }}>library</span>
+        Club<span style={{ color: tone === "dark" ? "#E3C9A0" : "var(--primary)" }}>library</span>
       </span>
     </span>
   );

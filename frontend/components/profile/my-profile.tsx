@@ -7,6 +7,7 @@ import { useState } from "react";
 import { ClubBadge, ClubRing } from "@/components/profile/club-badge";
 import { ProfileClubCard } from "@/components/profile/club-card";
 import { ProfileHeader } from "@/components/profile/profile-header";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { useShell } from "@/components/shell-context";
 import { Bone, HeaderSkeleton } from "@/components/ui/skeleton";
 import { StaleNotice, StateView } from "@/components/ui/states";
@@ -94,7 +95,7 @@ export function MyProfile() {
       </section>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-        <section aria-labelledby="following" className="rounded-[18px] bg-white p-5 shadow-[0_1px_2px_rgba(59,47,38,.06),0_6px_18px_rgba(59,47,38,.06)]">
+        <section aria-labelledby="following" className="rounded-[18px] bg-card p-5 shadow-card">
           {following.length === 0 ? (
             <>
               <h2 id="following" className="text-[17px] font-bold">Following no clubs yet</h2>
@@ -128,7 +129,7 @@ export function MyProfile() {
               {showAllFollowing ? (
                 <ul className="mt-4 flex flex-col">
                   {following.map(({ club }) => (
-                    <li key={club.id} className="flex items-center gap-3 border-t border-[#F0E8DA] py-2.5">
+                    <li key={club.id} className="flex items-center gap-3 border-t border-hairline py-2.5">
                       <ClubBadge club={club} size={34} />
                       <Link href={`/clubs/${club.id}`} className="flex-1 font-semibold hover:underline">{club.name}</Link>
                       <span className="text-[12.5px] text-muted-foreground">{categoryOf(club.category).label}</span>
@@ -141,7 +142,7 @@ export function MyProfile() {
         </section>
 
         {clubs.pending_requests.length > 0 ? (
-          <section aria-labelledby="waiting" className="rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-5">
+          <section aria-labelledby="waiting" className="rounded-[18px] border-2 border-dashed border-hairline p-5">
             <h2 id="waiting" className="sr-only">Waiting for approval</h2>
             <ul className="flex flex-col gap-4">
               {clubs.pending_requests.map(({ request_id, club }) => (
@@ -160,10 +161,13 @@ export function MyProfile() {
         ) : null}
       </div>
 
-      {/* On a computer it is in the side menu; the tabs of a phone have no room for it */}
-      <button type="button" onClick={logOut} disabled={leaving} className={`${buttons.outline} self-start lg:hidden`}>
-        <LogOut className="size-4" aria-hidden /> {leaving ? "Logging out…" : "Log out"}
-      </button>
+      {/* On a computer these are in the side menu; the tabs of a phone have no room for them */}
+      <div className="flex flex-col gap-3 lg:hidden">
+        <ThemeSwitch className="w-full max-w-[320px]" />
+        <button type="button" onClick={logOut} disabled={leaving} className={`${buttons.outline} self-start`}>
+          <LogOut className="size-4" aria-hidden /> {leaving ? "Logging out…" : "Log out"}
+        </button>
+      </div>
     </div>
   );
 }

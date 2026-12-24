@@ -17,7 +17,7 @@ export const buttons = {
   outline: `${button} border border-hairline bg-card enabled:hover:bg-background [a]:hover:bg-background`,
   primary: `${button} bg-primary text-primary-foreground enabled:hover:bg-primary/85 [a]:hover:bg-primary/85`,
   accent: `${button} bg-accent text-accent-foreground enabled:hover:bg-accent/85 [a]:hover:bg-accent/85`,
-  danger: `${button} bg-destructive text-white enabled:hover:bg-destructive/85`,
+  danger: `${button} bg-destructive text-on-destructive enabled:hover:bg-destructive/85`,
   quiet: `${button} px-2 text-primary enabled:hover:underline [a]:hover:underline`,
 };
 

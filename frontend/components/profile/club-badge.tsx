@@ -6,7 +6,7 @@ export function ClubBadge({ club, size, className = "" }: { club: ClubCard; size
   const style = { width: size, height: size, borderRadius: size * 0.28 };
   if (club.logo_url) {
     // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves resized images
-    return <img src={club.logo_url} alt="" style={style} className={`shrink-0 bg-white object-cover ${className}`} />;
+    return <img src={club.logo_url} alt="" style={style} className={`shrink-0 bg-card object-cover ${className}`} />;
   }
   return (
     <span
@@ -26,7 +26,7 @@ export function ClubRing({ club, size }: { club: ClubCard; size: number }) {
     <span
       aria-hidden
       style={{ width: size, height: size, borderColor: color }}
-      className="grid shrink-0 place-items-center overflow-hidden rounded-full border-[4px] bg-white p-[3px] shadow-[0_6px_14px_rgba(59,47,38,.14)]"
+      className="grid shrink-0 place-items-center overflow-hidden rounded-full border-[4px] bg-card p-[3px] shadow-raised"
     >
       {club.logo_url ? (
         // eslint-disable-next-line @next/next/no-img-element -- Cloudinary already serves resized images

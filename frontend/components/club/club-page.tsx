@@ -275,7 +275,7 @@ export function ClubPage({ id }: { id: number }) {
           <section className={cn(card, "relative overflow-hidden px-5 pb-6 sm:px-7")}>
             <div aria-hidden className="dot-band absolute inset-x-0 top-0 h-[92px]" style={{ ["--dot" as string]: categoryOf(club.category).color }} />
             <div className="relative flex flex-col gap-5 pt-10 md:flex-row md:items-end md:gap-x-7 md:max-lg:flex-wrap">
-              <ClubBadge club={club} size={124} className="border-[6px] border-white text-[40px] shadow-raised" />
+              <ClubBadge club={club} size={124} className="border-[6px] border-card text-[40px] shadow-raised" />
               <div className="min-w-0 flex-1">
                 <h1 className="font-display text-[28px] leading-tight tracking-[-0.025em] break-words sm:text-[32px]">{club.name}</h1>
                 <p className="mt-1 text-muted-foreground">{line}</p>

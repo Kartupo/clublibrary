@@ -8,6 +8,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } f
 import { AdminBars } from "@/components/admin/admin-bars";
 import { PendingRequests } from "@/components/admin/pending-requests";
 import { Logo } from "@/components/logo";
+import { ThemeSwitch } from "@/components/theme-switch";
 import { ShellContext } from "@/components/shell-context";
 import { LogoBar } from "@/components/ui/phone-bar";
 import { logout } from "@/lib/auth";
@@ -120,11 +121,12 @@ export function AppShell({ children, modal }: { children: ReactNode; modal: Reac
                     <Icon className="size-5" strokeWidth={1.8} aria-hidden /> {label}
                   </Link>
                 ))}
+                <ThemeSwitch className="mt-auto mb-2" />
                 <button
                   type="button"
                   onClick={logOut}
                   disabled={leaving !== null}
-                  className={cn("mt-auto flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] hover:bg-wash disabled:opacity-60", focusRing)}
+                  className={cn("flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] hover:bg-wash disabled:opacity-60", focusRing)}
                 >
                   <LogOut className="size-5" strokeWidth={1.8} aria-hidden /> {leaving ? "Logging out…" : "Log out"}
                 </button>

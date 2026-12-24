@@ -553,7 +553,7 @@ function MediaTile({ entry, number, progress, failed, locked, onRemove }: { entr
           </button>
         )}
         {progress !== null ? (
-          <div className="absolute inset-x-0 bottom-0 bg-white/95 px-2 py-1.5">
+          <div className="absolute inset-x-0 bottom-0 bg-card/95 px-2 py-1.5">
             <ProgressBar fraction={progress} label={`Uploading ${label.toLowerCase()}`} />
           </div>
         ) : null}

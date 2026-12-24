@@ -47,11 +47,11 @@ export function UserProfile({ id }: { id: number }) {
       <section aria-labelledby="user-clubs">
         <h2 id="user-clubs" className="font-display text-xl tracking-[-0.02em]">Clubs</h2>
         {user.clubs_hidden || user.clubs === null ? (
-          <p className="mt-3 rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-6 text-center text-sm font-semibold text-muted-foreground">
+          <p className="mt-3 rounded-[18px] border-2 border-dashed border-hairline p-6 text-center text-sm font-semibold text-muted-foreground">
             This user keeps their clubs private.
           </p>
         ) : user.clubs.length === 0 ? (
-          <p className="mt-3 rounded-[18px] border-2 border-dashed border-[#E7DCC8] p-6 text-center text-sm font-semibold text-muted-foreground">
+          <p className="mt-3 rounded-[18px] border-2 border-dashed border-hairline p-6 text-center text-sm font-semibold text-muted-foreground">
             Not a member of any club yet.
           </p>
         ) : (

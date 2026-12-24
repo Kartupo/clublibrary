@@ -5,6 +5,7 @@ import "@fontsource/archivo-black";
 import "./globals.css";
 
 import { WelcomeFrame } from "@/components/welcome-frame";
+import { THEME_SCRIPT } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: "Clublibrary",
@@ -15,7 +16,11 @@ export const metadata: Metadata = {
 // DM Sans for text, Archivo Black for the logo and big headlines (font-display).
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="h-full antialiased">
+    // suppressHydrationWarning: the script below adds "dark" to <html> before React starts
+    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         {/* Suspense: on pages with a changing address part (/users/[id]) the
             address is only known in the browser, so the frame waits for it */}

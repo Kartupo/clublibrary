@@ -69,7 +69,7 @@ export function Dialog({
         const beside = event.target === ref.current && pressed.current === ref.current; // the dark backdrop
         if (closeOnBackdrop && !locked && beside) onClose();
       }}
-      className={cn("bg-card p-0 text-foreground shadow-[0_20px_60px_rgba(0,0,0,.25)] backdrop:bg-[rgba(18,53,50,.45)]", className)}
+      className={cn("bg-card p-0 text-foreground shadow-menu backdrop:bg-[rgba(18,53,50,.45)]", className)}
     >
       {open ? children : null}
     </dialog>
