@@ -11,7 +11,7 @@
 | **Group members** | Melih Kart — 150200701, Beyza Arısan — 150230069, Eslem Azra Yılmaz — 150220110, Yusuf Erdem Cıdık — 040230205 |
 | **Instructor** | Ayşe Tosun Kühn, Tolga Ovatman |
 | **Submission date** | 2026-12-24 |
-| **Document version** | 0.1 (Draft — Strategy, Black Box, Backend White Box, Security/Performance & Live Results) |
+| **Document version** | 0.2 (Draft — Strategy, Black Box, Backend & Mobile White Box, Security/Performance & Live Results) |
 
 ---
 
@@ -20,6 +20,7 @@
 | Version | Date | Author(s) | Section(s) affected | Change type | Description of change |
 |---|---|---|---|---|---|
 | 0.1 | 2026-12-23 | Yusuf Erdem Cıdık | Cover Page, Sections 1–4 (all planning, backend white-box/coverage, 92 pytest runs, live Vercel benchmark) | Added | Initial Test Specification draft with verified backend results (`90.02%` coverage, `13/13` live endpoints `< 1000 ms`) and teammate TODO sections. |
+| 0.2 | 2026-12-24 | Melih Kart | Sections 2.4.1–2.4.3, 4.1–4.3 (mobile parts) | Added | Mobile modules, `UNIT-09`/`UNIT-10`, Jest results and coverage (`RUN-16`), and Expo Go results (`UAT-04`, `UAT-05`, `RUN-17`). Corrected the number of mobile test cases from 782 to 1,108. |
 
 ---
 
@@ -137,8 +138,15 @@ All 23 Use Cases in **Requirements Specification v1.1** (`UC-01`–`UC-19`, `UC-
 *[Assigned to Eslem Azra Yılmaz.]*
 
 ##### Mobile Application (`CMP-02`)
-<!-- TODO [Melih] (budget: ~120 words): Add a concise table of key mobile/src/ modules (api, hooks, components, screens) covered by the 62 Jest files (782 tests) + 1-sentence note. -->
-*[Assigned to Melih Kart.]*
+
+| Layer | Modules (`mobile/src/`) | Key functions / components | Verified logic |
+|---|---|---|---|
+| **API** | `api/{client,session,auth,users,clubs,events,posts,discover,uploads}` | `request`, `loadSession`, `passwordProblem`, `mediaProblem`, `uploadFile`, `foldTurkish` | Requests and server errors, 72-byte password, file limits, Turkish search. |
+| **Hooks & context** | `hooks/`, `context/{SessionContext,LeaveGuard}` | `useRemoteData`, `usePagedList`, `useAction`, `useLike`, `useSession` | Retry, 20-item pages without duplicates, double taps, undoing a failed like, session end on `401`. |
+| **Components** | `components/` | `MonthCalendar`, `GlassTabBar`, `PostGallery`, `DiscoverFilters` | Weekday alignment, `48 px` targets, screen-reader labels. |
+| **Screens & routes** | `screens/`, `app/` | `ClubScreen`, `EventFormScreen`, `PostComposerScreen`, `ManageMemberScreen` | Form validation, actions per role, login guard, no admin screens (`FR-34`). |
+
+The 62 Jest files (1,108 cases) follow this structure: most cover one API module, hook, component, or screen.
 
 #### 2.4.2 Unit Tests and Required Mocks
 
@@ -150,15 +158,14 @@ All 23 Use Cases in **Requirements Specification v1.1** (`UC-01`–`UC-19`, `UC-
 | **UNIT-04** | CMP-04 | `test_wrapped.py` | `services/wrapped_service.py`, `routes/users.py` | 13 | Fixed `NOW` (`2026-12-17T12:00Z`) for Istanbul month boundaries; `tmp_path` SQLite. |
 | **UNIT-05** | D-05 | `test_seed.py` | `backend/scripts/seed.py` | 3 | `tmp_path` SQLite; double-run idempotency & invariant checks. |
 | **UNIT-06** | CMP-03, 04, 06, 08 | `test_auth.py`, `test_rbac_and_profiles.py`, `test_clubs_and_memberships.py`, `test_events_rsvp_calendar.py`, `test_posts_and_feeds.py` | `authz`, `auth/profile/media` services, core routes | 45 | `MAIL_SUPPRESS_SEND` (`mail_outbox`), `MEDIA_SUPPRESS_DELETE` (`deleted_media`), synthetic `CLOUDINARY_URL`, `tmp_path` SQLite. |
+| **UNIT-09** | CMP-02 | 20 files in `mobile/__tests__/`: API modules, `use*` hooks, `SessionContext`, `LeaveGuard`, `display`, `pickers`, `preferences` | `mobile/src/{api,hooks,context}/`, `display.ts`, `pickers.ts`, `preferences.ts` | 406 | Jest; `fetch` with written answers, `expo-secure-store` in memory, Expo file pickers, `expo-router`, `api/auth` (session tests), fixed clock. |
+| **UNIT-10** | CMP-02 | 42 files in `mobile/__tests__/`: `*Screen`, components, `navigation` | `mobile/src/{screens,components,app}/` | 702 | Jest + RNTL; `fetch`, `expo-secure-store`, file pickers, `expo-video`, and the clock; navigation runs the real `expo-router`. The API address can never resolve, so no test reaches a real server. |
 
 <!-- TODO [Beyza] (budget: ~250 words): Add 1 concise paragraph explaining how UNIT-06 isolates CMP-03/04/06/08 (token signing, SMTP outbox, Cloudinary upload/cleanup, event UTC parsing, post/feed deduplication) and review Section 4.2 defect entries. -->
 *[CMP-03/04/06/08 white-box commentary assigned to Beyza Arısan.]*
 
 <!-- TODO [Eslem] (budget: ~80 words): Add rows UNIT-07 (Web lib/hooks tests) and UNIT-08 (Web UI component tests across 13 files / 185 tests) noting jsdom and fetch mocks. -->
 *[UNIT-07 & UNIT-08 rows assigned to Eslem Azra Yılmaz.]*
-
-<!-- TODO [Melih] (budget: ~80 words): Add rows UNIT-09 (Mobile API/hook tests) and UNIT-10 (Mobile screen/component tests across 62 files / 782 tests) noting Jest/RNTL and SecureStore mocks. -->
-*[UNIT-09 & UNIT-10 rows assigned to Melih Kart.]*
 
 **Mocking rationale:** Backend tests replace TiDB Cloud with a per-test SQLite file to run offline without consuming free-tier Request Units (`R-09`). Gmail SMTP is captured in memory (`mail_outbox`) to protect the ~500 e-mails/day quota (`R-03`) and enable deterministic token extraction. Cloudinary deletes are intercepted (`deleted_media`) to verify cleanup without touching cloud assets, while upload signatures and `private_download_url` still execute real SDK signing.
 
@@ -169,7 +176,7 @@ All 23 Use Cases in **Requirements Specification v1.1** (`UC-01`–`UC-19`, `UC-
 | **pytest** | `9.2.0` | Backend (`tests/`) | Automated unit, API integration, DB constraint, security, E2E, and local perf tests. |
 | **pytest-cov / coverage** | `7.1.0` / `7.18.0` | Backend (`backend/api/`) | Statement coverage measurement (`pytest --cov=api --cov-report=term-missing tests`). |
 | **Vitest + Testing Library** | `frontend/package.json` | Web (`frontend/__tests__/`) | Automated unit and React component tests (13 files, 185 tests). |
-| **Jest + RNTL** | `mobile/package.json` | Mobile (`mobile/__tests__/`) | Automated unit, hook, and screen tests (62 files, 782 tests). |
+| **Jest + RNTL** | `30.5.2` / `14.1.1` | Mobile (`mobile/__tests__/`) | Automated unit, hook, and screen tests (62 files, 1,108 cases). |
 | **`benchmark_live.py`** | Python 3.13 stdlib | Deployed Vercel API | Multi-run warm latency benchmark (`< 1000 ms`) & `/api/health/db` idle recovery. |
 | **Lighthouse & Expo Go** | Current stable | Deployed Web & Mobile | Mobile FCP (`<= 3 s`), 360 px responsive, cross-browser, and Android/iOS device tests. |
 
@@ -232,21 +239,21 @@ Each UAT case directly maps to the acceptance criteria in **Project Plan Section
 
 **Build:** `main` @ `6c1f041` (2026-12-19) + QA suite `6d64ce0` (`feature/qa-nfr06-and-wrapped`, 2026-12-23)  
 **Test environment:** Windows 11, Python `3.13.2`, `pytest 9.2.0`, `pytest-cov 7.1.0` (`coverage 7.18.0`), Flask `3.1.3`, SQLAlchemy `2.1.5` (temp SQLite); deployed benchmark on Vercel (`clublibrary-api.vercel.app`) + TiDB Cloud Starter.  
-**Execution period and tester(s):** 2026-12-17 – 2026-12-23 · Backend & Live API: Yusuf Erdem Cıdık *(Web/UAT: Eslem Azra Yılmaz — pending; Mobile: Melih Kart — pending)*.
+**Execution period and tester(s):** 2026-12-17 – 2026-12-24 · Backend & Live API: Yusuf Erdem Cıdık · Mobile: Melih Kart and friends (phones), Melih Kart with the AI assistant Claude Code (Jest, palette) *(Web/UAT: Eslem Azra Yılmaz — pending)*.
 
-Each distinct test ID is counted once using its latest status. Unexecuted Web, Mobile, Lighthouse, and UAT IDs are marked **Not run** until teammates log observed outcomes.
+Each distinct test ID is counted once using its latest status. Unexecuted Web, Lighthouse, and web UAT IDs are marked **Not run** until Eslem logs observed outcomes.
 
 | Test group | Planned | Implemented | Passed | Failed | Blocked | Not run |
 |---|---:|---:|---:|---:|---:|---:|
 | Integration (`IT-01`–`IT-12`) | 12 | 12 | 12 | 0 | 0 | 0 |
 | Black box (`BB-01`–`BB-25`) | 25 | 25 | 25 | 0 | 0 | 0 |
-| Unit (`UNIT-01`–`UNIT-10`) | 10 | 10 | 6 | 0 | 0 | 4 |
-| Additional (`SEC`, `PERF`, `UAT`) | 13 | 13 | 7 | 0 | 0 | 6 |
-| **Total** | **60** | **60** | **50** | **0** | **0** | **10** |
+| Unit (`UNIT-01`–`UNIT-10`) | 10 | 10 | 8 | 0 | 0 | 2 |
+| Additional (`SEC`, `PERF`, `UAT`) | 13 | 13 | 9 | 0 | 0 | 4 |
+| **Total** | **60** | **60** | **54** | **0** | **0** | **6** |
 
-<!-- TODO [Eslem & Melih]: After executing UNIT-07..10, PERF-03, and UAT-01..05, update Passed/Not run totals and tester dates above. -->
+<!-- TODO [Eslem]: After executing UNIT-07..08, PERF-03, and UAT-01..03, update Passed/Not run totals and tester dates above. -->
 
-All `50` executed test IDs (covering `92/92` backend `pytest` cases and `13/13` live benchmark endpoints) passed with **0 failures**; the `10` **Not run** IDs await Eslem's and Melih's observed client runs.
+All `54` executed test IDs (covering `92/92` backend `pytest` cases, `1,108/1,108` mobile `Jest` cases, and `13/13` live benchmark endpoints) passed with **0 failures**; the `6` **Not run** IDs await Eslem's observed web runs.
 
 **Coverage method:** **Option 1 — Code Coverage Using a Test Tool**.
 
@@ -274,7 +281,8 @@ python -m pytest --cov=api --cov-report=term-missing tests
 Backend statement coverage reached **90.02%**, with `100%` on `extensions`, `models/event`, `models/post`, `routes/uploads`, and `wrapped_service`. Uncovered lines are predominantly suppressed production I/O (`email_service.py` 56%, `media_service.py` 77%) and MySQL-only collation branches when running on SQLite.
 
 <!-- TODO [Eslem] (budget: ~100 words): Add Web Vitest run summary (command, passed/total tests, coverage if collected). -->
-<!-- TODO [Melih] (budget: ~80 words): Add Mobile Jest run summary (command, passed/total tests, coverage if collected). -->
+
+**Mobile (`CMP-02`):** On 2026-12-24, `npx jest --coverage --collectCoverageFrom="src/**/*.{ts,tsx}"` (Jest `30.5.2`, Node.js `24.21.0`, run in two shards) passed `1,108/1,108` cases in `62/62` files. **Statement coverage is 3,297 ÷ 3,675 = 89.71%** of all source files: hooks 98.90%, components 94.29%, screens 93.38%, API modules 76.68%, and route files 54.55%. The API modules miss mainly the demo mode without a server, which the tests switch off; the route files only connect addresses to the tested screens.
 
 ### 4.2 Test Execution Results
 
@@ -295,7 +303,8 @@ Backend statement coverage reached **90.02%**, with `100%` on `extensions`, `mod
 | **RUN-13** | `SEC-01`–`05`, `PERF-01` | Security matrix, `NFR-06` & `<1s` local perf pass | `6/6` + `1/1` passed | Passed | `pytest` (2026-12-23) |
 | **RUN-14** | `PERF-02` | Live Vercel `/health/db` & 13 warm endpoints `< 1000 ms` | `13/13` passed (`215.4–626.5 ms` median) | Passed | `benchmark_live.py --runs 5` |
 | **RUN-15** | `UNIT-07`–`08` | Web Vitest suite (13 files, 185 tests) passes | Not executed in this draft | Not run | <!-- TODO [Eslem] --> |
-| **RUN-16** | `UNIT-09`–`10` | Mobile Jest suite (62 files, 782 tests) passes | Not executed in this draft | Not run | <!-- TODO [Melih] --> |
+| **RUN-16** | `UNIT-09`–`10` | Mobile Jest suite (62 files, 1,108 cases) passes | `406/406` + `702/702` passed | Passed | `Jest` (2026-12-24) |
+| **RUN-17** | `UAT-04`–`05` | Mobile flows, `48 px` targets & Style Guide parity pass | No step failed on Android or iOS; palette identical | Passed | Section 4.3 |
 
 **Failures, blockers, and retests:**
 
@@ -306,7 +315,7 @@ Backend statement coverage reached **90.02%**, with `100%` on `extensions`, `mod
 | **DEF-03** *(`d079b83`)* | `UNIT-10`, `UAT-04` | Mobile calendar weekday headers misaligned with Monday-first grid. | Aligned headers in mobile calendar and added Jest regression test. | `39b0240` / `RUN-16` | Resolved |
 | **DEF-04** *(PR #34)* | `PERF-02` | Initial 3-run live benchmark (Dec 17) hit one `3580.6 ms` cold-start spike on `/clubs/{id}/posts`. | Re-benchmarked after warm-up (`--runs 5`, `NFR-07`): `281.3–334.4 ms` (median `310.8 ms`). | `6c1f041` / `RUN-14` | Resolved |
 
-Zero backend tests failed (`92/92` passed), and all four defects found during testing (`DEF-01`–`DEF-04`) were resolved and retested. One non-blocking hardening note: `events.py` still returns `created_by_id` on full event objects, which may be omitted in a future cleanup for parity with `DEF-02`. Client conclusions remain limited until `RUN-15`, `RUN-16`, `PERF-03`, and `UAT-01`–`05` are completed.
+Zero backend tests failed (`92/92` passed), and all four defects found during testing (`DEF-01`–`DEF-04`) were resolved and retested. One non-blocking hardening note: `events.py` still returns `created_by_id` on full event objects, which may be omitted in a future cleanup for parity with `DEF-02`. Web conclusions remain limited until `RUN-15`, `PERF-03`, and `UAT-01`–`03` are completed.
 
 ### 4.3 Additional Test Results
 
@@ -339,7 +348,23 @@ The slowest endpoint by median is `POST /api/auth/login` (`626.5 ms`, due to `bc
 *Status: **Not run** — assigned to Eslem Azra Yılmaz.*
 
 #### Mobile Device & Accessibility Results (`UAT-04`, `UAT-05`)
-<!-- TODO [Melih] (budget: ~220 words): Record observed results for UAT-04 (Android & iOS Expo Go walkthroughs) and UAT-05 (48 px touch targets & Style Guide parity), plus any device findings. Update Section 4.1 & 4.2 statuses. -->
-*Status: **Not run** — assigned to Melih Kart.*
+**UAT-04 — Passed.** Melih Kart and friends followed these flows by hand in Expo Go, with the deployed API and seeded data. The main flows (**bold**) were repeated on both an Android phone and an iPhone. No step failed.
 
-**Interpretation and next steps:** Backend functional, security, database-constraint, and live-performance verification is complete (`92/92` tests passed, `90.02%` statement coverage, `13/13` live endpoints `< 1000 ms`). Before publishing `test-spec-v1.0` on 24 December and freezing `v1.0.0` on 25 December: (1) Beyza adds her `CMP-03/04/06/08` commentary and reviews the PR, (2) Eslem records Vitest (`RUN-15`), Lighthouse (`PERF-03`), cross-browser (`UAT-01`–`02`), and 3-student usability results (`UAT-03`), (3) Melih records Jest (`RUN-16`) and Android/iOS Expo Go results (`UAT-04`–`05`), and (4) Yusuf finalizes totals and tags `test-spec-v1.0` targeting `docs/test-spec`.
+| Role | Flows followed on the phones |
+|---|---|
+| Student | **Sign-up, e-mail verification, and login**; password reset with the e-mailed code; profile with photo; Discover; **follow and join request**; refusal of incomplete club requests; RSVP; **home feed and calendar**; likes and comments |
+| Manager | Create and edit events; **publish, edit, and delete a post with photos and a video**; remove a member |
+| Captain | Approve a member; edit the club page; change roles; hand over the Captain role |
+
+The app has no administrator screens (`FR-34`), which a Jest test also checks.
+
+**UAT-05 — Passed.**
+
+- **Palette:** All 11 Style Guide colors have the same value in the mobile theme and in the website's stylesheet (compared by script).
+- **Screens:** All 20 mobile screens of the Wireframes (`M-01`–`M-20`) are built.
+- **Language:** The interface is in English; only content such as club names is Turkish.
+- **Touch targets:** No button or tab under `48 px` was found on the phones. Jest tests assert this size for links, tabs, filter chips, Follow, and Like.
+
+No new defect was found on the phones.
+
+**Interpretation and next steps:** Backend functional, security, database-constraint, and live-performance verification is complete (`92/92` tests passed, `90.02%` statement coverage, `13/13` live endpoints `< 1000 ms`), and so is mobile verification (`1,108/1,108` cases, `89.71%`, `UAT-04`–`05`). Before publishing `test-spec-v1.0` on 24 December and freezing `v1.0.0` on 25 December: (1) Beyza adds her `CMP-03/04/06/08` commentary and reviews the PR, (2) Eslem records Vitest (`RUN-15`), Lighthouse (`PERF-03`), cross-browser (`UAT-01`–`02`), and 3-student usability results (`UAT-03`), and (3) Yusuf finalizes totals and tags `test-spec-v1.0` targeting `docs/test-spec`.
