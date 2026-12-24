@@ -27,7 +27,7 @@ Rules:
 - On a `sand` background, text uses `text`, never `muted` (`muted` on `sand` is only about 3.2:1).
 - `sea` has a low contrast against white (about 3.5:1), so never use it for body text or text on buttons; use it only for decoration or large elements.
 - Contrast checked against WCAG AA for text (at least 4.5:1, Requirements Specification NFR-13): `text` on `background` (about 11.7:1), `primary` on `background` (about 6.7:1), white on `primary` (about 7.4:1), white on `accent` (about 5.3:1), `accent` on `background` (about 4.8:1), `muted` on `background` (about 4.6:1), `error` on `background` (about 5.9:1), `text` on `sand` (about 8.1:1).
-- Dark mode is out of scope for version 1.0.0.
+- The website has an optional dark theme (Light, Dark or System, chosen in the sidebar, the admin bar or the profile page on a phone). Light is the default, and the screens before log in look the same in both. Its colors are in `frontend/app/globals.css` (`.dark`) and also meet 4.5:1. The mobile app has only the light theme in version 1.0.0.
 
 ## 2. Typography
 
