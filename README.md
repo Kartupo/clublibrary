@@ -29,8 +29,12 @@ All members work as full-stack developers and take part in every phase of the pr
 | `backend/`  | Flask REST API, database migrations (`migrations/`) and helper scripts (`scripts/`) |
 | `frontend/` | Next.js web application                                                             |
 | `mobile/`   | React Native (Expo) mobile application                                              |
-| `docs/`     | Project documents (charter, project plan, design)                                   |
-| `tests/`    | Backend tests (pytest)                                                              |
+| `docs/`     | Project documents (charter, project plan, requirements, design, [API reference](docs/API.md)) |
+| `tests/`    | Backend tests (pytest)                                                                        |
+
+## API Documentation
+
+All `/api/*` REST endpoints, authentication and role rules, pagination, error formats, and Cloudinary signed upload policies are documented in [docs/API.md](docs/API.md).
 
 ## Deployment
 
