@@ -11,7 +11,7 @@
 | **Group members** | Melih Kart — 150200701, Beyza Arısan — 150230069, Eslem Azra Yılmaz — 150220110, Yusuf Erdem Cıdık — 040230205 |
 | **Instructor** | Ayşe Tosun Kühn, Tolga Ovatman |
 | **Submission date** | 2026-12-24 |
-| **Document version** | 0.2 (Draft — Strategy, Black Box, Backend & Mobile White Box, Security/Performance & Live Results) |
+| **Document version** | 0.3 (Draft — Strategy, Black Box, Backend & Mobile White Box, Security/Performance & Live Results) |
 
 ---
 
@@ -21,6 +21,7 @@
 |---|---|---|---|---|---|
 | 0.1 | 2026-12-23 | Yusuf Erdem Cıdık | Cover Page, Sections 1–4 (all planning, backend white-box/coverage, 92 pytest runs, live Vercel benchmark) | Added | Initial Test Specification draft with verified backend results (`90.02%` coverage, `13/13` live endpoints `< 1000 ms`) and teammate TODO sections. |
 | 0.2 | 2026-12-24 | Melih Kart | Sections 2.4.1–2.4.3, 4.1–4.3 (mobile parts) | Added | Mobile modules, `UNIT-09`/`UNIT-10`, Jest results and coverage (`RUN-16`), and Expo Go results (`UAT-04`, `UAT-05`, `RUN-17`). Corrected the number of mobile test cases from 782 to 1,108. |
+| 0.3 | 2026-12-24 | Beyza Arısan | Cover Page, Sections 2.4.2, 4.2–4.3 | Added, Reviewed | Added `CMP-03/04/06/08` white-box isolation commentary for `UNIT-06` and reviewed `DEF-01`–`DEF-04` defect entries against the `92/92` passing backend suite on `main`. |
 
 ---
 
@@ -161,8 +162,7 @@ The 62 Jest files (1,108 cases) follow this structure: most cover one API module
 | **UNIT-09** | CMP-02 | 20 files in `mobile/__tests__/`: API modules, `use*` hooks, `SessionContext`, `LeaveGuard`, `display`, `pickers`, `preferences` | `mobile/src/{api,hooks,context}/`, `display.ts`, `pickers.ts`, `preferences.ts` | 406 | Jest; `fetch` with written answers, `expo-secure-store` in memory, Expo file pickers, `expo-router`, `api/auth` (session tests), fixed clock. |
 | **UNIT-10** | CMP-02 | 42 files in `mobile/__tests__/`: `*Screen`, components, `navigation` | `mobile/src/{screens,components,app}/` | 702 | Jest + RNTL; `fetch`, `expo-secure-store`, file pickers, `expo-video`, and the clock; navigation runs the real `expo-router`. The API address can never resolve, so no test reaches a real server. |
 
-<!-- TODO [Beyza] (budget: ~250 words): Add 1 concise paragraph explaining how UNIT-06 isolates CMP-03/04/06/08 (token signing, SMTP outbox, Cloudinary upload/cleanup, event UTC parsing, post/feed deduplication) and review Section 4.2 defect entries. -->
-*[CMP-03/04/06/08 white-box commentary assigned to Beyza Arısan.]*
+**`CMP-03/04/06/08` white-box isolation (`UNIT-06`):** Each test runs against a fresh `tmp_path` SQLite database (`conftest.py`) with dialect compiler hooks in `extensions.py` translating TiDB's `_utf8mb4` computed-column and `ON UPDATE` clauses without altering MySQL DDL. In `CMP-03` and `CMP-04`, `MAIL_SUPPRESS_SEND=True` diverts outgoing verification and reset messages into an in-memory `mail_outbox` so tests extract real `itsdangerous` tokens (24 h verification and 30 min password-reset payloads embedding `password_hash[-16:]`), verify 30 s cooldowns (`FR-11`), exercise bcrypt's 72-byte UTF-8 boundary (`FR-05`), and assert microsecond-safe `sessions_valid_after` revocation (`FR-15`) and live DB role checks (`FR-39`). In `CMP-08`, a synthetic `CLOUDINARY_URL` executes genuine `api_sign_request` HMAC signing across all five policies (confirming `api_secret` never leaks), while `MEDIA_SUPPRESS_DELETE=True` captures `delete_cloudinary_asset()` calls in `deleted_media` to confirm old profile photos, club logos, and edited/deleted post assets are purged only after commits (`FR-21`, `FR-42`, `FR-66`). In `CMP-06` and `CMP-07`, `UNIT-06` validates ISO-8601 UTC parsing, past-start rejection, 3-field member-only teasers (`FR-55`), transactional RSVP pruning (`FR-46`, `FR-47`, `FR-53`), and deduplicated 20-item club/home feeds (`FR-71`–`FR-73`). All four backend/mobile defects in Section 4.2 (`DEF-01`–`DEF-04`) were verified as resolved and covered by regression tests (`92/92` passing on `main`).
 
 <!-- TODO [Eslem] (budget: ~80 words): Add rows UNIT-07 (Web lib/hooks tests) and UNIT-08 (Web UI component tests across 13 files / 185 tests) noting jsdom and fetch mocks. -->
 *[UNIT-07 & UNIT-08 rows assigned to Eslem Azra Yılmaz.]*
@@ -367,4 +367,4 @@ The app has no administrator screens (`FR-34`), which a Jest test also checks.
 
 No new defect was found on the phones.
 
-**Interpretation and next steps:** Backend functional, security, database-constraint, and live-performance verification is complete (`92/92` tests passed, `90.02%` statement coverage, `13/13` live endpoints `< 1000 ms`), and so is mobile verification (`1,108/1,108` cases, `89.71%`, `UAT-04`–`05`). Before publishing `test-spec-v1.0` on 24 December and freezing `v1.0.0` on 25 December: (1) Beyza adds her `CMP-03/04/06/08` commentary and reviews the PR, (2) Eslem records Vitest (`RUN-15`), Lighthouse (`PERF-03`), cross-browser (`UAT-01`–`02`), and 3-student usability results (`UAT-03`), and (3) Yusuf finalizes totals and tags `test-spec-v1.0` targeting `docs/test-spec`.
+**Interpretation and next steps:** Backend functional, security, database-constraint, and live-performance verification is complete (`92/92` tests passed, `90.02%` statement coverage, `13/13` live endpoints `< 1000 ms`, `CMP-03/04/06/08` commentary and `DEF-01`–`DEF-04` review completed by Beyza), and so is mobile verification (`1,108/1,108` cases, `89.71%`, `UAT-04`–`05`). Before publishing `test-spec-v1.0` on 24 December and freezing `v1.0.0` on 25 December: (1) Eslem records Vitest (`RUN-15`), Lighthouse (`PERF-03`), cross-browser (`UAT-01`–`02`), and 3-student usability results (`UAT-03`), and (2) Yusuf finalizes totals, gets PR approval, and tags `test-spec-v1.0` targeting `docs/test-spec`.
